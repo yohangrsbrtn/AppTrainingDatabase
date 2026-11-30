@@ -11544,17 +11544,29 @@ async function chargerDieteTemplates(){
 // Colonnes stockées "pour 100g" (2026-08-02) — diviseur 100 pour les
 // aliments au poids (unite='g', défaut), 1 pour les aliments par
 // unité/portion (jamais multipliés par 100 en base).
+// Protéines « sources complètes » (viande, poisson, œufs, laitages, whey, tofu) vs « incomplètes » (céréales,
+// féculents, légumes, oléagineux…) — classement par nom ; tout nom non reconnu est compté en incomplet.
+const _RE_PROT_COMPLETE = /whey|prot[ée]ine en poudre|case[ié]ne|poulet|dinde|b[oœ]uf|steack|steak|viande|jambon|saumon|thon|cabillaud|colin|merlu|poisson|crevette|croustibat|chorizo|[oœ]uf|blanc d|fromage|feta|ch[èe]vre|skyr|carr[ée] frais|yaourt|lait [ée]cr|lait demi|lait entier|tofu|snack prot/i;
+function _protEstComplete(nom){ return _RE_PROT_COMPLETE.test(nom||'') && !/lait d'amande|duo p'tit|weetabix|pain au lait|barre|muffin|cookies|moelleux|gal?ette/i.test(nom||''); }
+function _protSplitHtml(m){
+  if (!m || !m.prot) return '';
+  const pc = Math.round(100 * m.protC / m.prot);
+  return `<div style="grid-column:1/-1;border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:12px;display:flex;justify-content:center;gap:16px;flex-wrap:wrap;" title="Sources complètes : viande, poisson, œufs, laitages, whey, tofu. Incomplètes : céréales, féculents, légumes, oléagineux.">
+    <span><b style="font-family:var(--font-mono);color:var(--success);">${m.protC}g</b> <span style="color:var(--text-faint);">sources complètes (${pc} %)</span></span>
+    <span><b style="font-family:var(--font-mono);">${m.protI}g</b> <span style="color:var(--text-faint);">incomplètes (${100-pc} %)</span></span></div>`;
+}
 function macrosDiete(repasArr){
-  let kcal=0, prot=0, glu=0, lip=0;
+  let kcal=0, prot=0, glu=0, lip=0, protC=0;
   (repasArr||[]).forEach(r => (r.repas_aliments||[]).forEach(a => {
     const q = parseFloat(a.quantite_g)||0;
     const d = (a.unite||'g')==='g' ? 100 : 1;
     kcal += q * (parseFloat(a.kcal_par_100g)||0) / d;
-    prot += q * (parseFloat(a.prot_par_100g)||0) / d;
+    const pq = q * (parseFloat(a.prot_par_100g)||0) / d;
+    prot += pq; if (_protEstComplete(a.nom)) protC += pq;
     glu  += q * (parseFloat(a.glu_par_100g)||0) / d;
     lip  += q * (parseFloat(a.lip_par_100g)||0) / d;
   }));
-  return { kcal:Math.round(kcal), prot:Math.round(prot), glu:Math.round(glu), lip:Math.round(lip) };
+  return { kcal:Math.round(kcal), prot:Math.round(prot), glu:Math.round(glu), lip:Math.round(lip), protC:Math.round(protC), protI:Math.round(prot)-Math.round(protC) };
 }
 
 // ── Résumé micronutriments (2026-08-27) ──────────────────────────────────
@@ -11894,7 +11906,7 @@ function _updateDieteTotalsDom(slot){
     <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;color:var(--accent);">${totalM.kcal}</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">kcal</div></div>
     <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.prot}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">prot</div></div>
     <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.glu}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">gluc</div></div>
-    <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.lip}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">lip</div></div>` : '';
+    <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.lip}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">lip</div></div>${_protSplitHtml(totalM)}` : '';
 }
 
 function _updateAlimentsDom(ri, slot) {
@@ -12028,7 +12040,7 @@ function renderEditeurDietePage(el) {
         <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;color:var(--accent);">${totalM.kcal}</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">kcal</div></div>
         <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.prot}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">prot</div></div>
         <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.glu}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">gluc</div></div>
-        <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.lip}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">lip</div></div>` : ''}
+        <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.lip}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">lip</div></div>${_protSplitHtml(totalM)}` : ''}
       </div>
       <div id="ed-repas-blocs">${repasHtml}</div>
       <button class="btn" style="width:100%;justify-content:center;margin-bottom:14px;" onclick="ajouterRepas()">+ Ajouter un repas</button>
@@ -12664,7 +12676,7 @@ function _dcColHtml(slot){
           <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;color:var(--accent);">${totalM.kcal}</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">kcal</div></div>
           <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.prot}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">prot</div></div>
           <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.glu}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">gluc</div></div>
-          <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.lip}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">lip</div></div>` : ''}
+          <div><div style="font-family:var(--font-mono);font-size:16px;font-weight:700;">${totalM.lip}g</div><div style="font-size:10px;color:var(--text-faint);text-transform:uppercase;">lip</div></div>${_protSplitHtml(totalM)}` : ''}
         </div>
       </div>
       <div style="padding:0 16px 24px;">
