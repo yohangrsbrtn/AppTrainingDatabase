@@ -9030,6 +9030,9 @@ function _ficheProgActivitePhysiqueHtml(c){
           <input type="number" min="0" step="500" value="${esc(p.steps_cible||'')}" placeholder="ex: 8000"
             style="width:90px;font-size:16px;background:var(--surface-2);border:1px solid var(--hairline);border-radius:var(--radius-sm);padding:4px 8px;color:var(--text);font-family:inherit;"
             onchange="_ficheChangerStepsCible('${c.id}', this.value)"> pas/jour
+          <span style="display:inline-flex;border:1px solid var(--hairline);border-radius:var(--radius-sm);overflow:hidden;margin-left:4px;" title="Appareil utilisé par le client pour compter ses pas : un téléphone compte moins de pas qu'une montre, ajuste l'objectif en conséquence.">
+            ${[['montre','⌚ Montre'],['telephone','📱 Téléphone']].map(([k,l]) => `<button type="button" onclick="_ficheChangerSourcePas('${c.id}','${k}')" style="font-size:12px;padding:4px 10px;border:0;cursor:pointer;font-family:inherit;${p.source_pas===k ? 'background:var(--accent);color:#fff;font-weight:700;' : 'background:var(--surface-2);color:var(--text-muted);'}">${l}</button>`).join('')}
+          </span>
         </span>
         ${autres.map(i=>`<span>${i}</span>`).join('')}
         <button class="btn" style="font-size:11px;padding:3px 9px;margin-left:auto;"
@@ -9043,6 +9046,19 @@ function _ficheProgActivitePhysiqueHtml(c){
 // par sauvegarderFicheSandbox (formulaire complet, onglet Profil) pour ce seul champ,
 // demandé éditable directement là où il est affiché (voir aussi le bouton Notifier juste
 // à côté, pour prévenir le client du changement).
+// Appareil de mesure des pas (montre / téléphone) — recliquer sur le choix actif l'efface.
+async function _ficheChangerSourcePas(clientId, val){
+  const p = ficheData.profil || {};
+  const nouveau = p.source_pas === val ? null : val;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(clientId)}`, {
+      method:'PATCH', headers:supaHeaders({ Prefer:'return=minimal' }), body: JSON.stringify({ source_pas: nouveau })
+    });
+    if (!res.ok) throw new Error(res.status === 400 ? "colonne source_pas absente — exécute sql/2026-11-30_source_pas.sql dans Supabase" : 'HTTP ' + res.status);
+    if (ficheData.profil) ficheData.profil.source_pas = nouveau;
+    renderMain();
+  } catch(e) { alert('Erreur : ' + e.message); }
+}
 async function _ficheChangerStepsCible(clientId, value){
   const steps = parseInt(value) || null;
   try {
