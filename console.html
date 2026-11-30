@@ -2751,6 +2751,11 @@ function openBilanDetailSupabase(bilan) {
     .then(r => r.ok ? r.json() : [])
     .then(rows => { bilanDetailState.mensurations = rows; if (state.nav==='bilan-detail') renderMain(); })
     .catch(() => { bilanDetailState.mensurations = []; if (state.nav==='bilan-detail') renderMain(); });
+  // Roadmap du client : sert à afficher la phase (colonne « Phase » du tableau Mensurations du bilan).
+  bilanDetailState.roadmap = null;
+  chargerRoadmap(bilan.client_id)
+    .then(rows => { bilanDetailState.roadmap = rows; if (state.nav==='bilan-detail') renderMain(); })
+    .catch(() => { bilanDetailState.roadmap = []; });
   // Photos prises depuis l'onglet Mensurations (pas depuis ce bilan) — remontées ici si leur
   // mensuration tombe dans la semaine de CE bilan (même rapprochement par plage de dates que
   // le tableau de comparaison ci-dessus), pour ne plus avoir à aller les chercher ailleurs.
@@ -3264,14 +3269,18 @@ function renderBilanDetailPage(el) {
       const mens = _mensurationsDansPeriode({ debut: debutEtendu, fin: finGrace }, bilanDetailState.mensurations || []).reverse(); // plus récent en premier
       if (!mens.length) return '';
       const cm = v => v!=null ? v+' cm' : '—', kg = v => v!=null ? v+' kg' : '—';
+      // Phase d'une ligne : celle saisie sur la mensuration, sinon celle de la Roadmap à cette date.
+      const phaseDe = m => { const p = m.phase || _roadmapPhaseLabelAtDate(bilanDetailState.roadmap, m.date); return p || null; };
+      const phaseChip = p => { if (!p) return '<span style="color:var(--text-faint);">—</span>'; const c = _mensPhaseColor(p); const t = _mensPhaseRoadmapType(p); return `<span style="display:inline-block;padding:1px 9px;border-radius:10px;font-size:11.5px;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}55;white-space:nowrap;">${esc(t ? t.label : p)}</span>`; };
+      const phaseActuelle = phaseDe(mens[0]);
       const dansSemaine = m => { const t = new Date(m.date+'T12:00:00').getTime(); return t >= bornes.debut.getTime() && t <= finGrace.getTime(); };
       return `<div class="table-card" style="margin-bottom:16px;">
-        <div class="table-toolbar"><div class="title">Mensurations — semaine du bilan (${_weekRange(bornes.debut, bornes.fin)}) + 4 précédentes${graceMens.etendu ? ` <span style="font-weight:400;color:var(--text-faint);font-size:11.5px;">· incluant celles faites jusqu'à l'envoi du bilan (${esc(graceMens.fin.toLocaleDateString('fr-FR'))})</span>` : ''}</div></div>
+        <div class="table-toolbar"><div class="title">Mensurations — semaine du bilan (${_weekRange(bornes.debut, bornes.fin)}) + 4 précédentes ${phaseActuelle ? `<span style="margin-left:8px;">Phase : ${phaseChip(phaseActuelle)}</span>` : ''}${graceMens.etendu ? ` <span style="font-weight:400;color:var(--text-faint);font-size:11.5px;">· incluant celles faites jusqu'à l'envoi du bilan (${esc(graceMens.fin.toLocaleDateString('fr-FR'))})</span>` : ''}</div></div>
         <div class="table-scroll"><table class="alim-table" style="width:100%;">
-          <thead><tr><th>Date</th><th>Poids</th><th>Tour taille</th><th>Fessiers</th><th>Cuisses</th><th>Mollets</th><th>Poitrine</th><th>Épaules</th><th>Bras</th></tr></thead>
+          <thead><tr><th>Date</th><th>Phase</th><th>Poids</th><th>Tour taille</th><th>Fessiers</th><th>Cuisses</th><th>Mollets</th><th>Poitrine</th><th>Épaules</th><th>Bras</th></tr></thead>
           <tbody>${mens.map(m => `<tr style="${dansSemaine(m) ? 'background:var(--surface-2);font-weight:600;' : ''}">
             <td class="mono" style="${dansSemaine(m) ? 'color:#1D9E75;' : ''}">${esc((m.date||'').split('-').reverse().join('/'))}</td>
-            <td>${kg(m.poids)}</td><td>${cm(m.mesure)}</td><td>${cm(m.fessiers)}</td><td>${cm(m.cuisses)}</td>
+            <td>${phaseChip(phaseDe(m))}</td><td>${kg(m.poids)}</td><td>${cm(m.mesure)}</td><td>${cm(m.fessiers)}</td><td>${cm(m.cuisses)}</td>
             <td>${cm(m.mollets)}</td><td>${cm(m.poitrine)}</td><td>${cm(m.epaules)}</td><td>${cm(m.bras)}</td>
           </tr>`).join('')}</tbody>
         </table></div>
