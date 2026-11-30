@@ -11546,7 +11546,7 @@ async function chargerDieteTemplates(){
 // unité/portion (jamais multipliés par 100 en base).
 // Protéines « sources complètes » (viande, poisson, œufs, laitages, whey, tofu) vs « incomplètes » (céréales,
 // féculents, légumes, oléagineux…) — classement par nom ; tout nom non reconnu est compté en incomplet.
-const _RE_PROT_COMPLETE = /whey|prot[ée]ine en poudre|case[ié]ne|poulet|dinde|b[oœ]uf|steack|steak|viande|jambon|saumon|thon|cabillaud|colin|merlu|poisson|crevette|croustibat|chorizo|[oœ]uf|blanc d|fromage|feta|ch[èe]vre|skyr|carr[ée] frais|yaourt|lait [ée]cr|lait demi|lait entier|tofu|snack prot/i;
+const _RE_PROT_COMPLETE = /whey|prot[ée]ine en poudre|case[ié]ne|poulet|dinde|b[oœ]uf|steack|steak|viande|jambon|saumon|thon|cabillaud|colin|merlu|poisson|crevette|croustibat|chorizo|o(?:e|œ)uf|blanc d|fromage|feta|ch[èe]vre|skyr|carr[ée] frais|yaourt|lait [ée]cr|lait demi|lait entier|tofu|snack prot/i;
 function _protEstComplete(nom){ return _RE_PROT_COMPLETE.test(nom||'') && !/lait d'amande|duo p'tit|weetabix|pain au lait|barre|muffin|cookies|moelleux|gal?ette/i.test(nom||''); }
 function _protSplitHtml(m){
   if (!m || !m.prot) return '';
