@@ -440,7 +440,7 @@ function renderLoginIdentifiant() {
     <div class="login-title">Mon Suivi</div>
     <div class="login-sub">Connecte-toi pour accéder à ton suivi</div>
     <div class="login-form">
-      <input id="l-client" type="text" placeholder="Ton prénom" autocomplete="username" autocapitalize="none">
+      <input id="l-client" type="text" placeholder="Prénom et nom collés, sans majuscule" autocomplete="username" autocapitalize="none">
       <button class="btn-primary" id="l-btn">Continuer →</button>
       <div class="login-error" id="l-err"></div>
     </div>
@@ -470,7 +470,10 @@ function renderLoginResetPassword() {
     <div class="login-title">🔐 Nouveau mot de passe</div>
     <div class="login-sub">Choisis ton nouveau mot de passe</div>
     <div class="login-form">
-      <input id="l-mdp1" type="password" placeholder="Minimum 6 caractères" autocomplete="new-password">
+      <label for="l-naissance-create" style="font-size:13px;color:#888;text-align:left;margin-bottom:-8px;">Ta date de naissance</label>
+      <input id="l-naissance-create" type="date" style="font-size:16px" value="${esc(_loginKnownNaissance||'')}">
+      <input id="l-taille-create" type="number" inputmode="numeric" min="100" max="250" placeholder="Ta taille (cm)" style="font-size:16px" value="${esc(String(_loginKnownTaille||''))}">
+      <input id="l-mdp1" type="password" placeholder="Mot de passe (minimum 6 caractères)" autocomplete="new-password">
       <input id="l-mdp2" type="password" placeholder="Répète ton mot de passe" autocomplete="new-password">
       <button class="btn-primary" id="l-btn">Valider →</button>
       <div class="login-error" id="l-err"></div>
@@ -478,6 +481,7 @@ function renderLoginResetPassword() {
   </div>`;
 }
 
+let _loginKnownNaissance = '', _loginKnownTaille = '';
 function renderLoginCreate() {
   return `
   <div class="login-page">
@@ -486,7 +490,7 @@ function renderLoginCreate() {
     <div class="login-sub">Pour sécuriser ton espace coaching</div>
     <div class="login-form">
       <input id="l-email-create" type="email" placeholder="Ton adresse e-mail" autocomplete="email" style="font-size:16px" value="${esc(_loginKnownEmail||'')}">
-      <div class="login-hint" style="font-size:13px;color:#888;margin-top:-8px;">${_loginKnownEmail ? 'Vérifie que c\'est bien la bonne adresse' : 'Pour récupérer ton mot de passe si besoin'}</div>
+      <div class="login-hint" style="font-size:13px;color:#888;margin-top:-8px;">${_loginKnownEmail ? 'Vérifie que c\'est bien la bonne adresse' : 'Ton adresse e-mail, pour récupérer ton mot de passe si besoin'}</div>
       <input id="l-mdp1" type="password" placeholder="Minimum 6 caractères" autocomplete="new-password">
       <input id="l-mdp2" type="password" placeholder="Répète ton mot de passe" autocomplete="new-password">
       <button class="btn-primary" id="l-btn">Créer mon mot de passe →</button>
@@ -522,18 +526,20 @@ async function doVerifierClient() {
   const client = document.getElementById('l-client').value.trim().toLowerCase();
   const btn = document.getElementById('l-btn');
   const err = document.getElementById('l-err');
-  if (!client) { err.textContent = 'Entre ton prénom.'; return; }
+  if (!client) { err.textContent = 'Entre ton identifiant (prénom et nom collés, sans majuscule).'; return; }
   btn.disabled = true; btn.textContent = '…';
   err.textContent = '';
   try {
-    const resProfil = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(client)}&select=client_id,supabase_only,email,email_confirme,mdp_defini`, { headers: supaHeaders() });
+    const resProfil = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(client)}&select=client_id,supabase_only,email,email_confirme,mdp_defini,date_naissance,taille_cm`, { headers: supaHeaders() });
     const profils = resProfil.ok ? await resProfil.json() : [];
     if (!profils[0] || !profils[0].supabase_only) throw new Error('Identifiant inconnu.');
     const p = profils[0];
     _loginClient = client;
     _loginEmailConfirme = !!p.email_confirme;
     _loginAuthEmail = (p.email_confirme && p.email) ? p.email : (client + '@apptraining-users.com');
-    _loginKnownEmail = (!p.email_confirme && p.email) ? p.email : '';
+    _loginKnownEmail = (p.email && !p.email.endsWith('@apptraining-users.com')) ? p.email : ''; // email saisi par le coach à la création → pré-rempli
+    _loginKnownNaissance = p.date_naissance || '';
+    _loginKnownTaille = p.taille_cm != null ? p.taille_cm : '';
     // mdp_defini connu à l'avance : on ne devine plus depuis l'erreur générique de signInWithPassword.
     _loginStep = p.mdp_defini ? 'password' : 'create';
     setPage('login');
@@ -623,6 +629,10 @@ async function doCreerMotDePasseSupabase() {
   const err  = document.getElementById('l-err');
   err.textContent = '';
   if (!emailSaisi || !emailSaisi.includes('@')) { err.textContent = 'Entre une adresse e-mail valide.'; return; }
+  const naissanceSaisie = (document.getElementById('l-naissance-create') || {}).value || '';
+  const tailleSaisie = parseInt((document.getElementById('l-taille-create') || {}).value) || null;
+  if (!naissanceSaisie) { err.textContent = 'Entre ta date de naissance.'; return; }
+  if (!tailleSaisie || tailleSaisie < 100 || tailleSaisie > 250) { err.textContent = 'Entre ta taille en cm.'; return; }
   if (mdp1.length < 6) { err.textContent = 'Minimum 6 caractères.'; return; }
   if (mdp1 !== mdp2) { err.textContent = 'Les mots de passe ne correspondent pas.'; return; }
   btn.disabled = true; btn.textContent = '…';
@@ -653,7 +663,7 @@ async function doCreerMotDePasseSupabase() {
     // (avant, un échec silencieux laissait « mot de passe non défini » alors que le compte existait → boucle de création).
     const maj = () => fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(_loginClient)}`, {
       method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }),
-      body: JSON.stringify({ mdp_defini: true, email: emailSaisi, email_confirme: true })
+      body: JSON.stringify({ mdp_defini: true, email: emailSaisi, email_confirme: true, date_naissance: naissanceSaisie, taille_cm: tailleSaisie })
     });
     let r = await maj().catch(() => null);
     if (!r || !r.ok) r = await maj().catch(() => null);

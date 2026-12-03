@@ -11365,10 +11365,11 @@ function ouvrirNouveauClient(){
   overlay.innerHTML = `
     <div class="modal-box">
       <h3>Nouveau client</h3>
-      <div class="field-row"><label>Identifiant (doit correspondre à l'ID GAS si le client existe déjà dans Code.js)</label><input id="fNewClientId" type="text" placeholder="ex: matthieuesnouf"></div>
+      <div class="field-row"><label>Identifiant (doit correspondre à l'ID GAS si le client existe déjà dans Code.js)</label><input id="fNewClientId" type="text" placeholder="prénom et nom collés, sans majuscule"></div>
       <div class="field-row"><label>Prénom</label><input id="fNewClientPrenom" type="text"></div>
       <div class="field-row"><label>Nom</label><input id="fNewClientNom" type="text"></div>
       <div class="field-row"><label>Date de naissance</label><input id="fNewClientNaissance" type="date"></div>
+      <div class="field-row"><label>Taille (cm)</label><input id="fNewClientTaille" type="number" inputmode="numeric" min="100" max="250" style="font-size:16px;"></div>
       <div class="field-row"><label>Email</label><input id="fNewClientEmail" type="email"></div>
       <div id="newClientErr" style="display:none;color:var(--critical);font-size:12px;margin-bottom:8px;"></div>
       <div class="modal-actions">
@@ -11389,6 +11390,7 @@ async function confirmerNouveauClient(){
     nom: document.getElementById('fNewClientNom').value.trim(),
     date_naissance: document.getElementById('fNewClientNaissance').value || null,
     email: document.getElementById('fNewClientEmail').value.trim(),
+    taille_cm: parseInt(document.getElementById('fNewClientTaille').value) || null,
     supabase_only: true,
   };
   try {
