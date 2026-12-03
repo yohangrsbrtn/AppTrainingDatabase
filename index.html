@@ -470,10 +470,7 @@ function renderLoginResetPassword() {
     <div class="login-title">🔐 Nouveau mot de passe</div>
     <div class="login-sub">Choisis ton nouveau mot de passe</div>
     <div class="login-form">
-      <label for="l-naissance-create" style="font-size:13px;color:#888;text-align:left;margin-bottom:-8px;">Ta date de naissance</label>
-      <input id="l-naissance-create" type="date" style="font-size:16px" value="${esc(_loginKnownNaissance||'')}">
-      <input id="l-taille-create" type="number" inputmode="numeric" min="100" max="250" placeholder="Ta taille (cm)" style="font-size:16px" value="${esc(String(_loginKnownTaille||''))}">
-      <input id="l-mdp1" type="password" placeholder="Mot de passe (minimum 6 caractères)" autocomplete="new-password">
+      <input id="l-mdp1" type="password" placeholder="Minimum 6 caractères" autocomplete="new-password">
       <input id="l-mdp2" type="password" placeholder="Répète ton mot de passe" autocomplete="new-password">
       <button class="btn-primary" id="l-btn">Valider →</button>
       <div class="login-error" id="l-err"></div>
@@ -491,6 +488,11 @@ function renderLoginCreate() {
     <div class="login-form">
       <input id="l-email-create" type="email" placeholder="Ton adresse e-mail" autocomplete="email" style="font-size:16px" value="${esc(_loginKnownEmail||'')}">
       <div class="login-hint" style="font-size:13px;color:#888;margin-top:-8px;">${_loginKnownEmail ? 'Vérifie que c\'est bien la bonne adresse' : 'Ton adresse e-mail, pour récupérer ton mot de passe si besoin'}</div>
+      <label for="l-naissance-create" style="font-size:13px;color:#888;text-align:left;margin-bottom:-6px;">Ta date de naissance</label>
+      <input id="l-naissance-create" type="date" style="font-size:16px;-webkit-appearance:none;appearance:none;min-height:50px;display:block;" value="${esc(_loginKnownNaissance||'')}">
+      <label for="l-taille-create" style="font-size:13px;color:#888;text-align:left;margin-bottom:-6px;">Ta taille (cm)</label>
+      <input id="l-taille-create" type="number" inputmode="numeric" min="100" max="250" style="font-size:16px" value="${esc(String(_loginKnownTaille||''))}">
+      <label for="l-mdp1" style="font-size:13px;color:#888;text-align:left;margin-bottom:-6px;">Ton mot de passe</label>
       <input id="l-mdp1" type="password" placeholder="Minimum 6 caractères" autocomplete="new-password">
       <input id="l-mdp2" type="password" placeholder="Répète ton mot de passe" autocomplete="new-password">
       <button class="btn-primary" id="l-btn">Créer mon mot de passe →</button>
