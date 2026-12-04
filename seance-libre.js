@@ -12,7 +12,7 @@ function _slSave(d) { try { if (d) localStorage.setItem(_slKey(), JSON.stringify
 function _slAccesAutorise() { return typeof _nvAutorise === 'function' && _nvAutorise(); }
 
 function slOuvrir() {
-  _slEditId = null;
+  _slEditId = null; _hxInvalider();
   if (!_slDraft()) _slSave({ nom: '', date: _slIso(), debut: Date.now(), exos: [] });
   _slSub = 'seance'; setPage('seance-libre');
 }
@@ -24,6 +24,7 @@ function renderSeanceLibrePage() {
 }
 function _slRenderSeance() {
   const d = _slDraft() || { nom: '', exos: [] };
+  _hxAssure('seance-libre');
   let nbOk = 0, tonnage = 0;
   const exos = d.exos.map((ex, i) => {
     const sets = ex.series.map((s, j) => {
@@ -39,6 +40,7 @@ function _slRenderSeance() {
     return `<div class="card" style="padding:10px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;font-size:14px;font-weight:600;">${i + 1}. ${esc(ex.nom)}</div>
         <button onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">🗑</button></div>
+      ${_hxHtml(ex.nom, { avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null })}
       <div style="margin-top:6px;">${sets}</div>
       <textarea rows="1" placeholder="Commentaire…" onchange="slComExo(${i},this.value)" style="width:100%;margin-top:4px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(ex.com || '')}</textarea>
       <div style="display:flex;gap:8px;margin-top:4px;">
@@ -123,7 +125,10 @@ function slChoisirExo(id) {
   if (!nom) return;
   document.getElementById('slPicker')?.remove();
   const d = _slDraft();
-  d.exos.push({ nom, exId: lib ? lib.id : null, series: [{ charge: null, reps: null, rir: null, ok: false }] });
+  // Pré-rempli avec la dernière fois (toutes sources) : on sait tout de suite où se situer — rien n'est validé tant qu'on ne coche pas ✓
+  const last = _hxDerniere(nom, { avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null });
+  const series = last ? last.sets.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false })) : [{ charge: null, reps: null, rir: null, ok: false }];
+  d.exos.push({ nom, exId: lib ? lib.id : null, series });
   _slSave(d); setPage('seance-libre');
 }
 function slAbandonner() {
@@ -171,7 +176,7 @@ async function slEnregistrerModif() {
     if (anciens.length) await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series?id=in.(${anciens.join(',')})`, { method: 'DELETE', headers: supaHeaders() });
     _slSave(null); _slEditId = null;
     if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
-    _slProg = null;
+    _hxInvalider();
     showToast('✅ Séance modifiée', '#1D9E75');
     await slOuvrirHisto();
   } catch (e) {
@@ -221,7 +226,7 @@ async function slTerminer() {
     } catch (e) { msg = 'Séance enregistrée, comptage du jour impossible.'; }
     _slSave(null);
     if (typeof rafraichirProgressionEtDeblocages === 'function') rafraichirProgressionEtDeblocages();
-    _slHisto = null; if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
+    _slHisto = null; _hxInvalider(); if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
     await slOuvrirHisto(); // le flash est ajouté APRÈS le changement de page (setPage remplace tout le body)
     if (msg) showToast(msg, '#f0a500'); else if (typeof _pcFlashSeanceValidee === 'function') _pcFlashSeanceValidee(xp);
     if (recap && typeof nvAnimRecap === 'function') setTimeout(() => nvAnimRecap(recap), msg ? 300 : 2600);
@@ -288,39 +293,82 @@ function _slRenderHisto() {
 
 
 // ── Progression par exercice : toutes les séries des séances libres + séances perso, regroupées par exercice ──
-let _slProg = null, _slProgExo = null, _slProgRetour = null;
 const _slNorm = n => (n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 const _sl1RM = (c, r) => (c > 0 && r > 0) ? c * (1 + Math.min(r, 15) / 30) : 0;
-async function slOuvrirProgression(retour) {
-  _slProgRetour = retour || (_slSub === 'historique' ? 'historique' : 'programme');
-  _slSub = 'progression'; _slProgExo = null; _slProg = null; setPage('seance-libre');
-  const cid = encodeURIComponent(getClient());
+// ── Historique unifié des charges : séances libres + séances perso + programme coach, regroupé par exercice (nom normalisé) ──
+// Sert à afficher « Dernière fois » sous chaque exercice partout, et à la page Progression.
+let _hx = null, _hxPromise = null, _hxClient = null;
+function _hxInvalider() { _hx = null; _hxPromise = null; }
+function _hxCharger() {
+  const client = getClient();
+  if (_hxClient !== client) { _hx = null; _hxPromise = null; _hxClient = client; }
+  if (_hxPromise) return _hxPromise;
+  const cid = encodeURIComponent(client);
   const get = async q => { try { const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { headers: supaHeaders() }); return r.ok ? await r.json() : []; } catch (e) { return []; } };
-  const [libres, perso] = await Promise.all([
+  _hxPromise = Promise.all([
     get(`client_seances_libres_series?select=exercice_nom,charge,reps,rir,numero_serie,client_seances_libres!inner(id,client_id,date,nom)&client_seances_libres.client_id=eq.${cid}&limit=10000`),
     get(`client_logs_perso?select=charge,reps,rir,numero_serie,date,client_exercices_perso!inner(nom,client_seances_perso!inner(id,client_id,nom))&client_exercices_perso.client_seances_perso.client_id=eq.${cid}&limit=10000`),
-  ]);
-  const exos = {};
-  const add = (nom, date, src, seanceNom, sKey, x) => {
-    if (!(x.reps > 0)) return;
-    const k = _slNorm(nom); if (!k) return;
-    const e = (exos[k] = exos[k] || { nom, sessions: {} });
-    const sk = date + '|' + sKey;
-    const ss = (e.sessions[sk] = e.sessions[sk] || { date, src, seance: seanceNom, sets: [] });
-    ss.sets.push({ n: x.numero_serie, charge: x.charge == null ? null : +x.charge, reps: +x.reps, rir: x.rir });
-  };
-  libres.forEach(x => { const s = x.client_seances_libres; if (s) add(x.exercice_nom, s.date, 'libre', s.nom, 'l' + s.id, x); });
-  perso.forEach(x => { const e = x.client_exercices_perso, s = e && e.client_seances_perso; if (s) add(e.nom, x.date, 'perso', s.nom, 'p' + s.id, x); });
-  _slProg = Object.values(exos).map(e => {
-    const sessions = Object.values(e.sessions).sort((a, b) => a.date < b.date ? -1 : 1);
-    sessions.forEach(ss => {
-      ss.sets.sort((a, b) => a.n - b.n);
-      ss.e1rm = Math.max(0, ...ss.sets.map(x => _sl1RM(x.charge, x.reps)));
-      ss.top = ss.sets.slice().sort((a, b) => (b.charge || 0) - (a.charge || 0) || b.reps - a.reps)[0];
-      ss.ton = ss.sets.reduce((a, x) => a + (x.charge || 0) * x.reps, 0);
+    get(`client_programme_logs?select=charge,reps,rir,numero_serie,semaine,updated_at,client_programme_exercice_id,client_programme_exercices!inner(nom,client_programme_seances!inner(titre,client_programme_blocs!inner(client_programmes!client_programme_blocs_client_programme_id_fkey!inner(client_id))))&client_programme_exercices.client_programme_seances.client_programme_blocs.client_programmes.client_id=eq.${cid}&limit=10000`),
+  ]).then(([libres, perso, prog]) => {
+    const exos = {};
+    const add = (nom, date, src, seanceNom, key, x) => {
+      if (!(x.reps > 0) || !date) return;
+      const k = _slNorm(nom); if (!k) return;
+      const e = (exos[k] = exos[k] || { nom, sessions: {} });
+      const ss = (e.sessions[key] = e.sessions[key] || { key, date, src, seance: seanceNom, sets: [] });
+      if (date > ss.date) ss.date = date;
+      ss.sets.push({ n: x.numero_serie, charge: x.charge == null ? null : +x.charge, reps: +x.reps, rir: x.rir });
+    };
+    libres.forEach(x => { const s = x.client_seances_libres; if (s) add(x.exercice_nom, s.date, 'libre', s.nom, 'l' + s.id, x); });
+    perso.forEach(x => { const e = x.client_exercices_perso, s = e && e.client_seances_perso; if (s) add(e.nom, x.date, 'perso', s.nom, 'p' + s.id + '|' + x.date, x); });
+    prog.forEach(x => { const e = x.client_programme_exercices, s = e && e.client_programme_seances; if (s) add(e.nom, (x.updated_at || '').slice(0, 10), 'prog', (s.titre || '') + ' · S' + x.semaine, 'g' + x.client_programme_exercice_id + '|' + x.semaine, x); });
+    const map = {};
+    Object.keys(exos).forEach(k => {
+      const sessions = Object.values(exos[k].sessions).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+      sessions.forEach(ss => {
+        ss.sets.sort((a, b) => a.n - b.n);
+        ss.e1rm = Math.max(0, ...ss.sets.map(x => _sl1RM(x.charge, x.reps)));
+        ss.top = ss.sets.slice().sort((a, b) => (b.charge || 0) - (a.charge || 0) || b.reps - a.reps)[0];
+        ss.ton = ss.sets.reduce((a, x) => a + (x.charge || 0) * x.reps, 0);
+      });
+      map[k] = { nom: exos[k].nom, sessions, last: sessions.length ? sessions[sessions.length - 1].date : '' };
     });
-    return { nom: e.nom, sessions, last: sessions.length ? sessions[sessions.length - 1].date : '' };
-  }).sort((a, b) => a.last < b.last ? 1 : -1);
+    _hx = map; return map;
+  });
+  return _hxPromise;
+}
+// Charge l'historique une fois puis re-rend la page courante (une seule fois, pour ne pas casser une saisie)
+function _hxAssure(page) {
+  if (_hx || _hxPromise) return;
+  _hxCharger().then(() => { if (S.page === page && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) setPage(page); });
+}
+// Dernière séance où l'exercice a été fait (toutes sources), hors séance en cours
+function _hxDerniere(nom, opts) {
+  if (!_hx) return null;
+  const e = _hx[_slNorm(nom)]; if (!e) return null;
+  opts = opts || {};
+  for (let i = e.sessions.length - 1; i >= 0; i--) {
+    const ss = e.sessions[i];
+    if (opts.exclure && (Array.isArray(opts.exclure) ? opts.exclure.includes(ss.key) : ss.key === opts.exclure)) continue;
+    if (opts.avant && ss.date > opts.avant) continue;
+    return ss;
+  }
+  return null;
+}
+const _hxSrc = { libre: '🏋️ Libre', perso: '📓 Perso', prog: '📋 Programme' };
+function _hxHtml(nom, opts) {
+  const ss = _hxDerniere(nom, opts); if (!ss) return '';
+  return `<div style="font-size:11.5px;color:#8892a4;background:#378ADD12;border:1px solid #378ADD33;border-radius:8px;padding:5px 8px;margin-top:6px;">
+    <span style="color:#378ADD;font-weight:700;">↩ Dernière fois</span> · ${ss.date.split('-').reverse().slice(0, 2).join('/')} · ${_hxSrc[ss.src] || ''}<br>
+    <span style="color:var(--text);font-weight:600;">${ss.sets.map(x => `${_slFmt(x.reps)}×${_slFmt(x.charge)}${x.charge != null ? 'kg' : ''}`).join(' · ')}</span></div>`;
+}
+
+let _slProg = null, _slProgExo = null, _slProgRetour = null;
+async function slOuvrirProgression(retour) {
+  _slProgRetour = retour || (_slSub === 'historique' ? 'historique' : 'programme');
+  _slSub = 'progression'; _slProgExo = null; _slProg = null; _hxInvalider(); setPage('seance-libre');
+  const map = await _hxCharger();
+  _slProg = Object.values(map).sort((a, b) => a.last < b.last ? 1 : -1);
   if (_slSub === 'progression') setPage('seance-libre');
 }
 function slProgRetour() {
@@ -352,7 +400,7 @@ function _slRenderProgression() {
     }).join('');
     return `<div id="app"><div class="page">${head('Progression par exercice')}
       <input type="text" placeholder="Chercher un exercice…" oninput="_slProgFiltrer(this.value)" style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);margin-bottom:10px;box-sizing:border-box;">
-      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Toutes tes séances libres et perso confondues. % = évolution du 1RM estimé entre la première et la dernière séance.</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Toutes tes séances confondues (libres, perso, programme). % = évolution du 1RM estimé entre la première et la dernière séance.</div>
       <div id="slProgListe">${liste || '<div style="text-align:center;color:var(--muted);padding:30px;">Aucune série enregistrée pour l\'instant.</div>'}</div>
     </div>${renderNavBar('training')}</div>`;
   }
@@ -377,7 +425,7 @@ function _slRenderProgression() {
   }
   const lignes = ss.slice().reverse().map(x => `<div class="card" style="padding:9px 12px;margin-bottom:6px;">
       <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:13px;font-weight:600;">${x.date.split('-').reverse().join('/')}</div>
-      <div style="font-size:11px;color:var(--muted);">${x.src === 'perso' ? '📓' : '🏋️'} ${esc(x.seance || '')}</div></div>
+      <div style="font-size:11px;color:var(--muted);">${_hxSrc[x.src] || ''} · ${esc(x.seance || '')}</div></div>
       <div style="font-size:12px;margin-top:3px;">${x.sets.map(s => `${_slFmt(s.reps)}×${_slFmt(s.charge)}`).join(' · ')}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:2px;">1RM est. ${_slFmt(x.e1rm)} kg · ${Math.round(x.ton)} kg soulevés</div></div>`).join('');
   return `<div id="app"><div class="page">${head(esc(ex.nom))}

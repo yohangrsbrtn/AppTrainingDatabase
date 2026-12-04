@@ -966,6 +966,14 @@ function renderPcSeancePage() {
     .map(i => `<option value="${i}" ${i === _pcSemaine ? 'selected' : ''}>Semaine ${i}</option>`).join('');
   const optsSeances = blocSeances.map(s => `<option value="${s.id}" ${s.id === _pcSeanceId ? 'selected' : ''}>${esc(s.titre)}</option>`).join('');
 
+  if (typeof _hxAssure === 'function') _hxAssure('programme-client');
+  // « Dernière fois » toutes sources (séance libre, perso, autre programme) — masqué si c'est déjà la Sem N-1 affichée série par série
+  const hxDerniereFois = ex => {
+    if (typeof _hxDerniere !== 'function') return '';
+    const cur = 'g' + ex.id + '|' + _pcSemaine, prev = 'g' + ex.id + '|' + (_pcSemaine - 1);
+    const last = _hxDerniere(ex.nom, { exclure: cur });
+    return last && last.key !== prev ? _hxHtml(ex.nom, { exclure: cur }) : '';
+  };
   const exercicesAvecEquiv = [];
   const ssInfos = _supersetInfos(seance.client_programme_exercices || []);
   const exosHtml = (seance.client_programme_exercices || []).map((ex, idx) => {
@@ -991,7 +999,7 @@ function renderPcSeancePage() {
 
     _pcNotesCoach[idx] = { nom: ex.nom, note: ex.notes || '' };
 
-    const panelPrevu = `${_pcMachineHtml(ex.exercice_id, ex.nom, 'e' + ex.id, isReadonly)}${setsHtml}
+    const panelPrevu = `${_pcMachineHtml(ex.exercice_id, ex.nom, 'e' + ex.id, isReadonly)}${hxDerniereFois(ex)}<div style="height:6px;"></div>${setsHtml}
       <textarea class="bilan-input" rows="3" placeholder="Note…"
         ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaire(${ex.id},this.value)"`}
         style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(commentaireLog.commentaire || '')}</textarea>
@@ -1134,6 +1142,7 @@ function pcChangerBloc(blocId) {
 
 async function pcOuvrirSeance() {
   if (!_pcSeanceId) return;
+  if (typeof _hxInvalider === 'function') _hxInvalider();
   _pcSubPage = 'seance';
   setPage('programme-client');
 }

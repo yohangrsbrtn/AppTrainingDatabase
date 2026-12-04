@@ -227,6 +227,7 @@ function _tpIsoToday() {
 }
 
 async function tpOuvrirSeance(id, date) {
+  if (typeof _hxInvalider === 'function') _hxInvalider();
   _tpSeanceId = id;
   _tpDate = date || _tpIsoToday();
   _tpSubPage = 'seance';
@@ -279,6 +280,7 @@ function renderTpSeance() {
   const seance = (_tpSeances || []).find(s => s.id === _tpSeanceId);
   if (!seance) { _tpSubPage = 'liste'; return renderTpListe(); }
   const dateFr = _tpDate.split('-').reverse().join('/');
+  if (typeof _hxAssure === 'function') _hxAssure('training-perso');
 
   const exosHtml = (seance.client_exercices_perso || []).map((ex, idx) => {
     const nbSeries = parseInt(ex.series) || 3;
@@ -300,6 +302,7 @@ function renderTpSeance() {
       ${cibleLigne1 ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${cibleLigne1}</div>` : ''}
       ${cibleLigne2 ? `<div style="font-size:11px;color:#5a8aaa;margin-top:1px;">${cibleLigne2}</div>` : ''}
       ${ex.notes ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;font-style:italic;">${esc(ex.notes)}</div>` : ''}
+      ${typeof _hxHtml === 'function' ? _hxHtml(ex.nom, { avant: _tpDate, exclure: 'p' + seance.id + '|' + _tpDate }) : ''}
       <div style="margin-top:8px;">${setsHtml}</div>
       <textarea class="bilan-input" rows="2" placeholder="Note…" onchange="tpSauverLog(${ex.id},1,'commentaire',this.value)" style="margin-top:6px;font-size:16px;">${esc(commentaireLog.commentaire || '')}</textarea>
     </div>`;
