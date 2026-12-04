@@ -334,8 +334,16 @@ function _hxCharger() {
   // Repli sur les tables d'origine tant que sql/2026-12-04_historique_charges.sql n'est pas exécuté.
   _hxPromise = (async () => {
     try {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${cid}&reps=gt.0&select=date,exercice_nom,seance_nom,numero_serie,charge,reps,rir,source,source_ref&order=date.asc&limit=50000`, { headers: supaHeaders() });
-      if (r.ok) return { hc: await r.json() };
+      // Paginé : Supabase plafonne à 1000 lignes par requête (certains clients en ont plusieurs milliers)
+      const tout = [];
+      for (let off = 0; off < 100000; off += 1000) {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${cid}&reps=gt.0&select=date,exercice_nom,seance_nom,numero_serie,charge,reps,rir,source,source_ref&order=date.desc,id.desc&limit=1000&offset=${off}`, { headers: supaHeaders() });
+        if (!r.ok) { if (off === 0) return null; break; }
+        const page = await r.json();
+        tout.push(...page);
+        if (page.length < 1000) break;
+      }
+      return { hc: tout };
     } catch (e) {}
     return null;
   })().then(res => res || Promise.all([
