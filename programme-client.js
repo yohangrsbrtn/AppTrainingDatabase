@@ -925,10 +925,11 @@ function _pcRightPanel(seance) {
 // Rendu des lignes de séries, factorisé pour être utilisé identiquement côté
 // exercice prévu ET côté exercice équivalent (mêmes cibles, juste une source
 // de logs et un handler de sauvegarde différents).
-function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchangeBuilder, validExId) {
+function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchangeBuilder, validExId, indice) {
   let html = '';
   for (let s = 1; s <= nbSeries; s++) {
     const log = getLog(s) || {};
+    const h = indice ? indice(s) : null; // dernière charge connue (toutes sources) → pré-inscrite en grisé
     const prevLog = getPrevLog(s);
     let refPrec = '';
     if (prevLog && (prevLog.charge || prevLog.reps || prevLog.rir)) {
@@ -942,8 +943,8 @@ function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchange
     const valOn = validExId && _pcSerieValidee(validExId, semaine, s);
     html += refPrec + `<div class="set-row${valOn ? ' valide' : ''}" id="pcrow-${validExId}-${semaine}-${s}">
       <span class="set-num">S${s}</span>
-      <input class="set-input" type="text" inputmode="decimal" placeholder="Rep"    value="${log.reps   != null ? log.reps   : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'reps')}"`}   ${roAttr}>
-      <input class="set-input" type="text" inputmode="decimal" placeholder="Kg"     value="${log.charge != null ? log.charge : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'charge')}"`} ${roAttr}>
+      <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'reps', 'Rep') : 'Rep'}"    value="${log.reps   != null ? log.reps   : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'reps')}"`}   ${roAttr}>
+      <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'charge', 'Kg') : 'Kg'}"     value="${log.charge != null ? log.charge : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'charge')}"`} ${roAttr}>
       <input class="set-input" type="text" inputmode="decimal" placeholder="RIR"    value="${esc(log.rir || '')}"                   ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'rir')}"`}    ${roAttr}>
       ${validExId && _nvAutorise() ? `<button class="set-ok" onclick="pcValiderSerie(${validExId},${s})" aria-label="Valider la série">✓</button>` : ''}
     </div>`;
@@ -985,7 +986,8 @@ function renderPcSeancePage() {
       s => _pcLogs[ex.id + '|' + (_pcSemaine - 1) + '|' + s],
       isReadonly,
       (s, field) => `pcSauverLog(${ex.id},${s},'${field}',this.value)`,
-      ex.id);
+      ex.id,
+      typeof _hxIndice === 'function' ? _hxIndice(ex.nom, { exclure: 'g' + ex.id + '|' + _pcSemaine }) : null);
     const commentaireLog = _pcLogs[ex.id + '|' + _pcSemaine + '|1'] || {};
     const cibleLigne1 = [
       ex.series ? ex.series + ' séries' : '',
@@ -1012,7 +1014,9 @@ function renderPcSeancePage() {
         s => _pcEquivLogs[equiv.id + '|' + _pcSemaine + '|' + s],
         s => _pcEquivLogs[equiv.id + '|' + (_pcSemaine - 1) + '|' + s],
         isReadonly,
-        (s, field) => `pcSauverLogEquivalent(${equiv.id},${s},'${field}',this.value)`);
+        (s, field) => `pcSauverLogEquivalent(${equiv.id},${s},'${field}',this.value)`,
+        undefined,
+        typeof _hxIndice === 'function' ? _hxIndice(equiv.nom, { exclure: 'e' + equiv.id + '|' + _pcSemaine }) : null);
       const equivCommentLog = _pcEquivLogs[equiv.id + '|' + _pcSemaine + '|1'] || {};
       bodyHtml = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
@@ -1224,6 +1228,11 @@ async function pcSauverLog(exerciceId, serie, field, value) {
   // Mise à jour optimiste avant le fetch pour que les appels rapides successifs
   // lisent toujours l'état le plus récent (évite race condition reps/charge)
   _pcLogs[key] = Object.assign({}, current, { [field]: parsed });
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire') {
+    const se = _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === exerciceId));
+    const ex = se && se.client_programme_exercices.find(e => e.id === exerciceId);
+    if (ex) _hcEnregistrer('prog', 'g' + exerciceId + '|' + semaine, ex.nom, (se.titre || '') + ' · S' + semaine, serie, _pcLogs[key]);
+  }
   // Persisté en local AVANT toute tentative réseau — si la connexion coupe ou que l'app se
   // ferme avant confirmation serveur, la valeur n'est jamais perdue (rejouée au prochain
   // chargement / retour en ligne, voir _pcFlushOfflineQueue).
@@ -1293,6 +1302,11 @@ async function pcSauverLogEquivalent(equivalentId, serie, field, value) {
     : field === 'reps'   ? (parseInt(value)   || null)
     : (value || null);
   _pcEquivLogs[key] = Object.assign({}, current, { [field]: parsed });
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire') {
+    const eq = Object.values(_pcEquivalents).find(e => e.id === equivalentId);
+    const se = eq && _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === eq.programme_exercice_id));
+    if (eq) _hcEnregistrer('equiv', 'e' + equivalentId + '|' + semaine, eq.nom, se ? (se.titre || '') + ' · S' + semaine : '', serie, _pcEquivLogs[key]);
+  }
   _pcOfflineUpsert({ kind:'log_equiv', id: equivalentId, semaine, serie, field, value: parsed });
 
   _pcEquivSaveQueues[key] = (_pcEquivSaveQueues[key] || Promise.resolve()).then(() => _pcEnvoyerLogEquivAvecRetry(equivalentId, semaine, serie, field, key));

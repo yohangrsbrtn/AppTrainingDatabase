@@ -174,6 +174,7 @@ async function slEnregistrerModif() {
     const r2 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(rows) });
     if (!r2.ok) throw new Error('séries non enregistrées — ' + (await r2.text()).slice(0, 160));
     if (anciens.length) await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series?id=in.(${anciens.join(',')})`, { method: 'DELETE', headers: supaHeaders() });
+    await _hcRemplacerLibre(sid, rows, d.date, nom);
     _slSave(null); _slEditId = null;
     if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
     _hxInvalider();
@@ -211,6 +212,7 @@ async function slTerminer() {
     const rows = [];
     d.exos.forEach((ex, i) => ex.series.forEach((s, j) => { if (s.ok) rows.push(Object.assign({ seance_id: sid, exercice_id: ex.exId, exercice_nom: ex.nom, ordre_exo: i, numero_serie: j + 1, charge: s.charge, reps: s.reps, rir: s.rir, valide: true, commentaire: (ex.com && !rows.some(r => r.ordre_exo === i)) ? ex.com : null })); }));
     const r2 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(rows) });
+    if (r2.ok) _hcRemplacerLibre(sid, rows, d.date, nom);
     if (!r2.ok) { const txt = await r2.text(); try { await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'DELETE', headers: supaHeaders() }); } catch (e) {} throw new Error('séries non enregistrées — ' + txt.slice(0, 160)); }
     // Séance du jour comptée (une fois par jour) — mêmes règles que pcValiderSeance
     let xp = 0, msg = '';
@@ -298,6 +300,29 @@ const _sl1RM = (c, r) => (c > 0 && r > 0) ? c * (1 + Math.min(r, 15) / 30) : 0;
 // ── Historique unifié des charges : séances libres + séances perso + programme coach, regroupé par exercice (nom normalisé) ──
 // Sert à afficher « Dernière fois » sous chaque exercice partout, et à la page Progression.
 let _hx = null, _hxPromise = null, _hxClient = null;
+// Écriture dans historique_charges (upsert par série, file d'attente par clé pour garder l'ordre des frappes)
+const _hcQueues = {};
+function _hcLigne(source, ref, nom, seanceNom, serie, log, date) {
+  return { client_id: getClient(), date: date || _slIso(), exercice_nom: nom, seance_nom: seanceNom || null, numero_serie: serie,
+    charge: log.charge == null || log.charge === '' ? null : +log.charge, reps: log.reps == null || log.reps === '' ? null : +log.reps,
+    rir: log.rir == null || log.rir === '' ? null : String(log.rir), source, source_ref: ref, updated_at: new Date().toISOString() };
+}
+function _hcPost(rows) {
+  return fetch(`${SUPABASE_URL}/rest/v1/historique_charges?on_conflict=client_id,source_ref,numero_serie`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal,resolution=merge-duplicates' }), body: JSON.stringify(rows) }).catch(() => {});
+}
+function _hcEnregistrer(source, ref, nom, seanceNom, serie, log, date) {
+  if (!nom) return;
+  const ligne = _hcLigne(source, ref, nom, seanceNom, serie, log, date);
+  const k = ref + '|' + serie;
+  _hcQueues[k] = (_hcQueues[k] || Promise.resolve()).then(() => _hcPost([ligne]));
+}
+// Remplace toutes les séries d'une séance libre dans l'historique (après Terminer ou Modifier)
+async function _hcRemplacerLibre(sid, rows, date, seanceNom) {
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${encodeURIComponent(getClient())}&source_ref=like.${encodeURIComponent('l' + sid + '|*')}`, { method: 'DELETE', headers: supaHeaders() });
+    if (rows.length) await _hcPost(rows.map(r => _hcLigne('libre', 'l' + sid + '|' + r.ordre_exo, r.exercice_nom, seanceNom, r.numero_serie, r, date)));
+  } catch (e) {}
+}
 function _hxInvalider() { _hx = null; _hxPromise = null; }
 function _hxCharger() {
   const client = getClient();
@@ -305,12 +330,21 @@ function _hxCharger() {
   if (_hxPromise) return _hxPromise;
   const cid = encodeURIComponent(client);
   const get = async q => { try { const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { headers: supaHeaders() }); return r.ok ? await r.json() : []; } catch (e) { return []; } };
-  _hxPromise = Promise.all([
+  // Source principale : la table historique_charges (toutes les séries datées, conservées même si la séance est supprimée).
+  // Repli sur les tables d'origine tant que sql/2026-12-04_historique_charges.sql n'est pas exécuté.
+  _hxPromise = (async () => {
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${cid}&reps=gt.0&select=date,exercice_nom,seance_nom,numero_serie,charge,reps,rir,source,source_ref&order=date.asc&limit=50000`, { headers: supaHeaders() });
+      if (r.ok) return { hc: await r.json() };
+    } catch (e) {}
+    return null;
+  })().then(res => res || Promise.all([
     get(`client_seances_libres_series?select=exercice_nom,charge,reps,rir,numero_serie,client_seances_libres!inner(id,client_id,date,nom)&client_seances_libres.client_id=eq.${cid}&limit=10000`),
-    get(`client_logs_perso?select=charge,reps,rir,numero_serie,date,client_exercices_perso!inner(nom,client_seances_perso!inner(id,client_id,nom))&client_exercices_perso.client_seances_perso.client_id=eq.${cid}&limit=10000`),
+    get(`client_logs_perso?select=exercice_perso_id,charge,reps,rir,numero_serie,date,client_exercices_perso!inner(nom,client_seances_perso!inner(id,client_id,nom))&client_exercices_perso.client_seances_perso.client_id=eq.${cid}&limit=10000`),
     get(`client_programme_logs?select=charge,reps,rir,numero_serie,semaine,updated_at,client_programme_exercice_id,client_programme_exercices!inner(nom,client_programme_seances!inner(titre,client_programme_blocs!inner(client_programmes!client_programme_blocs_client_programme_id_fkey!inner(client_id))))&client_programme_exercices.client_programme_seances.client_programme_blocs.client_programmes.client_id=eq.${cid}&limit=10000`),
-  ]).then(([libres, perso, prog]) => {
+  ])).then(data => {
     const exos = {};
+    const [libres, perso, prog] = data.hc ? [[], [], []] : data;
     const add = (nom, date, src, seanceNom, key, x) => {
       if (!(x.reps > 0) || !date) return;
       const k = _slNorm(nom); if (!k) return;
@@ -319,8 +353,9 @@ function _hxCharger() {
       if (date > ss.date) ss.date = date;
       ss.sets.push({ n: x.numero_serie, charge: x.charge == null ? null : +x.charge, reps: +x.reps, rir: x.rir });
     };
+    if (data.hc) data.hc.forEach(x => add(x.exercice_nom, x.date, x.source === 'equiv' ? 'prog' : x.source, x.seance_nom || '', x.source === 'libre' ? x.source_ref.split('|')[0] : x.source_ref, x));
     libres.forEach(x => { const s = x.client_seances_libres; if (s) add(x.exercice_nom, s.date, 'libre', s.nom, 'l' + s.id, x); });
-    perso.forEach(x => { const e = x.client_exercices_perso, s = e && e.client_seances_perso; if (s) add(e.nom, x.date, 'perso', s.nom, 'p' + s.id + '|' + x.date, x); });
+    perso.forEach(x => { const e = x.client_exercices_perso, s = e && e.client_seances_perso; if (s) add(e.nom, x.date, 'perso', s.nom, 'p' + x.exercice_perso_id + '|' + x.date, x); });
     prog.forEach(x => { const e = x.client_programme_exercices, s = e && e.client_programme_seances; if (s) add(e.nom, (x.updated_at || '').slice(0, 10), 'prog', (s.titre || '') + ' · S' + x.semaine, 'g' + x.client_programme_exercice_id + '|' + x.semaine, x); });
     const map = {};
     Object.keys(exos).forEach(k => {
@@ -355,6 +390,12 @@ function _hxDerniere(nom, opts) {
   }
   return null;
 }
+// Valeurs de la dernière fois pour la série n (sert de pré-inscription grisée dans les cases vides)
+function _hxIndice(nom, opts) {
+  const ss = _hxDerniere(nom, opts); if (!ss || !ss.sets.length) return () => null;
+  return n => ss.sets[n - 1] || ss.sets[ss.sets.length - 1];
+}
+function _hxPh(h, champ, defaut) { return h && h[champ] != null ? _slFmt(h[champ]) : defaut; }
 const _hxSrc = { libre: '🏋️ Libre', perso: '📓 Perso', prog: '📋 Programme' };
 function _hxHtml(nom, opts) {
   const ss = _hxDerniere(nom, opts); if (!ss) return '';

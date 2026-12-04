@@ -284,13 +284,15 @@ function renderTpSeance() {
 
   const exosHtml = (seance.client_exercices_perso || []).map((ex, idx) => {
     const nbSeries = parseInt(ex.series) || 3;
+    const indice = typeof _hxIndice === 'function' ? _hxIndice(ex.nom, { avant: _tpDate, exclure: 'p' + ex.id + '|' + _tpDate }) : () => null;
     let setsHtml = '';
     for (let s = 1; s <= nbSeries; s++) {
       const log = _tpLogs[ex.id + '|' + _tpDate + '|' + s] || {};
+      const h = indice(s);
       setsHtml += `<div class="set-row">
         <span class="set-num">S${s}</span>
-        <input class="set-input" type="text" inputmode="decimal" placeholder="Rep" value="${log.reps != null ? log.reps : ''}" onchange="tpSauverLog(${ex.id},${s},'reps',this.value)">
-        <input class="set-input" type="text" inputmode="decimal" placeholder="Kg"  value="${log.charge != null ? log.charge : ''}" onchange="tpSauverLog(${ex.id},${s},'charge',this.value)">
+        <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'reps', 'Rep') : 'Rep'}" value="${log.reps != null ? log.reps : ''}" onchange="tpSauverLog(${ex.id},${s},'reps',this.value)">
+        <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'charge', 'Kg') : 'Kg'}"  value="${log.charge != null ? log.charge : ''}" onchange="tpSauverLog(${ex.id},${s},'charge',this.value)">
         <input class="set-input" type="text" inputmode="decimal" placeholder="RIR" value="${esc(log.rir || '')}" onchange="tpSauverLog(${ex.id},${s},'rir',this.value)">
       </div>`;
     }
@@ -302,7 +304,7 @@ function renderTpSeance() {
       ${cibleLigne1 ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${cibleLigne1}</div>` : ''}
       ${cibleLigne2 ? `<div style="font-size:11px;color:#5a8aaa;margin-top:1px;">${cibleLigne2}</div>` : ''}
       ${ex.notes ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;font-style:italic;">${esc(ex.notes)}</div>` : ''}
-      ${typeof _hxHtml === 'function' ? _hxHtml(ex.nom, { avant: _tpDate, exclure: 'p' + seance.id + '|' + _tpDate }) : ''}
+      ${typeof _hxHtml === 'function' ? _hxHtml(ex.nom, { avant: _tpDate, exclure: 'p' + ex.id + '|' + _tpDate }) : ''}
       <div style="margin-top:8px;">${setsHtml}</div>
       <textarea class="bilan-input" rows="2" placeholder="Note…" onchange="tpSauverLog(${ex.id},1,'commentaire',this.value)" style="margin-top:6px;font-size:16px;">${esc(commentaireLog.commentaire || '')}</textarea>
     </div>`;
@@ -334,6 +336,11 @@ async function tpSauverLog(exercicePersoId, serie, field, value) {
     : field === 'rir'  ? (value || null)
     : (value || null);
   _tpLogs[key] = Object.assign({}, current, { [field]: parsed });
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire') {
+    const sp = (_tpSeances || []).find(s => (s.client_exercices_perso || []).some(e => e.id === exercicePersoId));
+    const ex = sp && sp.client_exercices_perso.find(e => e.id === exercicePersoId);
+    if (ex) _hcEnregistrer('perso', 'p' + exercicePersoId + '|' + _tpDate, ex.nom, sp.nom, serie, _tpLogs[key], _tpDate);
+  }
 
   _tpSaveQueues[key] = (_tpSaveQueues[key] || Promise.resolve()).then(async () => {
     const log = _tpLogs[key];
