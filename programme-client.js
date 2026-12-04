@@ -817,6 +817,7 @@ function renderPcSelectorPage() {
       ${(_pcAutoEdition() && !isReadonly && seances.length > 1) ? `<button class="btn-secondary" onclick="pcOuvrirReorganiserSeances()" style="margin-top:8px;width:100%;">↕️ Réorganiser mes séances</button>` : ''}
       ${(typeof _slAccesAutorise === 'function' && _slAccesAutorise()) ? `<button class="btn-secondary" onclick="slOuvrir()" style="margin-top:8px;width:100%;">🏋️ Séance libre</button>` : ''}
       ${(typeof tpAccesAutorise === 'function' && tpAccesAutorise()) ? `<button class="btn-secondary" onclick="loadTrainingPerso()" style="margin-top:8px;width:100%;">📓 Mes séances perso</button>` : ''}
+      ${((typeof _slAccesAutorise === 'function' && _slAccesAutorise()) || (typeof tpAccesAutorise === 'function' && tpAccesAutorise())) ? `<button class="btn-secondary" onclick="slOuvrirProgression('programme')" style="margin-top:8px;width:100%;">📈 Progression par exercice</button>` : ''}
     </div>
     ${renderNavBar('training')}
   </div>`;

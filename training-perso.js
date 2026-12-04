@@ -74,7 +74,8 @@ function renderTpListe() {
   return `<div id="app">
     ${renderHeader('Mes séances', "Journal d'entraînement perso", false)}
     <div class="page">
-      <button class="btn-primary" onclick="tpOuvrirCreer()" style="margin-bottom:14px;width:100%;">+ Créer une séance</button>
+      <button class="btn-primary" onclick="tpOuvrirCreer()" style="margin-bottom:8px;width:100%;">+ Créer une séance</button>
+      ${typeof slOuvrirProgression === 'function' ? `<button class="btn-secondary" onclick="slOuvrirProgression('perso')" style="margin-bottom:14px;width:100%;">📈 Progression par exercice</button>` : ''}
       ${seances.length ? groupesHtml : `<div class="empty"><div class="empty-text">Aucune séance perso pour l'instant.<br>Crée-en une pour commencer à logger tes charges.</div></div>`}
       <button class="btn-secondary" onclick="loadProgrammeClient()" style="margin-top:16px;width:100%;">← Retour au programme</button>
     </div>
@@ -89,11 +90,14 @@ function tpOuvrirCreer() {
   setPage('training-perso');
 }
 
+let _tpRetourSeance = false; // édition lancée depuis la séance du jour → on y revient après enregistrement
+function tpModifierDepuisSeance() { _tpRetourSeance = true; tpOuvrirEditer(_tpSeanceId); }
 function tpOuvrirEditer(id) {
   const s = (_tpSeances || []).find(x => x.id === id);
   if (!s) return;
   _tpSeanceEnEdition = {
     id: s.id, nom: s.nom, bloc: s.bloc || '', date_debut: s.date_debut || '',
+    idsOrigine: (s.client_exercices_perso || []).map(e => e.id),
     exercices: (s.client_exercices_perso || []).map(e => ({
       id: e.id, nom: e.nom, series: e.series != null ? String(e.series) : '', reps: e.reps || '', repos: e.repos || '', tempo: e.tempo || '', rir: e.rir || '', notes: e.notes || ''
     }))
@@ -103,7 +107,12 @@ function tpOuvrirEditer(id) {
   setPage('training-perso');
 }
 
-function tpAnnulerEdition() { _tpSeanceEnEdition = null; _tpSubPage = 'liste'; setPage('training-perso'); }
+function tpAnnulerEdition() {
+  const id = _tpSeanceEnEdition && _tpSeanceEnEdition.id;
+  _tpSeanceEnEdition = null;
+  if (_tpRetourSeance && id) { _tpRetourSeance = false; _tpSubPage = 'seance'; setPage('training-perso'); return; }
+  _tpRetourSeance = false; _tpSubPage = 'liste'; setPage('training-perso');
+}
 
 function tpChangerChampSeance(champ, val) { if (_tpSeanceEnEdition) _tpSeanceEnEdition[champ] = val; }
 function tpChangerChampExercice(idx, champ, val) { if (_tpSeanceEnEdition) _tpSeanceEnEdition.exercices[idx][champ] = val; }
@@ -167,23 +176,39 @@ async function tpSauvegarderSeance() {
     let seanceId = e.id;
     if (seanceId) {
       await fetch(`${SUPABASE_URL}/rest/v1/client_seances_perso?id=eq.${seanceId}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(body) });
-      // Remplace tous les exercices existants — plus simple et sûr qu'un diff fin pour une petite liste.
-      await fetch(`${SUPABASE_URL}/rest/v1/client_exercices_perso?seance_perso_id=eq.${seanceId}`, { method: 'DELETE', headers: supaHeaders() });
     } else {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_perso`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation' }), body: JSON.stringify(body) });
       const rows = await res.json();
       seanceId = rows[0].id;
     }
-    if (exercicesValides.length) {
-      const payload = exercicesValides.map((ex, i) => ({
-        seance_perso_id: seanceId, nom: ex.nom.trim(), ordre: i,
-        series: ex.series ? parseInt(ex.series) || null : null,
-        reps: ex.reps || null, repos: ex.repos || null, tempo: ex.tempo || null, rir: ex.rir || null, notes: ex.notes || null,
-      }));
-      await fetch(`${SUPABASE_URL}/rest/v1/client_exercices_perso`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(payload) });
+    // Diff fin : PATCH les exercices existants, POST les nouveaux, DELETE seulement les retirés
+    // (un DELETE global effaçait tout l'historique de charges via la cascade sur client_logs_perso).
+    const ligne = (ex, i) => ({
+      nom: ex.nom.trim(), ordre: i,
+      series: ex.series ? parseInt(ex.series) || null : null,
+      reps: ex.reps || null, repos: ex.repos || null, tempo: ex.tempo || null, rir: ex.rir || null, notes: ex.notes || null,
+    });
+    const gardes = new Set(exercicesValides.filter(ex => ex.id).map(ex => ex.id));
+    const retires = (e.idsOrigine || []).filter(id => !gardes.has(id));
+    const nouveaux = [];
+    for (let i = 0; i < exercicesValides.length; i++) {
+      const ex = exercicesValides[i];
+      if (ex.id) {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/client_exercices_perso?id=eq.${ex.id}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(ligne(ex, i)) });
+        if (!r.ok) throw new Error('exercice non mis à jour');
+      } else nouveaux.push(Object.assign({ seance_perso_id: seanceId }, ligne(ex, i)));
     }
+    if (nouveaux.length) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/client_exercices_perso`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(nouveaux) });
+      if (!r.ok) throw new Error('exercices non ajoutés');
+    }
+    if (retires.length) await fetch(`${SUPABASE_URL}/rest/v1/client_exercices_perso?id=in.(${retires.join(',')})`, { method: 'DELETE', headers: supaHeaders() });
     showToast('✅ Séance enregistrée', '#1D9E75');
+    const retourSeance = e.id && _tpRetourSeance;
+    const dateRetour = _tpDate;
+    _tpRetourSeance = false;
     await loadTrainingPerso();
+    if (retourSeance) await tpOuvrirSeance(seanceId, dateRetour);
   } catch (err) { showToast('Erreur : ' + err.message, '#c0392b'); }
 }
 
@@ -201,9 +226,9 @@ function _tpIsoToday() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-async function tpOuvrirSeance(id) {
+async function tpOuvrirSeance(id, date) {
   _tpSeanceId = id;
-  _tpDate = _tpIsoToday();
+  _tpDate = date || _tpIsoToday();
   _tpSubPage = 'seance';
   setPage('training-perso');
   await tpChargerLogsPourDate();
@@ -291,6 +316,7 @@ function renderTpSeance() {
       <input class="bilan-input" type="date" value="${esc(_tpDate)}" onchange="tpChangerDate(this.value)" style="margin-bottom:8px;font-size:16px;width:100%;">
       ${datesRecentesHtml}
       ${exosHtml}
+      <button class="btn-secondary" onclick="tpModifierDepuisSeance()" style="margin-top:8px;width:100%;">✏️ Modifier / ajouter des exercices</button>
       <button class="btn-secondary" onclick="tpRetourListe()" style="margin-top:8px;width:100%;">← Mes séances</button>
     </div>
     ${renderNavBar('training')}

@@ -2,21 +2,24 @@
 // Brouillon gardé en local (rien de perdu sans réseau) ; enregistré en base seulement à « Terminer ».
 // Terminer = séance du jour comptée (même mécanique que pcValiderSeance) + entrée dans l'historique.
 // Tables : sql/2026-11-04_seances_libres.sql
-let _slSub = 'seance'; // 'seance' | 'historique'
+let _slSub = 'seance'; // 'seance' | 'historique' | 'progression'
 let _slHisto = null, _slOuverte = null;
-const _slKey = () => 'at_sl_draft_' + (S.client || '');
+let _slEditId = null; // id d'une séance passée en cours de modification (brouillon séparé, ne touche pas à la séance du jour)
+const _slKey = () => (_slEditId ? 'at_sl_edit_' : 'at_sl_draft_') + (S.client || '');
 function _slIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function _slDraft() { try { return JSON.parse(localStorage.getItem(_slKey()) || 'null'); } catch (e) { return null; } }
 function _slSave(d) { try { if (d) localStorage.setItem(_slKey(), JSON.stringify(d)); else localStorage.removeItem(_slKey()); } catch (e) {} }
 function _slAccesAutorise() { return typeof _nvAutorise === 'function' && _nvAutorise(); }
 
 function slOuvrir() {
+  _slEditId = null;
   if (!_slDraft()) _slSave({ nom: '', date: _slIso(), debut: Date.now(), exos: [] });
   _slSub = 'seance'; setPage('seance-libre');
 }
-function slRetour() { setPage('programme-client'); }
+function slRetour() { if (_slEditId) { _slEditId = null; slOuvrirHisto(); return; } setPage('programme-client'); }
 
 function renderSeanceLibrePage() {
+  if (_slSub === 'progression') return _slRenderProgression();
   return _slSub === 'historique' ? _slRenderHisto() : _slRenderSeance();
 }
 function _slRenderSeance() {
@@ -46,8 +49,8 @@ function _slRenderSeance() {
   return `<div id="app"><div class="page">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slRetour()" style="width:auto;padding:8px 12px;">←</button>
-      <div style="flex:1;font-size:17px;font-weight:700;">Séance libre</div>
-      <button class="btn-secondary" onclick="slOuvrirHisto()" style="width:auto;padding:8px 12px;">🗂 Historique</button>
+      <div style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Séance libre'}</div>
+      ${_slEditId ? '' : `<button class="btn-secondary" onclick="slOuvrirHisto()" style="width:auto;padding:8px 12px;">🗂 Historique</button>`}
     </div>
     <div class="card" style="padding:10px;margin-bottom:8px;">
       <input type="text" placeholder="Nom de la séance (ex : Push, Bras…)" value="${esc(d.nom || '')}" onchange="slNom(this.value)" style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);">
@@ -56,8 +59,11 @@ function _slRenderSeance() {
     ${exos}
     <textarea rows="2" placeholder="Commentaire sur la séance (ressenti, énergie…)" onchange="slComSeance(this.value)" style="width:100%;margin-bottom:8px;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(d.com || '')}</textarea>
     <button class="btn-secondary" style="width:100%;margin-bottom:8px;" onclick="slAjouterExo()">➕ Ajouter un exercice</button>
-    <button class="btn-primary" id="slFinBtn" onclick="slTerminer()" ${nbOk ? '' : 'disabled'}>✅ Terminer la séance</button>
-    <button onclick="slAbandonner()" style="width:100%;margin-top:8px;background:none;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Abandonner cette séance</button>
+    ${_slEditId
+      ? `<button class="btn-primary" id="slFinBtn" onclick="slEnregistrerModif()">💾 Enregistrer les modifications</button>
+    <button onclick="slAbandonner()" style="width:100%;margin-top:8px;background:none;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Annuler les modifications</button>`
+      : `<button class="btn-primary" id="slFinBtn" onclick="slTerminer()" ${nbOk ? '' : 'disabled'}>✅ Terminer la séance</button>
+    <button onclick="slAbandonner()" style="width:100%;margin-top:8px;background:none;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Abandonner cette séance</button>`}
   </div>${renderNavBar('training')}</div>`;
 }
 
@@ -79,7 +85,7 @@ function slValiderSerie(i, j) {
   const d = _slDraft(), s = d.exos[i].series[j];
   if (!s.ok && (!(s.charge > 0) || !(s.reps > 0))) { showToast('Renseigne les reps et les kg avant de valider.', '#f0a500'); return; }
   s.ok = !s.ok; _slSave(d); setPage('seance-libre');
-  if (s.ok) _slNiveaux(d, i, j);
+  if (s.ok && !_slEditId) _slNiveaux(d, i, j);
 }
 // XP par muscle : compare les niveaux avec / sans cette série (séries déjà validées de la séance incluses)
 async function _slNiveaux(d, i, j) {
@@ -121,8 +127,57 @@ function slChoisirExo(id) {
   _slSave(d); setPage('seance-libre');
 }
 function slAbandonner() {
+  if (_slEditId) { if (!confirm('Annuler les modifications ?')) return; _slSave(null); _slEditId = null; slOuvrirHisto(); return; }
   if (!confirm('Abandonner cette séance ? Rien ne sera enregistré.')) return;
   _slSave(null); slRetour();
+}
+
+// ── Modifier une séance passée : on la recharge dans l'éditeur (séries déjà validées), on ajoute/retire des exos ou séries ──
+function slModifier(id) {
+  const src = (_slHisto || []).find(x => x.id === id); if (!src) return;
+  const parExo = {};
+  (src.client_seances_libres_series || []).slice().sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => {
+    const e = (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, exId: x.exercice_id, com: '', series: [] });
+    if (x.commentaire && !e.com) e.com = x.commentaire;
+    e.series.push({ charge: x.charge, reps: x.reps, rir: x.rir, ok: true });
+  });
+  _slEditId = id;
+  _slSave({ editId: id, nom: src.nom, date: src.date, debut: Date.now(), com: src.commentaire || '', exos: Object.values(parExo) });
+  _slSub = 'seance'; setPage('seance-libre');
+}
+async function slEnregistrerModif() {
+  const d = _slDraft(); if (!d || !_slEditId) return;
+  const sid = _slEditId;
+  const btn = document.getElementById('slFinBtn'); if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const rows = [];
+    d.exos.forEach((ex, i) => {
+      let n = 0;
+      ex.series.forEach(s => {
+        if (!(s.ok || s.reps > 0)) return; // série vide ignorée
+        n++;
+        rows.push({ seance_id: sid, exercice_id: ex.exId || null, exercice_nom: ex.nom, ordre_exo: i, numero_serie: n, charge: s.charge == null ? null : s.charge, reps: s.reps == null ? null : s.reps, rir: s.rir == null ? null : s.rir, valide: true, commentaire: (n === 1 && ex.com) ? ex.com : null });
+      });
+    });
+    if (!rows.length) throw new Error('aucune série renseignée');
+    const nom = d.nom || ('Séance du ' + d.date.split('-').reverse().join('/'));
+    const r1 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ nom, commentaire: d.com || null }) });
+    if (!r1.ok) throw new Error('séance non mise à jour');
+    // Nouvelles séries d'abord, puis suppression des anciennes : jamais de séance vide si le réseau coupe au milieu
+    const r0 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series?seance_id=eq.${sid}&select=id`, { headers: supaHeaders() });
+    const anciens = r0.ok ? (await r0.json()).map(x => x.id) : [];
+    const r2 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(rows) });
+    if (!r2.ok) throw new Error('séries non enregistrées — ' + (await r2.text()).slice(0, 160));
+    if (anciens.length) await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series?id=in.(${anciens.join(',')})`, { method: 'DELETE', headers: supaHeaders() });
+    _slSave(null); _slEditId = null;
+    if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
+    _slProg = null;
+    showToast('✅ Séance modifiée', '#1D9E75');
+    await slOuvrirHisto();
+  } catch (e) {
+    showToast('Erreur : ' + e.message, '#c0392b');
+    if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les modifications'; }
+  }
 }
 
 async function slTerminer() {
@@ -185,7 +240,7 @@ async function slOuvrirHisto() {
   if (_slSub === 'historique') setPage('seance-libre');
 }
 function slToggleHisto(id) { _slOuverte = _slOuverte === id ? null : id; setPage('seance-libre'); }
-function slRetourSeance() { _slSub = 'seance'; if (!_slDraft()) slOuvrir(); else setPage('seance-libre'); }
+function slRetourSeance() { _slEditId = null; _slSub = 'seance'; if (!_slDraft()) slOuvrir(); else setPage('seance-libre'); }
 // Nouvelle séance du jour pré-remplie avec les exercices, séries, reps et kg d'une séance passée (rien n'est validé)
 function slRefaire(id) {
   const src = (_slHisto || []).find(x => x.id === id); if (!src) return;
@@ -215,7 +270,8 @@ function _slRenderHisto() {
       ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, l: [] }).l.push(x));
       detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div style="font-size:13px;font-weight:600;">${esc(e.nom)}</div><div style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
         + (s.commentaire ? `<div style="margin-top:10px;font-size:12px;font-style:italic;">${esc(s.commentaire)}</div>` : '')
-        + `<button class="btn-primary" onclick="event.stopPropagation();slRefaire(${s.id})" style="margin-top:10px;">🔁 Refaire cette séance</button><button onclick="event.stopPropagation();slSupprimerHisto(${s.id})" style="margin-top:10px;background:none;border:none;color:#c0392b;font-size:12px;cursor:pointer;">Supprimer</button>`;
+        + `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">✏️ Modifier / ajouter des exercices</button>`
+        + `<button class="btn-primary" onclick="event.stopPropagation();slRefaire(${s.id})" style="margin-top:8px;">🔁 Refaire cette séance</button><button onclick="event.stopPropagation();slSupprimerHisto(${s.id})" style="margin-top:10px;background:none;border:none;color:#c0392b;font-size:12px;cursor:pointer;">Supprimer</button>`;
     }
     return `<div class="card" style="padding:10px;margin-bottom:8px;cursor:pointer;" onclick="slToggleHisto(${s.id})">
       <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:600;">${esc(s.nom)}</div><div style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
@@ -224,7 +280,111 @@ function _slRenderHisto() {
   return `<div id="app"><div class="page">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slRetourSeance()" style="width:auto;padding:8px 12px;">←</button>
-      <div style="flex:1;font-size:17px;font-weight:700;">Historique des séances</div></div>
+      <div style="flex:1;font-size:17px;font-weight:700;">Historique des séances</div>
+      <button class="btn-secondary" onclick="slOuvrirProgression()" style="width:auto;padding:8px 12px;">📈</button></div>
     ${_slHisto === null ? '<div class="spinner" style="margin:30px auto;"></div>' : (liste || '<div style="text-align:center;color:var(--muted);padding:30px;">Aucune séance libre pour l\'instant.</div>')}
+  </div>${renderNavBar('training')}</div>`;
+}
+
+
+// ── Progression par exercice : toutes les séries des séances libres + séances perso, regroupées par exercice ──
+let _slProg = null, _slProgExo = null, _slProgRetour = null;
+const _slNorm = n => (n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const _sl1RM = (c, r) => (c > 0 && r > 0) ? c * (1 + Math.min(r, 15) / 30) : 0;
+async function slOuvrirProgression(retour) {
+  _slProgRetour = retour || (_slSub === 'historique' ? 'historique' : 'programme');
+  _slSub = 'progression'; _slProgExo = null; _slProg = null; setPage('seance-libre');
+  const cid = encodeURIComponent(getClient());
+  const get = async q => { try { const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { headers: supaHeaders() }); return r.ok ? await r.json() : []; } catch (e) { return []; } };
+  const [libres, perso] = await Promise.all([
+    get(`client_seances_libres_series?select=exercice_nom,charge,reps,rir,numero_serie,client_seances_libres!inner(id,client_id,date,nom)&client_seances_libres.client_id=eq.${cid}&limit=10000`),
+    get(`client_logs_perso?select=charge,reps,rir,numero_serie,date,client_exercices_perso!inner(nom,client_seances_perso!inner(id,client_id,nom))&client_exercices_perso.client_seances_perso.client_id=eq.${cid}&limit=10000`),
+  ]);
+  const exos = {};
+  const add = (nom, date, src, seanceNom, sKey, x) => {
+    if (!(x.reps > 0)) return;
+    const k = _slNorm(nom); if (!k) return;
+    const e = (exos[k] = exos[k] || { nom, sessions: {} });
+    const sk = date + '|' + sKey;
+    const ss = (e.sessions[sk] = e.sessions[sk] || { date, src, seance: seanceNom, sets: [] });
+    ss.sets.push({ n: x.numero_serie, charge: x.charge == null ? null : +x.charge, reps: +x.reps, rir: x.rir });
+  };
+  libres.forEach(x => { const s = x.client_seances_libres; if (s) add(x.exercice_nom, s.date, 'libre', s.nom, 'l' + s.id, x); });
+  perso.forEach(x => { const e = x.client_exercices_perso, s = e && e.client_seances_perso; if (s) add(e.nom, x.date, 'perso', s.nom, 'p' + s.id, x); });
+  _slProg = Object.values(exos).map(e => {
+    const sessions = Object.values(e.sessions).sort((a, b) => a.date < b.date ? -1 : 1);
+    sessions.forEach(ss => {
+      ss.sets.sort((a, b) => a.n - b.n);
+      ss.e1rm = Math.max(0, ...ss.sets.map(x => _sl1RM(x.charge, x.reps)));
+      ss.top = ss.sets.slice().sort((a, b) => (b.charge || 0) - (a.charge || 0) || b.reps - a.reps)[0];
+      ss.ton = ss.sets.reduce((a, x) => a + (x.charge || 0) * x.reps, 0);
+    });
+    return { nom: e.nom, sessions, last: sessions.length ? sessions[sessions.length - 1].date : '' };
+  }).sort((a, b) => a.last < b.last ? 1 : -1);
+  if (_slSub === 'progression') setPage('seance-libre');
+}
+function slProgRetour() {
+  if (_slProgExo != null) { _slProgExo = null; setPage('seance-libre'); return; }
+  if (_slProgRetour === 'historique') { slOuvrirHisto(); return; }
+  if (_slProgRetour === 'perso' && typeof loadTrainingPerso === 'function') { loadTrainingPerso(); return; }
+  _slSub = 'seance'; setPage('programme-client');
+}
+function slProgOuvrirExo(i) { _slProgExo = i; setPage('seance-libre'); window.scrollTo(0, 0); }
+function _slProgFiltrer(q) {
+  q = _slNorm(q);
+  document.querySelectorAll('#slProgListe [data-n]').forEach(el => { el.style.display = !q || el.dataset.n.includes(q) ? '' : 'none'; });
+}
+const _slFmt = v => v == null ? '?' : String(Math.round(v * 10) / 10).replace('.', ',');
+function _slRenderProgression() {
+  const head = titre => `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
+      <button class="btn-secondary" onclick="slProgRetour()" style="width:auto;padding:8px 12px;">←</button>
+      <div style="flex:1;font-size:17px;font-weight:700;">${titre}</div></div>`;
+  if (_slProg === null) return `<div id="app"><div class="page">${head('Progression par exercice')}<div class="spinner" style="margin:30px auto;"></div></div>${renderNavBar('training')}</div>`;
+  const ex = _slProgExo != null ? _slProg[_slProgExo] : null;
+  if (!ex) {
+    const liste = _slProg.map((e, i) => {
+      const ss = e.sessions, l = ss[ss.length - 1], f = ss[0];
+      const delta = ss.length > 1 && f.e1rm > 0 ? Math.round((l.e1rm - f.e1rm) / f.e1rm * 100) : null;
+      return `<div class="card" data-n="${esc(_slNorm(e.nom))}" style="padding:10px 12px;margin-bottom:6px;cursor:pointer;" onclick="slProgOuvrirExo(${i})">
+        <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:600;">${esc(e.nom)}</div>
+        ${delta != null ? `<div style="font-size:12px;font-weight:700;color:${delta > 0 ? '#1D9E75' : delta < 0 ? '#e05555' : 'var(--muted)'};">${delta > 0 ? '+' : ''}${delta}%</div>` : ''}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">${ss.length} séance${ss.length > 1 ? 's' : ''} · dernière ${l.date.split('-').reverse().join('/')} · ${l.top ? _slFmt(l.top.charge) + ' kg × ' + _slFmt(l.top.reps) : ''}</div></div>`;
+    }).join('');
+    return `<div id="app"><div class="page">${head('Progression par exercice')}
+      <input type="text" placeholder="Chercher un exercice…" oninput="_slProgFiltrer(this.value)" style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);margin-bottom:10px;box-sizing:border-box;">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Toutes tes séances libres et perso confondues. % = évolution du 1RM estimé entre la première et la dernière séance.</div>
+      <div id="slProgListe">${liste || '<div style="text-align:center;color:var(--muted);padding:30px;">Aucune série enregistrée pour l\'instant.</div>'}</div>
+    </div>${renderNavBar('training')}</div>`;
+  }
+  const ss = ex.sessions;
+  const best = ss.reduce((b, x) => x.e1rm > b.e1rm ? x : b, ss[0]);
+  const maxC = ss.reduce((b, x) => (x.top && (x.top.charge || 0) > (b.top ? b.top.charge || 0 : 0)) ? x : b, ss[0]);
+  // Graphe 1RM estimé
+  let chart = '';
+  const pts = ss.filter(x => x.e1rm > 0);
+  if (pts.length > 1) {
+    const W = 320, H = 140, P = 24;
+    const vs = pts.map(x => x.e1rm), mn = Math.min(...vs), mx = Math.max(...vs), rg = (mx - mn) || 1;
+    const xy = pts.map((x, i) => [P + i * (W - 2 * P) / (pts.length - 1), H - P - (x.e1rm - mn) / rg * (H - 2 * P)]);
+    chart = `<div class="card" style="padding:10px;margin-bottom:8px;"><div style="font-size:12px;color:var(--muted);margin-bottom:4px;">1RM estimé (kg)</div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
+        <polyline points="${xy.map(p => p.join(',')).join(' ')}" fill="none" stroke="#378ADD" stroke-width="2"/>
+        ${xy.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#378ADD"/>`).join('')}
+        <text x="${P}" y="12" font-size="10" fill="#8892a4">${_slFmt(mx)}</text><text x="${P}" y="${H - 6}" font-size="10" fill="#8892a4">${_slFmt(mn)}</text>
+        <text x="${W - P}" y="${H - 6}" font-size="10" fill="#8892a4" text-anchor="end">${pts[pts.length - 1].date.split('-').reverse().slice(0, 2).join('/')}</text>
+        <text x="${P + 30}" y="${H - 6}" font-size="10" fill="#8892a4">${pts[0].date.split('-').reverse().slice(0, 2).join('/')}</text>
+      </svg></div>`;
+  }
+  const lignes = ss.slice().reverse().map(x => `<div class="card" style="padding:9px 12px;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:13px;font-weight:600;">${x.date.split('-').reverse().join('/')}</div>
+      <div style="font-size:11px;color:var(--muted);">${x.src === 'perso' ? '📓' : '🏋️'} ${esc(x.seance || '')}</div></div>
+      <div style="font-size:12px;margin-top:3px;">${x.sets.map(s => `${_slFmt(s.reps)}×${_slFmt(s.charge)}`).join(' · ')}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">1RM est. ${_slFmt(x.e1rm)} kg · ${Math.round(x.ton)} kg soulevés</div></div>`).join('');
+  return `<div id="app"><div class="page">${head(esc(ex.nom))}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+      <div class="card" style="padding:10px;margin:0;"><div style="font-size:11px;color:var(--muted);">Record 1RM estimé</div><div style="font-size:17px;font-weight:700;">${_slFmt(best.e1rm)} kg</div><div style="font-size:11px;color:var(--muted);">${best.date.split('-').reverse().join('/')}</div></div>
+      <div class="card" style="padding:10px;margin:0;"><div style="font-size:11px;color:var(--muted);">Charge max</div><div style="font-size:17px;font-weight:700;">${maxC.top ? _slFmt(maxC.top.charge) + ' kg × ' + _slFmt(maxC.top.reps) : '—'}</div><div style="font-size:11px;color:var(--muted);">${maxC.date.split('-').reverse().join('/')}</div></div>
+    </div>
+    ${chart}${lignes}
   </div>${renderNavBar('training')}</div>`;
 }
