@@ -10084,11 +10084,11 @@ function renderFicheProgDetail(prog){
             let seriesHtml='';
             for(let sr=1;sr<=nbSeries;sr++){
               const l=logs[ex.id+'|'+semLocale+'|'+sr]||{};
-              const hasLog = l.charge!=null||l.reps!=null;
+              const hasLog = l.charge!=null||l.reps!=null||(l.rir!=null&&l.rir!=='');
               seriesHtml+=`<div style="display:flex;gap:8px;align-items:center;font-size:12px;padding:2px 0;">
                 <span style="color:var(--text-faint);width:16px;">#${sr}</span>
                 <span style="${hasLog?'color:var(--text);font-weight:600;':'color:var(--text-faint);'}">
-                  ${hasLog?(l.charge!=null?l.charge+'kg ':'')+''+(l.reps!=null?l.reps+' reps ':'')+''+(l.rir?'RIR '+l.rir:''):'—'}
+                  ${hasLog?(l.charge!=null?l.charge+'kg ':'')+''+(l.reps!=null?l.reps+' reps ':'')+''+_rirLogTxt(l.rir):'—'}
                 </span>
               </div>`;
             }
@@ -10215,6 +10215,9 @@ function progLogsSemaineChangerBloc(bi, delta){
 // coach (2026-08-24) : avec la numérotation globale précédente, le bloc 2 démarrait à "S7" et
 // il fallait scroller loin pour retrouver sa propre semaine 1. Chaque bloc doit se lire de
 // façon indépendante, sans avoir à connaître la durée du bloc précédent.
+// RIR d'une série loggée : « RIR – » quand le client n'a pas rempli le champ (0 est une vraie valeur)
+function _rirLogTxt(rir){ return 'RIR ' + (rir!=null && rir!=='' ? rir : '–'); }
+
 function renderProgLogsGrille(blocs, progByEx, progByExReps, progByExRir, blocOffset){
   const blocsHtml = blocs.map((b, bi) => {
     const color = BLOC_COLOR[b.type] || 'var(--hairline)';
@@ -10259,7 +10262,7 @@ function renderProgLogsGrille(blocs, progByEx, progByExReps, progByExRir, blocOf
           const rir = (progByExRir[ex.id]||{})[sLoc+offset];
           return `<td style="text-align:center;white-space:nowrap;">
             <div style="font-size:12.5px;font-weight:700;">${c}kg</div>
-            ${r!=null?`<div style="font-size:10px;color:var(--text-faint);">${esc(String(r))} reps${rir!=null?' · RIR '+esc(String(rir)):''}</div>`:''}
+            ${r!=null?`<div style="font-size:10px;color:var(--text-faint);">${esc(String(r))} reps · ${esc(_rirLogTxt(rir))}</div>`:''}
           </td>`;
         }).join('');
         return `<tr>
@@ -10460,11 +10463,11 @@ function renderProgLogsPage(el){
               let setsHtml = '';
               for(let sr=1;sr<=nbSeries;sr++){
                 const l = logs[ex.id+'|'+semLocale+'|'+sr]||{};
-                const hasLog = l.charge!=null||l.reps!=null;
+                const hasLog = l.charge!=null||l.reps!=null||(l.rir!=null&&l.rir!=='');
                 setsHtml += `<div style="display:flex;gap:10px;align-items:center;font-size:12px;padding:3px 0;">
                   <span style="color:var(--text-faint);width:18px;font-family:var(--font-mono);">#${sr}</span>
                   <span style="${hasLog?'color:var(--text);font-weight:600;':'color:var(--text-faint);font-style:italic;'}">
-                    ${hasLog ? [(l.charge!=null?l.charge+'kg':''), (l.reps!=null?l.reps+' reps':''), (l.rir?'RIR '+l.rir:'')].filter(Boolean).join(' · ') : '—'}
+                    ${hasLog ? [(l.charge!=null?l.charge+'kg':''), (l.reps!=null?l.reps+' reps':''), _rirLogTxt(l.rir)].filter(Boolean).join(' · ') : '—'}
                   </span>
                 </div>`;
               }
@@ -10475,11 +10478,11 @@ function renderProgLogsPage(el){
                 let equivSetsHtml = '';
                 for (let sr=1; sr<=nbSeries; sr++){
                   const l = (progLogsData.equivLogs||{})[equiv.id+'|'+semLocale+'|'+sr]||{};
-                  const hasLog = l.charge!=null||l.reps!=null;
+                  const hasLog = l.charge!=null||l.reps!=null||(l.rir!=null&&l.rir!=='');
                   equivSetsHtml += `<div style="display:flex;gap:10px;align-items:center;font-size:12px;padding:3px 0;">
                     <span style="color:var(--text-faint);width:18px;font-family:var(--font-mono);">#${sr}</span>
                     <span style="${hasLog?'color:var(--text);font-weight:600;':'color:var(--text-faint);font-style:italic;'}">
-                      ${hasLog ? [(l.charge!=null?l.charge+'kg':''), (l.reps!=null?l.reps+' reps':''), (l.rir?'RIR '+l.rir:'')].filter(Boolean).join(' · ') : '—'}
+                      ${hasLog ? [(l.charge!=null?l.charge+'kg':''), (l.reps!=null?l.reps+' reps':''), _rirLogTxt(l.rir)].filter(Boolean).join(' · ') : '—'}
                     </span>
                   </div>`;
                 }
