@@ -31,9 +31,9 @@ function _slRenderSeance() {
       if (s.ok) { nbOk++; tonnage += (parseFloat(s.charge) || 0) * (parseFloat(s.reps) || 0); }
       return `<div class="set-row${s.ok ? ' valide' : ''}">
         <span class="set-num">S${j + 1}</span>
-        <input class="set-input" type="text" inputmode="decimal" placeholder="Rep" value="${esc(s.reps == null ? '' : String(s.reps))}" onchange="slChamp(${i},${j},'reps',this.value)">
-        <input class="set-input" type="text" inputmode="decimal" placeholder="Kg" value="${esc(s.charge == null ? '' : String(s.charge))}" onchange="slChamp(${i},${j},'charge',this.value)">
-        <input class="set-input" type="text" inputmode="decimal" placeholder="RIR" value="${esc(s.rir == null ? '' : String(s.rir))}" onchange="slChamp(${i},${j},'rir',this.value)">
+        <input class="set-input${!s.ok && s.pre && s.pre.reps ? ' pre' : ''}" type="text" inputmode="decimal" placeholder="Rep" value="${esc(s.reps == null ? '' : String(s.reps))}" onchange="slChamp(${i},${j},'reps',this.value,this)">
+        <input class="set-input${!s.ok && s.pre && s.pre.charge ? ' pre' : ''}" type="text" inputmode="decimal" placeholder="Kg" value="${esc(s.charge == null ? '' : String(s.charge))}" onchange="slChamp(${i},${j},'charge',this.value,this)">
+        <input class="set-input" type="text" inputmode="decimal" placeholder="RIR" value="${esc(s.rir == null ? '' : String(s.rir))}" onchange="slChamp(${i},${j},'rir',this.value,this)">
         <button class="set-ok" onclick="slValiderSerie(${i},${j})" aria-label="Valider la série">✓</button>
       </div>`;
     }).join('');
@@ -72,14 +72,17 @@ function _slRenderSeance() {
 function slComExo(i, v) { const d = _slDraft(); if (d) { d.exos[i].com = v.trim(); _slSave(d); } }
 function slComSeance(v) { const d = _slDraft(); if (d) { d.com = v.trim(); _slSave(d); } }
 function slNom(v) { const d = _slDraft(); if (d) { d.nom = v.trim(); _slSave(d); } }
-function slChamp(i, j, f, v) {
+function slChamp(i, j, f, v, el) {
   const d = _slDraft(); if (!d) return;
   const n = parseFloat(String(v).replace(',', '.'));
-  d.exos[i].series[j][f] = isNaN(n) ? null : n; _slSave(d);
+  const s = d.exos[i].series[j];
+  s[f] = isNaN(n) ? null : n; _slSave(d);
+  // Valeur tapée : elle passe en blanc (sans re-render, pour garder le focus)
+  if (s.pre && s.pre[f]) { delete s.pre[f]; _slSave(d); if (el) el.classList.remove('pre'); }
 }
 function slAjouterSerie(i) {
   const d = _slDraft(), ex = d.exos[i], l = ex.series[ex.series.length - 1] || {};
-  ex.series.push({ charge: l.charge == null ? null : l.charge, reps: l.reps == null ? null : l.reps, rir: null, ok: false }); _slSave(d); setPage('seance-libre');
+  ex.series.push({ charge: l.charge == null ? null : l.charge, reps: l.reps == null ? null : l.reps, rir: null, ok: false, pre: { reps: true, charge: true } }); _slSave(d); setPage('seance-libre');
 }
 function slRetirerSerie(i) { const d = _slDraft(); d.exos[i].series.pop(); _slSave(d); setPage('seance-libre'); }
 function slSupprimerExo(i) { if (!confirm('Retirer cet exercice ?')) return; const d = _slDraft(); d.exos.splice(i, 1); _slSave(d); setPage('seance-libre'); }
@@ -127,7 +130,7 @@ function slChoisirExo(id) {
   const d = _slDraft();
   // Pré-rempli avec la dernière fois (toutes sources) : on sait tout de suite où se situer — rien n'est validé tant qu'on ne coche pas ✓
   const last = _hxDerniere(nom, { avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null });
-  const series = last ? last.sets.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false })) : [{ charge: null, reps: null, rir: null, ok: false }];
+  const series = last ? last.sets.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } })) : [{ charge: null, reps: null, rir: null, ok: false }];
   d.exos.push({ nom, exId: lib ? lib.id : null, series });
   _slSave(d); setPage('seance-libre');
 }
