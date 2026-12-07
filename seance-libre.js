@@ -39,6 +39,7 @@ function _slRenderSeance() {
     }).join('');
     return `<div class="card" style="padding:10px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;font-size:14px;font-weight:600;">${i + 1}. ${esc(ex.nom)}</div>
+        ${[[-1, '▲', 'Monter', i === 0], [1, '▼', 'Descendre', i === d.exos.length - 1]].map(([sens, ic, lib, off]) => `<button onclick="slDeplacerExo(${i},${sens})" aria-label="${lib} l'exercice" ${off ? 'disabled' : ''} style="background:#0f1117;border:1px solid var(--border);border-radius:8px;width:36px;height:32px;color:var(--text);font-size:12px;cursor:pointer;opacity:${off ? '.25' : '1'};">${ic}</button>`).join('')}
         <button onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">🗑</button></div>
       ${_hxHtml(ex.nom, { avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null })}
       <div style="margin-top:6px;">${sets}</div>
@@ -85,6 +86,10 @@ function slAjouterSerie(i) {
   ex.series.push({ charge: l.charge == null ? null : l.charge, reps: l.reps == null ? null : l.reps, rir: null, ok: false, pre: { reps: true, charge: true } }); _slSave(d); setPage('seance-libre');
 }
 function slRetirerSerie(i) { const d = _slDraft(); d.exos[i].series.pop(); _slSave(d); setPage('seance-libre'); }
+function slDeplacerExo(i, sens) {
+  const d = _slDraft(), j = i + sens; if (!d || j < 0 || j >= d.exos.length) return;
+  [d.exos[i], d.exos[j]] = [d.exos[j], d.exos[i]]; _slSave(d); setPage('seance-libre');
+}
 function slSupprimerExo(i) { if (!confirm('Retirer cet exercice ?')) return; const d = _slDraft(); d.exos.splice(i, 1); _slSave(d); setPage('seance-libre'); }
 function slValiderSerie(i, j) {
   const d = _slDraft(), s = d.exos[i].series[j];
