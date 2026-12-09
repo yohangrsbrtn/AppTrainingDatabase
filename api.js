@@ -430,6 +430,37 @@ function _protocoleCalculerSemaine(mol, s) {
   return '';
 }
 
+// ── Plusieurs protocoles par client (en cours / à venir / terminés) ──
+// Un client peut avoir un cycle en cours ET des cycles préparés à l'avance : on ne se base donc plus
+// sur « le dernier créé » mais sur les dates. Courant = celui en cours aujourd'hui ; sinon le prochain
+// à venir ; sinon le dernier terminé. Utilisé par la console, protocole.js et l'accueil client.
+function _protocoleIsoLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function _protocoleFinIso(p) {
+  if (!p || !p.date_debut || !p.duree_semaines) return null;
+  const [y, m, j] = String(p.date_debut).split('-').map(Number);
+  const d = new Date(y, m - 1, j); d.setDate(d.getDate() + parseInt(p.duree_semaines) * 7 - 1);
+  return _protocoleIsoLocal(d);
+}
+function _protocoleJourSuivantIso(iso) {
+  const [y, m, j] = iso.split('-').map(Number);
+  const d = new Date(y, m - 1, j); d.setDate(d.getDate() + 1); return _protocoleIsoLocal(d);
+}
+function _protocoleStatut(p) { // 'en_cours' | 'a_venir' | 'termine'
+  const t = _protocoleIsoLocal(new Date()), fin = _protocoleFinIso(p);
+  if (p.date_debut && p.date_debut > t) return 'a_venir';
+  if (fin && fin < t) return 'termine';
+  return 'en_cours';
+}
+function _protocoleChoisirCourant(rows) {
+  if (!rows || !rows.length) return null;
+  const parStatut = s => rows.filter(r => _protocoleStatut(r) === s);
+  const enCours = parStatut('en_cours').sort((a, b) => (b.date_debut || '').localeCompare(a.date_debut || ''));
+  if (enCours.length) return enCours[0];
+  const aVenir = parStatut('a_venir').sort((a, b) => (a.date_debut || '').localeCompare(b.date_debut || ''));
+  if (aVenir.length) return aVenir[0];
+  return parStatut('termine').sort((a, b) => (b.date_debut || '').localeCompare(a.date_debut || ''))[0] || rows[0];
+}
+
 // Calcule le cycle complet (totaux par molécule + planning semaine par
 // semaine avec statut passée/en cours/à venir) à partir d'un protocole
 // `{ date_debut, duree_semaines }` et de ses molécules brutes (lignes

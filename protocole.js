@@ -28,7 +28,7 @@ async function _supaLoadProtocole() {
     if (!actif) { _protocoleData = { hasProtocole: false }; _analysesData = { hasAnalyses: false }; hideLoadingOverlay(); setPage('protocole'); return; }
 
     const [res, analysesRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.desc&limit=1&select=*,client_protocole_molecules(*)`, { headers: supaHeaders() }),
+      fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(clientId)}&order=date_debut.desc&select=*,client_protocole_molecules(*)`, { headers: supaHeaders() }),
       fetch(`${SUPABASE_URL}/rest/v1/client_analyses_sante?client_id=eq.${encodeURIComponent(clientId)}&order=date.asc&select=nom,valeur,unite,date,ref_min,ref_max`, { headers: supaHeaders() }),
     ]);
     const arr = res.ok ? await res.json() : [];
@@ -37,7 +37,7 @@ async function _supaLoadProtocole() {
 
     if (!arr.length) { _protocoleData = { hasProtocole: false }; hideLoadingOverlay(); setPage('protocole'); return; }
 
-    const row = arr[0];
+    const row = _protocoleChoisirCourant(arr);
     const molecules = (row.client_protocole_molecules || []).slice().sort((a,b)=>(a.ordre||0)-(b.ordre||0));
     const calc = _protocoleCalculer(row, molecules);
 

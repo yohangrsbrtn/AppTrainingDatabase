@@ -515,7 +515,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=24"></script>
+<script src="api.js?v=25"></script>
 <script src="niveaux.js?v=24"></script>
 <script src="collection.js?v=2"></script>
 <script>
@@ -682,7 +682,9 @@ let _ficheJournal = null; let _ficheJournalLoading = false;
 let _ficheMenusOuverts = new Set();   // ids de menus dépliés (fiche client → Diète)
 let _ficheJournalOuverts = new Set(); // dates (YYYY-MM-DD) dépliées (fiche client → Diète)
 let _ficheProtocoleClientId = null;
-let _ficheProtocole = undefined; // undefined=pas chargé, null=aucun protocole, objet=chargé
+let _ficheProtocole = undefined; // undefined=pas chargé, null=aucun protocole, objet=protocole AFFICHÉ (parmi _ficheProtocoles)
+let _ficheProtocoles = []; // tous les protocoles du client (en cours / à venir / terminés)
+let _ficheProtocoleSelId = null; // protocole choisi dans la fiche (null = le courant)
 let _ficheProtocoleLoading = false;
 let _ficheProtocoleSubTab = 'cycle'; // 'cycle' | 'analyses'
 let _ficheAnalysesClientId = null;
@@ -4117,7 +4119,7 @@ function _bscCalendrierHtml(){
     <button class="btn primary" style="margin-left:auto;" onclick="bscGenererTous()" title="Crée les échéances manquantes pour tous les clients, d'après les règles">⚙ Générer pour tous depuis les règles</button></div>
     ${!_bsc.regles.length ? `<div style="font-size:12.5px;color:var(--text-faint);background:var(--surface-2);border-radius:8px;padding:10px 12px;margin-bottom:12px;">Aucune règle pour l'instant : crée d'abord des <b>modèles</b> de bilan puis des <b>règles</b> (quand les faire), on les remplit ensemble.</div>` : ''}`;
   return top + clients.map(c => {
-    const p = _bsc.protocoles.find(x => x.client_id === c.id);
+    const p = _protocoleChoisirCourant(_bsc.protocoles.filter(x => x.client_id === c.id));
     const today = _bscJour(new Date());
     let posLabel = 'protocole sans dates : crée-le dans sa fiche pour générer le calendrier';
     if (p) {
@@ -4144,7 +4146,7 @@ function _bscCalendrierHtml(){
 }
 async function _bscMaj(){ await _bscCharger(true); renderProtocolePage(document.getElementById('main')); }
 async function bscGenerer(clientId, silencieux){
-  const p = _bsc.protocoles.find(x => x.client_id === clientId);
+  const p = _protocoleChoisirCourant(_bsc.protocoles.filter(x => x.client_id === clientId));
   if (!p) return 0;
   const existants = new Set(_bsc.planning.filter(e => e.client_id === clientId && e.regle_id).map(e => e.regle_id));
   const lignes = _bsc.regles.filter(r => !existants.has(r.id)).map(r => {
@@ -4304,7 +4306,9 @@ let protocoleEnEdition = null; // { id, client_id, clientNom, date_debut, duree_
 let _protocolePreview  = null; // résultat de _protocoleCalculer après génération/enregistrement
 let _protocoleNavBack  = 'protocole'; // où revenir après l'éditeur : 'protocole' | 'fiche-client'
 
-async function ouvrirEditeurProtocole(clientId, clientNom, navBack){
+// cible : undefined = protocole courant · <id numérique> = ce protocole · 'new' = nouveau cycle vierge ·
+// 'copy:<id>' = nouveau cycle prérempli depuis un autre (pour préparer le suivant sans toucher l'ancien).
+async function ouvrirEditeurProtocole(clientId, clientNom, navBack, cible){
   // protocoleEnEdition doit être assigné AVANT setNav : setNav déclenche renderMain()
   // synchronement, et renderEditeurProtocolePage rebondit vers 'protocole' si l'état
   // est encore vide (garde anti-crash) — l'inverser cassait l'ouverture de l'éditeur.
@@ -4314,18 +4318,36 @@ async function ouvrirEditeurProtocole(clientId, clientNom, navBack){
   setNav('editeur-protocole');
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.desc&limit=1&select=*,client_protocole_molecules(*)`,
+      `${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(clientId)}&order=date_debut.desc&select=*,client_protocole_molecules(*)`,
       { headers: supaHeaders() }
     );
     const arr = res.ok ? await res.json() : [];
-    if (arr.length > 0) {
-      const row = arr[0];
-      protocoleEnEdition = {
-        id: row.id, client_id: clientId, clientNom: clientNom || clientId,
-        date_debut: row.date_debut, duree_semaines: row.duree_semaines, objectif: row.objectif || '',
-        molecules: (row.client_protocole_molecules || []).slice().sort((a,b)=>(a.ordre||0)-(b.ordre||0)),
-      };
-      _protocolePreview = _protocoleCalculer(row, protocoleEnEdition.molecules);
+    const trier = r => (r.client_protocole_molecules || []).slice().sort((a,b)=>(a.ordre||0)-(b.ordre||0));
+    const t = _protocoleIsoLocal(new Date());
+    if (cible === 'new') {
+      // Préparer à l'avance : le nouveau cycle démarre le lendemain de la fin du dernier prévu (sinon aujourd'hui)
+      const fins = arr.map(_protocoleFinIso).filter(Boolean).sort();
+      const derniere = fins.length ? fins[fins.length - 1] : null;
+      if (derniere && derniere >= t) protocoleEnEdition.date_debut = _protocoleJourSuivantIso(derniere);
+    } else if (typeof cible === 'string' && cible.startsWith('copy:')) {
+      const src = arr.find(r => r.id === Number(cible.slice(5)));
+      if (src) {
+        const fin = _protocoleFinIso(src);
+        protocoleEnEdition.date_debut = fin ? _protocoleJourSuivantIso(fin) : t;
+        protocoleEnEdition.duree_semaines = src.duree_semaines;
+        protocoleEnEdition.objectif = src.objectif || '';
+        protocoleEnEdition.molecules = trier(src).map(({ id, protocole_id, created_at, ...m }) => m);
+      }
+    } else {
+      const row = typeof cible === 'number' ? arr.find(r => r.id === cible) : _protocoleChoisirCourant(arr);
+      if (row) {
+        protocoleEnEdition = {
+          id: row.id, client_id: clientId, clientNom: clientNom || clientId,
+          date_debut: row.date_debut, duree_semaines: row.duree_semaines, objectif: row.objectif || '',
+          molecules: trier(row),
+        };
+        _protocolePreview = _protocoleCalculer(row, protocoleEnEdition.molecules);
+      }
     }
   } catch(e) {}
   renderMain();
@@ -4404,6 +4426,7 @@ async function sauvegarderProtocole(){
 
     _protocolePreview = _protocoleCalculer(body, molsBody);
     _ficheProtocole = undefined; // force rechargement de l'onglet fiche client au retour
+    _ficheProtocoleSelId = protocoleId; // et on y retrouve le cycle qu'on vient d'enregistrer
     renderMain();
   } catch(e) { alert('Erreur : ' + e.message); }
 }
@@ -4462,7 +4485,7 @@ function renderEditeurProtocolePage(el){
   el.innerHTML = `
     <button class="fiche-back" onclick="retourDepuisEditeurProtocole()">← ${_protocoleNavBack==='fiche-client' ? 'Fiche client' : 'Protocole'}</button>
     <div class="page-head">
-      <div><div class="eyebrow">Console coach</div><h1>Protocole — ${esc(p.clientNom)}</h1></div>
+      <div><div class="eyebrow">Console coach</div><h1>Protocole — ${esc(p.clientNom)}${p.id ? '' : ' · nouveau cycle'}</h1></div>
     </div>
     <div class="table-card" style="padding:18px 20px;">
       <div class="field-grid">
@@ -7322,16 +7345,17 @@ function renderFicheProtocoleTab(c){
 
   if (_ficheProtocoleClientId !== c.id) {
     _ficheProtocoleClientId = c.id;
-    _ficheProtocole = undefined;
+    _ficheProtocole = undefined; _ficheProtocoles = []; _ficheProtocoleSelId = null;
     _ficheProtocoleLoading = false;
   }
   if (_ficheProtocole === undefined) {
     if (!_ficheProtocoleLoading) {
       _ficheProtocoleLoading = true;
-      fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(c.id)}&order=created_at.desc&limit=1&select=*,client_protocole_molecules(*)`, { headers: supaHeaders() })
+      fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(c.id)}&order=date_debut.desc&select=*,client_protocole_molecules(*)`, { headers: supaHeaders() })
         .then(r => r.json())
         .then(rows => {
-          _ficheProtocole = Array.isArray(rows) && rows.length ? rows[0] : null;
+          _ficheProtocoles = Array.isArray(rows) ? rows : [];
+          _ficheProtocole = _ficheProtocoles.find(r => r.id === _ficheProtocoleSelId) || _protocoleChoisirCourant(_ficheProtocoles);
           _ficheProtocoleLoading = false;
           const el = document.getElementById('ficheTabContent');
           if (el && ficheTab === 'protocole') el.innerHTML = renderFicheProtocoleTab(c);
@@ -7346,7 +7370,7 @@ function renderFicheProtocoleTab(c){
   if (!_ficheProtocole) {
     return subTabsHtml + `<div class="fiche-card">
       <p style="color:var(--text-faint);margin-bottom:14px;">Aucun protocole enregistré pour ce client.</p>
-      <button class="btn primary" onclick="ouvrirEditeurProtocole('${c.id}','${nomEsc}','fiche-client')">+ Créer un protocole</button>
+      <button class="btn primary" onclick="ouvrirEditeurProtocole('${c.id}','${nomEsc}','fiche-client','new')">+ Créer un protocole</button>
     </div>`;
   }
 
@@ -7358,16 +7382,59 @@ function renderFicheProtocoleTab(c){
   // (demande coach explicite : le retrouver ici aussi, pas seulement en rouvrant l'éditeur).
   const preview = mols.length ? _protocoleCalculer(p, mols) : null;
 
+  // Liste des cycles du client : en cours / à venir (préparés à l'avance) / terminés
+  const STAT = { en_cours: ['En cours', '#4cc38a'], a_venir: ['À venir', '#5aa7ff'], termine: ['Terminé', '#8892a4'] };
+  const fmtJ = iso => iso ? iso.split('-').reverse().join('/') : '—';
+  const liste = _ficheProtocoles.map(r => {
+    const [lib, col] = STAT[_protocoleStatut(r)], sel = r.id === p.id;
+    return `<button onclick="selectionnerProtocoleFiche(${r.id})" style="text-align:left;cursor:pointer;font-family:inherit;color:var(--text);background:${sel ? 'var(--surface-2)' : 'transparent'};border:1.5px solid ${sel ? 'var(--accent)' : 'var(--hairline)'};border-radius:10px;padding:9px 12px;min-width:170px;">
+      <div style="font-size:11px;font-weight:700;color:${col};">${lib}</div>
+      <div style="font-size:13px;margin-top:2px;">${fmtJ(r.date_debut)} → ${fmtJ(_protocoleFinIso(r))}</div>
+      ${r.objectif ? `<div style="font-size:11.5px;color:var(--text-faint);margin-top:2px;">${esc(r.objectif)}</div>` : ''}
+    </button>`;
+  }).join('');
+
   return subTabsHtml + `<div class="fiche-card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+      <div style="font-weight:700;font-size:14px;">Cycles (${_ficheProtocoles.length})</div>
+      <button class="btn primary" style="margin-left:auto;" onclick="ouvrirEditeurProtocole('${c.id}','${nomEsc}','fiche-client','new')">+ Nouveau protocole</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">${liste}</div>
+  </div>
+  <div class="fiche-card">
     <div class="field-grid" style="margin-bottom:14px;">
+      <div class="field-row"><label>Statut</label><div style="color:${STAT[_protocoleStatut(p)][1]};font-weight:600;">${STAT[_protocoleStatut(p)][0]}</div></div>
       <div class="field-row"><label>Date début</label><div>${p.date_debut ? new Date(p.date_debut+'T00:00:00').toLocaleDateString('fr-FR') : '—'}</div></div>
       <div class="field-row"><label>Durée</label><div>${p.duree_semaines ? p.duree_semaines+' semaines' : '—'}</div></div>
       <div class="field-row"><label>Fin de cycle</label><div>${_protocoleDateFinFmt(p.date_debut, p.duree_semaines)}</div></div>
       <div class="field-row" style="grid-column:span 2;"><label>Objectif</label><div>${esc(p.objectif||'—')}</div></div>
     </div>
-    <button class="btn primary" onclick="ouvrirEditeurProtocole('${c.id}','${nomEsc}','fiche-client')">✎ Éditer le protocole</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn primary" onclick="ouvrirEditeurProtocole('${c.id}','${nomEsc}','fiche-client',${p.id})">✎ Éditer</button>
+      <button class="btn" onclick="ouvrirEditeurProtocole('${c.id}','${nomEsc}','fiche-client','copy:${p.id}')" title="Nouveau cycle prérempli, qui démarre le lendemain de la fin de celui-ci">⧉ Dupliquer pour le cycle suivant</button>
+      <button class="btn" style="margin-left:auto;color:#e05c5c;" onclick="supprimerProtocoleFiche(${p.id})">🗑 Supprimer</button>
+    </div>
   </div>
   ${preview ? renderProtocolePreviewHtml(preview) : `<div class="fiche-card"><p style="color:var(--text-faint);">Aucune molécule.</p></div>`}`;
+}
+
+function selectionnerProtocoleFiche(id){
+  _ficheProtocoleSelId = id;
+  _ficheProtocole = _ficheProtocoles.find(r => r.id === id) || _ficheProtocole;
+  const el = document.getElementById('ficheTabContent'), c = data.clients.find(x => x.id === state.selected);
+  if (el && c) el.innerHTML = renderFicheProtocoleTab(c);
+}
+async function supprimerProtocoleFiche(id){
+  const r = _ficheProtocoles.find(x => x.id === id); if (!r) return;
+  if (!confirm(`Supprimer le protocole du ${r.date_debut.split('-').reverse().join('/')} (${r.duree_semaines} semaines) ?\nLes autres cycles du client ne sont pas touchés. Action définitive.`)) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/client_protocole_molecules?protocole_id=eq.${id}`, { method:'DELETE', headers: supaHeaders() });
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?id=eq.${id}`, { method:'DELETE', headers: supaHeaders() });
+    if (!res.ok) throw new Error('suppression refusée');
+    _ficheProtocoleSelId = null; _ficheProtocole = undefined;
+    const el = document.getElementById('ficheTabContent'), c = data.clients.find(x => x.id === state.selected);
+    if (el && c) el.innerHTML = renderFicheProtocoleTab(c);
+  } catch(e) { alert('Erreur : ' + e.message); }
 }
 
 // ── Analyses de sang (fiche client → Protocole → sous-onglet Analyses) ──

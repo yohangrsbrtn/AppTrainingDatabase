@@ -184,7 +184,7 @@ input[type="number"] { -moz-appearance:textfield; }
 <body>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=30"></script>
+<script src="api.js?v=31"></script>
 <script src="niveaux.js?v=24"></script>
 <script src="anim-niveaux.js?v=2"></script>
 <script src="bilan.js?v=41"></script>
@@ -194,7 +194,7 @@ input[type="number"] { -moz-appearance:textfield; }
 <script src="progression.js?v=20"></script>
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
-<script src="protocole.js?v=5"></script>
+<script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=49"></script>
 <script src="training-perso.js?v=6"></script>
 <script src="seance-libre.js?v=13"></script>
@@ -796,7 +796,7 @@ async function _chargerHomeV2Extra() {
     fetch(`${SUPABASE_URL}/rest/v1/mensurations?client_id=eq.${encodeURIComponent(clientId)}&order=date.desc&select=date,poids,mesure&limit=60`, { headers: supaHeaders() }),
     _supaGetOrCreateBilanCourant(clientId).catch(() => null),
     chimieActif
-      ? fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.desc&limit=1&select=date_debut,duree_semaines,objectif`, { headers: supaHeaders() })
+      ? fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(clientId)}&order=date_debut.desc&select=date_debut,duree_semaines,objectif`, { headers: supaHeaders() })
       : Promise.resolve(null),
   ]);
   const progArr = progRes.ok ? await progRes.json() : [];
@@ -812,7 +812,7 @@ async function _chargerHomeV2Extra() {
     deadline: _bilanDeadline(bilanCourant.jourBilanNom, new Date(bilanCourant.row.created_at)).toISOString(),
   } : null;
   const protocoleArr = (protocoleRes && protocoleRes.ok) ? await protocoleRes.json() : [];
-  const protocole = chimieActif ? { row: protocoleArr[0] || null } : null;
+  const protocole = chimieActif ? { row: _protocoleChoisirCourant(protocoleArr) } : null;
   _homeV2Data = { programme: prog, blocActif, roadmapPhases: roadmapArr, mensurations: mensArr, bilan, protocole };
 }
 
