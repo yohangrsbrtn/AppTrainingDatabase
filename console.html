@@ -11506,8 +11506,31 @@ function toggleMenu(ev, id){
   const target = document.getElementById('menu-'+id);
   const wasOpen = target.classList.contains('open');
   document.querySelectorAll('.menu.open').forEach(m=>m.classList.remove('open'));
-  if (!wasOpen) target.classList.add('open');
+  if (!wasOpen) {
+    target.classList.add('open');
+    if (target.closest('.table-scroll')) _placerMenuFlottant(target, ev.currentTarget);
+  }
 }
+// Menu d'une ligne de tableau : positionné en fixe pour ne pas être coupé par
+// le conteneur (.table-card / .table-scroll). S'ouvre vers le haut s'il manque de place.
+function _placerMenuFlottant(menu, btn){
+  menu.style.position = 'fixed';
+  menu.style.right = 'auto';
+  menu.style.bottom = 'auto';
+  menu.style.maxHeight = (window.innerHeight - 16) + 'px';
+  menu.style.overflowY = 'auto';
+  const b = btn.getBoundingClientRect(), h = menu.offsetHeight, w = menu.offsetWidth;
+  let top = b.bottom + 4;
+  if (top + h > window.innerHeight - 8) top = b.top - h - 4;
+  if (top < 8) top = Math.max(8, window.innerHeight - h - 8);
+  menu.style.top = top + 'px';
+  menu.style.left = Math.max(8, b.right - w) + 'px';
+}
+// Un menu fixe ne suit pas le défilement de la page : on le ferme.
+document.addEventListener('scroll', e => {
+  if (e.target.closest && e.target.closest('.menu')) return;
+  document.querySelectorAll('.table-scroll .menu.open').forEach(m=>m.classList.remove('open'));
+}, true);
 document.addEventListener('click', () => document.querySelectorAll('.menu.open').forEach(m=>m.classList.remove('open')));
 
 // Le badge de la cloche ne doit pas rester bloqué à un chiffre qui ne baisse
