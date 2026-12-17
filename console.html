@@ -7140,6 +7140,7 @@ function renderTable(){
             <button class="menu-item" onclick="event.stopPropagation();openPanel('${c.id}')">${iUsers()}Voir la fiche</button>
             <button class="menu-item" onclick="event.stopPropagation();window.location.href='index.html?viewAs=${encodeURIComponent(c.id)}'">${iGrid()}Ouvrir en vue client</button>
             <button class="menu-item" onclick="event.stopPropagation();ouvrirModalNotifier('${c.id}','${esc(c.nom).replace(/'/g, "\\'")}')">🔔 Notifier</button>
+            <button class="menu-item" onclick="event.stopPropagation();envoyerMailBienvenue('${c.id}')">✉️ Mail de bienvenue</button>
             <button class="menu-item" onclick="event.stopPropagation();toggleChimieActifSupa('${c.id}',${!!c.chimieActifSupa})">${iFlask()}${c.chimieActifSupa?'Désactiver':'Activer'} le protocole</button>
             <div class="menu-sep"></div>
             ${!c.supabaseOnlyActif ? `<button class="menu-item" onclick="event.stopPropagation();togglerSupabaseOnly('${c.id}')">${iGrid()}Passer en Supabase only</button>` : ''}
@@ -11427,6 +11428,45 @@ async function sauvegarderFiche(clientId){
   } catch(e) { alert('Erreur : ' + e.message); }
 }
 
+// Mail de bienvenue : lien de l'app + mode d'emploi d'installation et de première connexion.
+// Ouvre le mail du coach pré-rempli (mailto) — aucun service d'envoi tiers. Le RIB n'est
+// volontairement PAS dans le mail : il part par WhatsApp.
+const _APP_URL_CLIENT = 'https://yohangrsbrtn.github.io/AppTrainingDatabase/';
+function _mailBienvenueTexte(clientId, prenom){
+  return `Salut${prenom ? ' ' + prenom : ''},
+
+Voilà le lien de l'app :
+${_APP_URL_CLIENT}
+
+- Ouvre le lien dans Safari (pas Chrome ni Instagram).
+- Appuie sur les 3 tirets en bas de l'écran.
+- Appuie sur « Partager ».
+- Appuie sur « En voir plus ».
+- Descends dans la liste et appuie sur « Sur l'écran d'accueil ».
+- Ferme Safari et ouvre l'appli directement depuis l'icône sur ton écran d'accueil.
+- Connecte-toi avec ton identifiant : « ${clientId} » (prénom et nom collés, sans majuscule ni espace).
+- Renseigne ton mot de passe.
+
+Ensuite, tes premières mensurations :
+
+- Va dans l'onglet « Mensu. » en bas de l'écran.
+- Dans « Saisir mensurations », remplis ton poids et tes mesures, puis enregistre.
+- Tout en bas de la page, appuie sur « + Ajouter une photo » et ajoute tes 4 photos de bilan : face, dos et profils.
+
+Envoie-moi un message sur WhatsApp quand c'est fait.`;
+}
+async function envoyerMailBienvenue(clientId, profil){
+  try {
+    if (!profil) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(clientId)}&select=prenom,email`, { headers: supaHeaders() });
+      profil = (await r.json())[0] || {};
+    }
+    if (!profil.email) { alert("Ce client n'a pas d'adresse email renseignée."); return; }
+    const sujet = "Ton accès à l'application de coaching";
+    window.location.href = 'mailto:' + encodeURIComponent(profil.email) + '?subject=' + encodeURIComponent(sujet) + '&body=' + encodeURIComponent(_mailBienvenueTexte(clientId, profil.prenom));
+  } catch(e) { alert('Erreur : ' + e.message); }
+}
+
 function ouvrirNouveauClient(){
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -11469,6 +11509,7 @@ async function confirmerNouveauClient(){
     syncClientVersCompta(body.client_id, body.prenom, body.nom, 'actif');
     document.getElementById('modal-nouveau-client').remove();
     await rafraichir();
+    if (body.email && confirm('Client créé. Ouvrir le mail de bienvenue (lien de l\'app + mode d\'emploi) pour ' + body.email + ' ?')) envoyerMailBienvenue(body.client_id, body);
   } catch(e) { errEl.textContent = 'Erreur : ' + e.message; errEl.style.display = 'block'; }
 }
 
