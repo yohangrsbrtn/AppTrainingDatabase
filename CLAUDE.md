@@ -4,8 +4,8 @@ Bac à sable de développement pour la migration de l'app de coaching vers Supab
 
 - **URL live** : https://yohangrsbrtn.github.io/AppTrainingDatabase/
 - **Supabase** : `https://sfacjbwiczwkcjpwneyg.supabase.co` — RLS ouverte à `anon`, pas d'auth Supabase pour l'instant
-- **Référence fonctionnelle** : `../AppTrainingPWA/` (GAS prod) — comportement cible. **Ne jamais lire `../AppTraining/`.**
-- **Production** : `../AppTrainingPWA/` — référence lecture seule, ne pas modifier
+- **Référence fonctionnelle** : AppTrainingPWA (GAS prod) — comportement cible. Ancienne version supprimée en local le 18/12/2026 : code dans GitHub `yohangrsbrtn/AppTrainingPWA` et dans `~/Documents/Coaching/Archives/anciennes-versions-app-coaching-2026-12-18.zip`. **Ne jamais lire le dossier `AppTraining/` du zip.**
+- **Production** : AppTrainingPWA (GitHub Pages + GAS déployé) — référence lecture seule, ne pas modifier. Plus de copie locale dans `../`.
 - **Référentiel biomécanique/programmation** : [docs/referentiel_coaching_biomecanique.md](docs/referentiel_coaching_biomecanique.md) — principes scientifiques du coach (tension mécanique, profils de résistance, volume/RIR/cyclage par blocs, règles de construction d'exercices, méthodologie d'analyse d'études). **À consulter avant toute création/modification de programme d'entraînement** (Recensement Métabolique, éditeur programme, templates) pour que les choix d'exercices/volumes/reps respectent ce cadre.
 
 ## Déploiement
@@ -15,7 +15,7 @@ Bac à sable de développement pour la migration de l'app de coaching vers Supab
 
 ## Objectif en cours
 
-**Reconstruire toute l'app cliente** (index.html + fichiers JS) pour qu'elle fonctionne 100% Supabase, sans GAS. Chaque action client doit écrire dans Supabase. Référence visuelle et fonctionnelle : `../AppTrainingPWA/` et `../AppTraining/Index.html`.
+**Reconstruire toute l'app cliente** (index.html + fichiers JS) pour qu'elle fonctionne 100% Supabase, sans GAS. Chaque action client doit écrire dans Supabase. Référence visuelle et fonctionnelle : AppTrainingPWA et `AppTraining/Index.html` (dans le zip d'archive, voir plus haut).
 
 Le compte test est `yohanp` (`supabase_only=true` dans `client_profils`). Tester systématiquement avec ce compte.
 
@@ -209,4 +209,4 @@ Dashboard, Clients, Classement, Base alimentaire, Bilans, Mensurations, Protocol
 - Tout développement **uniquement ici** (AppTrainingDatabase), pas dans AppTrainingPWA.
 - AppTrainingPWA = référence lecture seule pour comprendre le comportement attendu.
 - Tester avec `yohanp` (supabase_only).
-- Avant portage d'une fonctionnalité, relire `../AppTrainingPWA/` pour la logique GAS et l'UI cible. **Ne jamais lire `../AppTraining/`.**
+- Avant portage d'une fonctionnalité, relire AppTrainingPWA (GitHub ou zip d'archive) pour la logique GAS et l'UI cible. **Ne jamais lire le dossier `AppTraining/` du zip.**
