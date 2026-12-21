@@ -519,7 +519,7 @@
 <script src="auth-jwt.js?v=2"></script>
 <script src="niveaux.js?v=24"></script>
 <script src="collection.js?v=2"></script>
-<script src="console-historique.js?v=1"></script>
+<script src="console-historique.js?v=2"></script>
 <script>
 // ── getTierColors (progression.js non chargé en console) ────────────────
 function getTierColors(tier) {
@@ -2608,6 +2608,30 @@ async function renvoyerNotif(envoiId){
 let bilansTab = 'recents';
 let bilansHistoClientId = null;
 let bilansHistoData = { loaded: false, error: null, bilans: [] };
+// ── Réponses tardives ─────────────────────────────────────────────────────────────────
+// Le coach passe vite d'un client à l'autre : une réponse réseau peut arriver alors qu'un autre
+// client est affiché. RÈGLE : après un await / dans un .then, ne jamais écrire dans l'état global
+// ni redessiner sans vérifier que la vue concerne toujours le même client.
+// - page bilan : capturer `const s = bilanDetailState` avant l'appel, écrire dans `s`, puis _bilanRafraichir(s) ;
+// - éditeurs (programme, diète, protocole) : copier au DÉBUT de l'enregistrement l'objet édité, le client et les
+//   listes d'origine. Relus après un await, ils peuvent être ceux d'un AUTRE client (suppressions comprises) ;
+// - fiche client : écrire via _ficheDe(clientId), puis _ficheRafraichir(clientId, onglet).
+const _bilanRafraichir = s => { if (s === bilanDetailState && state.nav === 'bilan-detail') renderMain(); };
+const _ficheOuverte = clientId => state.nav === 'fiche-client' && state.selected === clientId;
+// Données de la fiche de CE client ; si une autre fiche a pris la place, objet sans effet.
+const _ficheDe = clientId => ficheData._client === clientId ? ficheData : { _client: clientId };
+function _ficheRafraichir(clientId, tab){ if (_ficheOuverte(clientId)) setFicheTab(tab); }
+// Ouvertures qui attendent le réseau avant d'afficher : seule la dernière demandée aboutit, et
+// seulement si le coach n'est pas parti ailleurs entre-temps.
+let _ouvertureJeton = 0;
+function _erreurEnregistrement(errEl, msg){
+  if (errEl && errEl.isConnected) { errEl.textContent = 'Erreur : ' + msg; errEl.style.display = 'block'; }
+  else alert('Enregistrement incomplet : ' + msg);
+}
+function _ouvertureEnAttente(){
+  const jeton = ++_ouvertureJeton, nav = state.nav, sel = state.selected, bil = bilanDetailState;
+  return () => jeton === _ouvertureJeton && nav === state.nav && sel === state.selected && bil === bilanDetailState;
+}
 let bilanDetailState = { loaded: false, client: null, ligneTitre: null, ts: null, coachTraite: false, data: null, error: null };
 
 function _parseTsMs(ts) {
@@ -2674,6 +2698,7 @@ async function _chargerBilanNavPourClient(clientId, bilanIdCourant) {
     const tries = _bilanTrierParPeriode(Array.isArray(rows) ? rows : [], c ? c.jour_bilan : null);
     const idx = tries.findIndex(x=>x.id===bilanIdCourant);
     if (idx < 0) return;
+    if (bilanDetailState._supabaseBilanId !== bilanIdCourant) return; // un autre bilan a été ouvert entre-temps
     _bilanNavList = tries;
     _bilanNavIdx = idx;
     if (state.nav === 'bilan-detail' && bilanDetailState && bilanDetailState._supabaseBilanId === bilanIdCourant) renderMain();
@@ -2684,11 +2709,13 @@ async function _chargerBilanNavPourClient(clientId, bilanIdCourant) {
 // chercher son bilan non-envoyé le plus ancien (le plus en retard) avant
 // d'ouvrir le détail. Fallback sur la fiche client si rien n'est trouvé.
 async function ouvrirBilanEnRetardDashboard(clientId) {
+  const toujoursAttendu = _ouvertureEnAttente();
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(clientId)}&envoye_coach=eq.false&archive=eq.false&order=created_at.asc&limit=1`, { headers: supaHeaders() });
     const rows = res.ok ? await res.json() : [];
+    if (!toujoursAttendu()) return;
     if (rows[0]) { _bilanNavSource = 'fiche'; _bilanNavList = null; _bilanNavIdx = -1; openBilanDetailSupabase(rows[0]); _chargerBilanNavPourClient(clientId, rows[0].id); return; }
-  } catch(e) {}
+  } catch(e) { if (!toujoursAttendu()) return; }
   openPanel(clientId);
 }
 
@@ -2697,11 +2724,13 @@ async function ouvrirBilanEnRetardDashboard(clientId) {
 // mensurations en faisant les retours d'un client (ajustements diète, etc.) sans repasser
 // par la liste des bilans à chaque fois.
 async function _ouvrirDernierBilanEnvoye(clientId) {
+  const toujoursAttendu = _ouvertureEnAttente();
   try {
     // order=date_validation.desc : la vraie date d'envoi, plus fiable que created_at pour
     // les bilans migrés (même logique que le tri "bilansSupa" au chargement).
     const res = await fetch(`${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(clientId)}&envoye_coach=eq.true&order=date_validation.desc.nullslast,created_at.desc&limit=1`, { headers: supaHeaders() });
     const rows = res.ok ? await res.json() : [];
+    if (!toujoursAttendu()) return;
     if (!rows[0]) { alert('Aucun bilan envoyé pour ce client.'); return; }
     _bilanNavSource = 'fiche'; _bilanNavList = null; _bilanNavIdx = -1;
     openBilanDetailSupabase(rows[0]);
@@ -2752,30 +2781,31 @@ function openBilanDetailSupabase(bilan) {
     mensurations: null,
     objectifs: null,
   };
+  const s = bilanDetailState; // chaque réponse reste attachée à CE bilan, même arrivée après un changement
   state.nav = 'bilan-detail';
   renderSidebar();
   renderMain();
   if (bilan.id) {
     chargerBilanPhotos(bilan.id)
-      .then(photos => { bilanDetailState.photos = photos; if (state.nav==='bilan-detail') renderMain(); })
-      .catch(() => { bilanDetailState.photos = []; if (state.nav==='bilan-detail') renderMain(); });
+      .then(photos => { s.photos = photos; _bilanRafraichir(s); })
+      .catch(() => { s.photos = []; _bilanRafraichir(s); });
   }
   fetch(`${SUPABASE_URL}/rest/v1/mensurations?client_id=eq.${encodeURIComponent(bilan.client_id)}&order=date.asc`, { headers: supaHeaders() })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(rows => { bilanDetailState.mensurations = rows; if (state.nav==='bilan-detail') renderMain(); })
-    .catch(() => { bilanDetailState.mensurations = []; bilanDetailState.mensurationsErreur = true; if (state.nav==='bilan-detail') renderMain(); });
+    .then(rows => { s.mensurations = rows; _bilanRafraichir(s); })
+    .catch(() => { s.mensurations = []; s.mensurationsErreur = true; _bilanRafraichir(s); });
   // Roadmap du client : sert à afficher la phase (colonne « Phase » du tableau Mensurations du bilan).
-  bilanDetailState.roadmap = null;
+  s.roadmap = null;
   chargerRoadmap(bilan.client_id)
-    .then(rows => { bilanDetailState.roadmap = rows; if (state.nav==='bilan-detail') renderMain(); })
-    .catch(() => { bilanDetailState.roadmap = []; });
+    .then(rows => { s.roadmap = rows; _bilanRafraichir(s); })
+    .catch(() => { s.roadmap = []; });
   // Photos prises depuis l'onglet Mensurations (pas depuis ce bilan) — remontées ici si leur
   // mensuration tombe dans la semaine de CE bilan (même rapprochement par plage de dates que
   // le tableau de comparaison ci-dessus), pour ne plus avoir à aller les chercher ailleurs.
   fetch(`${SUPABASE_URL}/rest/v1/mensuration_photos?client_id=eq.${encodeURIComponent(bilan.client_id)}&select=*,mensurations(date)&order=created_at.asc`, { headers: supaHeaders() })
     .then(r => r.ok ? r.json() : [])
-    .then(rows => { bilanDetailState.mensPhotos = rows; if (state.nav==='bilan-detail') renderMain(); })
-    .catch(() => { bilanDetailState.mensPhotos = []; if (state.nav==='bilan-detail') renderMain(); });
+    .then(rows => { s.mensPhotos = rows; _bilanRafraichir(s); })
+    .catch(() => { s.mensPhotos = []; _bilanRafraichir(s); });
   // Objectifs assignés par le coach (pas/jour, séances/semaine) — pour ne pas avoir à aller
   // les revérifier dans l'onglet Programme à chaque bilan.
   fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(bilan.client_id)}&select=steps_cible,seances_cible`, { headers: supaHeaders() })
@@ -2783,11 +2813,11 @@ function openBilanDetailSupabase(bilan) {
     .then(rows => {
       const obj = rows[0] || {};
       // Objectifs figés à l'envoi du bilan (xp_detail) : un changement ultérieur d'objectif ne doit pas réécrire les anciens bilans.
-      const snap = bilanDetailState.data && bilanDetailState.data.xpDetail;
+      const snap = s.data && s.data.xpDetail;
       if (snap && snap.stepsCible !== undefined) { obj.steps_cible = snap.stepsCible; obj.seances_cible = snap.seancesCible; }
-      bilanDetailState.objectifs = obj; if (state.nav==='bilan-detail') renderMain();
+      s.objectifs = obj; _bilanRafraichir(s);
     })
-    .catch(() => { bilanDetailState.objectifs = {}; if (state.nav==='bilan-detail') renderMain(); });
+    .catch(() => { s.objectifs = {}; _bilanRafraichir(s); });
 }
 
 function openFicheBilanDetail(idx) {
@@ -3330,8 +3360,8 @@ function renderBilanDetailPage(el) {
         <div class="table-toolbar">
           <div class="title">Photos</div>
           <label class="btn" style="font-size:11px;padding:5px 10px;cursor:pointer;">
-            ${_bilanDetailPhotosUploading?'Envoi…':'+ Ajouter'}
-            <input type="file" accept="image/*" multiple style="display:none;" ${_bilanDetailPhotosUploading?'disabled':''} onchange="onBilanDetailPhotosSelected(event)">
+            ${bilanDetailState._photosUploading?'Envoi…':'+ Ajouter'}
+            <input type="file" accept="image/*" multiple style="display:none;" ${bilanDetailState._photosUploading?'disabled':''} onchange="onBilanDetailPhotosSelected(event)">
           </label>
         </div>
         <div style="padding:14px 20px;">
@@ -3358,28 +3388,27 @@ function renderBilanDetailPage(el) {
   }
 }
 
-let _bilanDetailPhotosUploading = false;
 async function onBilanDetailPhotosSelected(e){
   const files = Array.from(e.target.files || []);
   e.target.value = '';
   if (!files.length) return;
-  const bilanId = bilanDetailState._supabaseBilanId;
-  const clientId = bilanDetailState.client;
-  _bilanDetailPhotosUploading = true; renderMain();
+  const s = bilanDetailState, bilanId = s._supabaseBilanId, clientId = s.client;
+  s._photosUploading = true; renderMain();
   try {
     for (const file of files) {
       const photo = await uploaderBilanPhoto(bilanId, clientId, file);
-      bilanDetailState.photos = (bilanDetailState.photos || []).concat([photo]);
+      s.photos = (s.photos || []).concat([photo]);
     }
   } catch(err) { alert('Erreur envoi photo : ' + err.message); }
-  finally { _bilanDetailPhotosUploading = false; if (state.nav==='bilan-detail') renderMain(); }
+  finally { s._photosUploading = false; _bilanRafraichir(s); }
 }
 async function supprimerBilanDetailPhoto(photoId, url){
   if (!confirm('Supprimer cette photo ?')) return;
+  const s = bilanDetailState;
   try {
     await supprimerBilanPhotoApi(photoId, url);
-    bilanDetailState.photos = (bilanDetailState.photos||[]).filter(p=>p.id!==photoId);
-    if (state.nav==='bilan-detail') renderMain();
+    s.photos = (s.photos||[]).filter(p=>p.id!==photoId);
+    _bilanRafraichir(s);
   } catch(err) { alert('Erreur : ' + err.message); }
 }
 
@@ -4333,6 +4362,7 @@ async function ouvrirEditeurProtocole(clientId, clientNom, navBack, cible){
   // est encore vide (garde anti-crash) — l'inverser cassait l'ouverture de l'éditeur.
   _protocoleNavBack = navBack || 'protocole';
   protocoleEnEdition = { id: null, client_id: clientId, clientNom: clientNom || clientId, date_debut: new Date().toISOString().slice(0,10), duree_semaines: 12, objectif: '', molecules: [] };
+  const moi = protocoleEnEdition;
   _protocolePreview = null;
   setNav('editeur-protocole');
   try {
@@ -4341,6 +4371,7 @@ async function ouvrirEditeurProtocole(clientId, clientNom, navBack, cible){
       { headers: supaHeaders() }
     );
     const arr = res.ok ? await res.json() : [];
+    if (protocoleEnEdition !== moi) return; // un autre protocole a été ouvert entre-temps
     const trier = r => (r.client_protocole_molecules || []).slice().sort((a,b)=>(a.ordre||0)-(b.ordre||0));
     const t = _protocoleIsoLocal(new Date());
     if (cible === 'new') {
@@ -4369,7 +4400,7 @@ async function ouvrirEditeurProtocole(clientId, clientNom, navBack, cible){
       }
     }
   } catch(e) {}
-  renderMain();
+  if (state.nav === 'editeur-protocole') renderMain();
 }
 
 function _majDateFinProtocole(){
@@ -4443,8 +4474,9 @@ async function sauvegarderProtocole(){
       await fetch(`${SUPABASE_URL}/rest/v1/client_protocole_molecules`, { method:'POST', headers: supaHeaders({ Prefer:'return=minimal' }), body: JSON.stringify(molsBody) });
     }
 
+    if (_ficheProtocoleClientId === p.client_id || protocoleEnEdition === p) _ficheProtocole = undefined; // force rechargement de l'onglet fiche client au retour
+    if (protocoleEnEdition !== p || state.nav !== 'editeur-protocole') return; // le coach est déjà ailleurs
     _protocolePreview = _protocoleCalculer(body, molsBody);
-    _ficheProtocole = undefined; // force rechargement de l'onglet fiche client au retour
     _ficheProtocoleSelId = protocoleId; // et on y retrouve le cycle qu'on vient d'enregistrer
     renderMain();
     _histEnregistre();
@@ -5496,7 +5528,7 @@ async function archEdEnregistrer(){
   if (!confirm(`Enregistrer sur le programme actuel ?\n\n« ${cp.nom} » sera MODIFIÉ (nom et contenu) ; les logs du client sont conservés.\nPour garder l'ancien programme tel quel, annule et utilise « Créer une nouvelle version ».`)) return;
   _archEdAppliquer();
   await sauvegarderProgrammeClient();
-  if (state.nav === 'fiche-client') { _archEd = null; _arch = null; }
+  if (state.nav === 'fiche-client' && _archEd && _archEd.cp === cp) { _archEd = null; _arch = null; }
 }
 async function archEdBlocActif(){
   _archEdAppliquer();
@@ -6532,14 +6564,16 @@ function ajouterExerciceASeance(exerciceId){
 
 async function confirmerSauvegardeTemplate(){
   const errEl = document.getElementById('tplErr');
-  if (!tplEnEdition.nom.trim()) { errEl.textContent = 'Le nom du template est obligatoire.'; errEl.style.display = 'block'; return; }
+  const tpl = tplEnEdition;
+  if (!tpl.nom.trim()) { errEl.textContent = 'Le nom du template est obligatoire.'; errEl.style.display = 'block'; return; }
   try {
-    const saved = await sauvegarderTemplateComplet(tplEnEdition);
-    if (tplEnEdition.id) { const i = templatesData.findIndex(t=>t.id===tplEnEdition.id); if (i>=0) templatesData[i] = saved; }
+    const saved = await sauvegarderTemplateComplet(tpl);
+    if (tpl.id) { const i = templatesData.findIndex(t=>t.id===tpl.id); if (i>=0) templatesData[i] = saved; }
     else templatesData.push(saved);
+    if (tplEnEdition !== tpl || state.nav !== 'programmes') return;
     progTab = 'templates';
     renderProgrammesPage(document.getElementById('main'));
-  } catch(e) { errEl.textContent = 'Erreur : ' + e.message; errEl.style.display = 'block'; }
+  } catch(e) { _erreurEnregistrement(errEl, e.message); }
 }
 async function supprimerTemplateAction(id){
   if (!confirm('Supprimer ce template ?')) return;
@@ -6975,43 +7009,45 @@ function renderDashboard(el){
 }
 
 async function marquerTraite(){
-  if (!bilanDetailState._supabaseBilanId) return;
+  const s = bilanDetailState;
+  if (!s._supabaseBilanId) return;
   try {
     const traiteAt = new Date().toISOString();
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/bilans?id=eq.${bilanDetailState._supabaseBilanId}`,
+      `${SUPABASE_URL}/rest/v1/bilans?id=eq.${s._supabaseBilanId}`,
       { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ coach_traite: true, coach_traite_at: traiteAt }) }
     );
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    bilanDetailState.coachTraite = true;
+    s.coachTraite = true;
     if (_ficheBilans) {
-      const b = _ficheBilans.find(x => x.id === bilanDetailState._supabaseBilanId);
+      const b = _ficheBilans.find(x => x.id === s._supabaseBilanId);
       if (b) { b.coach_traite = true; b.coach_traite_at = traiteAt; }
     }
-    const ba = (data.bilansAll || []).find(b => b.id === bilanDetailState._supabaseBilanId);
+    const ba = (data.bilansAll || []).find(b => b.id === s._supabaseBilanId);
     if (ba) { ba.coach_traite = true; ba.coach_traite_at = traiteAt; }
-    if (state.nav === 'bilan-detail') renderMain();
+    _bilanRafraichir(s);
   } catch(e) { alert('Erreur : ' + e.message); }
 }
 
 // Repasse un bilan marqué traité par erreur en "à traiter" — utile depuis la
 // vue détail quand le coach se rend compte d'une erreur de clic.
 async function marquerNonTraite(){
-  if (!bilanDetailState._supabaseBilanId) return;
+  const s = bilanDetailState;
+  if (!s._supabaseBilanId) return;
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/bilans?id=eq.${bilanDetailState._supabaseBilanId}`,
+      `${SUPABASE_URL}/rest/v1/bilans?id=eq.${s._supabaseBilanId}`,
       { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ coach_traite: false, coach_traite_at: null }) }
     );
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    bilanDetailState.coachTraite = false;
+    s.coachTraite = false;
     if (_ficheBilans) {
-      const b = _ficheBilans.find(x => x.id === bilanDetailState._supabaseBilanId);
+      const b = _ficheBilans.find(x => x.id === s._supabaseBilanId);
       if (b) { b.coach_traite = false; b.coach_traite_at = null; }
     }
-    const ba = (data.bilansAll || []).find(b => b.id === bilanDetailState._supabaseBilanId);
+    const ba = (data.bilansAll || []).find(b => b.id === s._supabaseBilanId);
     if (ba) { ba.coach_traite = false; ba.coach_traite_at = null; }
-    if (state.nav === 'bilan-detail') renderMain();
+    _bilanRafraichir(s);
   } catch(e) { alert('Erreur : ' + e.message); }
 }
 
@@ -7380,13 +7416,14 @@ function renderFicheProtocoleTab(c){
       fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?client_id=eq.${encodeURIComponent(c.id)}&order=date_debut.desc&select=*,client_protocole_molecules(*)`, { headers: supaHeaders() })
         .then(r => r.json())
         .then(rows => {
+          if (_ficheProtocoleClientId !== c.id) return;
           _ficheProtocoles = Array.isArray(rows) ? rows : [];
           _ficheProtocole = _ficheProtocoles.find(r => r.id === _ficheProtocoleSelId) || _protocoleChoisirCourant(_ficheProtocoles);
           _ficheProtocoleLoading = false;
           const el = document.getElementById('ficheTabContent');
-          if (el && ficheTab === 'protocole') el.innerHTML = renderFicheProtocoleTab(c);
+          if (el && _ficheOuverte(c.id) && ficheTab === 'protocole') el.innerHTML = renderFicheProtocoleTab(c);
         })
-        .catch(() => { _ficheProtocole = null; _ficheProtocoleLoading = false; });
+        .catch(() => { if (_ficheProtocoleClientId !== c.id) return; _ficheProtocole = null; _ficheProtocoleLoading = false; });
     }
     return subTabsHtml + `<div style="padding:30px;text-align:center;color:var(--text-faint);">Chargement…</div>`;
   }
@@ -7451,13 +7488,16 @@ function selectionnerProtocoleFiche(id){
   if (el && c) el.innerHTML = renderFicheProtocoleTab(c);
 }
 async function supprimerProtocoleFiche(id){
+  const cid = _ficheProtocoleClientId;
   const r = _ficheProtocoles.find(x => x.id === id); if (!r) return;
   if (!confirm(`Supprimer le protocole du ${r.date_debut.split('-').reverse().join('/')} (${r.duree_semaines} semaines) ?\nLes autres cycles du client ne sont pas touchés. Action définitive.`)) return;
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_protocole_molecules?protocole_id=eq.${id}`, { method:'DELETE', headers: supaHeaders() });
     const res = await fetch(`${SUPABASE_URL}/rest/v1/client_protocoles?id=eq.${id}`, { method:'DELETE', headers: supaHeaders() });
     if (!res.ok) throw new Error('suppression refusée');
+    if (_ficheProtocoleClientId !== cid) return;
     _ficheProtocoleSelId = null; _ficheProtocole = undefined;
+    if (!_ficheOuverte(cid) || ficheTab !== 'protocole') return;
     const el = document.getElementById('ficheTabContent'), c = data.clients.find(x => x.id === state.selected);
     if (el && c) el.innerHTML = renderFicheProtocoleTab(c);
   } catch(e) { alert('Erreur : ' + e.message); }
@@ -7468,19 +7508,21 @@ function _chargerAnalyses(clientId){
   if (_ficheAnalysesClientId !== clientId) {
     _ficheAnalysesClientId = clientId;
     _ficheAnalyses = undefined;
+    _ficheAnalysesLoading = false;
   }
   if (_ficheAnalyses !== undefined || _ficheAnalysesLoading) return;
   _ficheAnalysesLoading = true;
   fetch(`${SUPABASE_URL}/rest/v1/client_analyses_sante?client_id=eq.${encodeURIComponent(clientId)}&order=date.desc,nom.asc&select=*`, { headers: supaHeaders() })
     .then(r => r.json())
     .then(rows => {
+          if (_ficheAnalysesClientId !== clientId) return;
       _ficheAnalyses = Array.isArray(rows) ? rows : [];
       _ficheAnalysesLoading = false;
       const el = document.getElementById('ficheTabContent');
       const c = data.clients.find(x=>x.id===state.selected);
-      if (el && ficheTab === 'protocole' && _ficheProtocoleSubTab === 'analyses') el.innerHTML = renderFicheProtocoleTab(c);
+      if (el && _ficheOuverte(clientId) && ficheTab === 'protocole' && _ficheProtocoleSubTab === 'analyses') el.innerHTML = renderFicheProtocoleTab(c);
     })
-    .catch(() => { _ficheAnalyses = []; _ficheAnalysesLoading = false; });
+    .catch(() => { if (_ficheAnalysesClientId !== clientId) return; _ficheAnalyses = []; _ficheAnalysesLoading = false; });
 }
 
 // Récap auto par marqueur : dernière valeur connue + statut (haut/bas/normal),
@@ -7658,8 +7700,9 @@ async function sauverAnalyse(clientId){
     // delete-all/recreate que la diète et le protocole (pas de diff ligne par ligne).
     await fetch(`${SUPABASE_URL}/rest/v1/client_analyses_sante?client_id=eq.${encodeURIComponent(clientId)}&date=eq.${date}`, { method:'DELETE', headers:supaHeaders() });
     await fetch(`${SUPABASE_URL}/rest/v1/client_analyses_sante`, { method:'POST', headers:supaHeaders({ Prefer:'return=minimal' }), body: JSON.stringify(lignes) });
-    _ficheAnalyses = undefined;
-    _analyseEnEdition = null;
+    if (_ficheAnalysesClientId === clientId) _ficheAnalyses = undefined;
+    if (_analyseEnEdition === a) _analyseEnEdition = null;
+    if (!_ficheOuverte(clientId) || ficheTab !== 'protocole') return;
     const el = document.getElementById('ficheTabContent');
     const c = data.clients.find(x=>x.id===state.selected);
     if (el) el.innerHTML = renderFicheProtocoleTab(c);
@@ -7670,7 +7713,9 @@ async function supprimerPriseDeSang(clientId, date){
   if (!confirm('Supprimer cette prise de sang et tous ses marqueurs ?')) return;
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_analyses_sante?client_id=eq.${encodeURIComponent(clientId)}&date=eq.${date}`, { method:'DELETE', headers:supaHeaders() });
+    if (_ficheAnalysesClientId !== clientId) return;
     _ficheAnalyses = (_ficheAnalyses||[]).filter(r => r.date !== date);
+    if (!_ficheOuverte(clientId) || ficheTab !== 'protocole') return;
     const el = document.getElementById('ficheTabContent');
     const c = data.clients.find(x=>x.id===state.selected);
     if (el) el.innerHTML = renderFicheProtocoleTab(c);
@@ -7720,6 +7765,7 @@ function _assurerGaleriePhotos(c){
     fetch(`${SUPABASE_URL}/rest/v1/mensuration_photos?client_id=eq.${encodeURIComponent(c.id)}&select=*,mensurations(date)&order=created_at.desc`, { headers: supaHeaders() }).then(r => r.ok ? r.json() : []),
     fetch(`${SUPABASE_URL}/rest/v1/mensurations?client_id=eq.${encodeURIComponent(c.id)}&order=date.asc&select=id,date,poids,mesure,fessiers,cuisses,mollets,poitrine,epaules,bras`, { headers: supaHeaders() }).then(r => r.ok ? r.json() : []),
   ]).then(([bilanRows, mensRows, mensurations]) => {
+          if (_ficheBilanPhotosClientId !== c.id) return;
     const a = (Array.isArray(bilanRows) ? bilanRows : []).map(p => ({ ...p, _source: 'bilan', _manuelle: !p.bilan_id, _date: (p.bilans && p.bilans.date_validation) || p.date || null, _key: 'b' + p.id }));
     const b = (Array.isArray(mensRows) ? mensRows : []).map(p => ({ ...p, _source: 'mensuration', _date: (p.mensurations && p.mensurations.date) || null, _key: 'm' + p.id }));
     _ficheBilanPhotosGallery = [...a, ...b].sort((x, y) => {
@@ -7730,8 +7776,8 @@ function _assurerGaleriePhotos(c){
     });
     _ficheBilansMensurations = Array.isArray(mensurations) ? mensurations : [];
     const el = document.getElementById('ficheTabContent');
-    if (el && (ficheTab === 'bilans' || ficheTab === 'photos')) el.innerHTML = renderFicheTabContent(c);
-  }).catch(() => { _ficheBilanPhotosGallery = []; _ficheBilansMensurations = []; });
+    if (el && _ficheOuverte(c.id) && (ficheTab === 'bilans' || ficheTab === 'photos')) el.innerHTML = renderFicheTabContent(c);
+  }).catch(() => { if (_ficheBilanPhotosClientId !== c.id) return; _ficheBilanPhotosGallery = []; _ficheBilansMensurations = []; });
 }
 
 // Onglet dédié "Photos" — même galerie unifiée que celle affichée en tête de l'onglet Bilans
@@ -8155,8 +8201,9 @@ async function confirmerAjoutPhotoManuelle(clientId){
       if (mensurationId) await uploaderPhotoMensurationManuelle(clientId, mensurationId, file);
       else await uploaderPhotoManuelle(clientId, file, dateStr);
     }
-    document.getElementById('modal-ajout-photo-manuelle')?.remove();
-    _ficheBilanPhotosGallery = null;
+    btn.closest('.modal-overlay')?.remove();
+    if (_ficheBilanPhotosClientId === clientId) _ficheBilanPhotosGallery = null;
+    if (!_ficheOuverte(clientId)) return;
     const c = (data.clients||[]).find(cl => cl.id === clientId);
     _assurerGaleriePhotos(c);
     _reRenderFichePhotosTab();
@@ -8175,10 +8222,11 @@ function _assurerStreakBilans(c){
   if (_ficheStreakClientId !== c.id) { _ficheStreakClientId = c.id; _ficheStreak = null; }
   if (_ficheStreak !== null) return;
   _calculerStreakBilans(c.id, c.jour_bilan).then(n => {
+          if (_ficheStreakClientId !== c.id) return;
     _ficheStreak = n;
     const el = document.getElementById('ficheTabContent');
-    if (el && ficheTab === 'bilans') el.innerHTML = renderFicheTabContent(c);
-  }).catch(() => { _ficheStreak = 0; });
+    if (el && _ficheOuverte(c.id) && ficheTab === 'bilans') el.innerHTML = renderFicheTabContent(c);
+  }).catch(() => { if (_ficheStreakClientId !== c.id) return; _ficheStreak = 0; });
 }
 
 function _streakChipHtml(){
@@ -8211,6 +8259,7 @@ function renderFicheBilansTab(c){
       fetch(`${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(c.id)}&archive=eq.false&order=envoye_coach.asc,date_validation.desc.nullslast,created_at.desc`, { headers: supaHeaders() })
         .then(r => r.json())
         .then(rows => {
+          if (_ficheBilansClientId !== c.id) return;
           // Re-tri côté client par vraie semaine (date de FIN de période, calculée comme
           // partout ailleurs via _bilanDetailBornes) plutôt que par l'ordre SQL brut
           // (envoye_coach.asc d'abord) — sinon un bilan non-envoyé orphelin d'une semaine
@@ -8221,9 +8270,9 @@ function renderFicheBilansTab(c){
           _ficheBilans = _bilanTrierParPeriode(Array.isArray(rows) ? rows : [], c.jour_bilan);
           _ficheBilansLoading = false;
           const el = document.getElementById('ficheTabContent');
-          if (el && ficheTab === 'bilans') el.innerHTML = renderFicheBilansTab(c);
+          if (el && _ficheOuverte(c.id) && ficheTab === 'bilans') el.innerHTML = renderFicheBilansTab(c);
         })
-        .catch(() => { _ficheBilans = []; _ficheBilansLoading = false; });
+        .catch(() => { if (_ficheBilansClientId !== c.id) return; _ficheBilans = []; _ficheBilansLoading = false; });
     }
     return `<div style="padding:30px;text-align:center;color:var(--text-faint);">Chargement…</div>`;
   }
@@ -8410,11 +8459,12 @@ function _renderFicheBilansCorbeille(c){
     fetch(`${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(c.id)}&archive=eq.true&order=envoye_coach.asc,date_validation.desc.nullslast,created_at.desc`, { headers: supaHeaders() })
       .then(r => r.ok ? r.json() : [])
       .then(rows => {
+          if (_ficheBilansClientId !== c.id) return;
         _ficheBilansCorbeille = Array.isArray(rows) ? rows : [];
         const el = document.getElementById('ficheTabContent');
-        if (el && ficheTab === 'bilans') el.innerHTML = renderFicheBilansTab(c);
+        if (el && _ficheOuverte(c.id) && ficheTab === 'bilans') el.innerHTML = renderFicheBilansTab(c);
       })
-      .catch(() => { _ficheBilansCorbeille = []; });
+      .catch(() => { if (_ficheBilansClientId !== c.id) return; _ficheBilansCorbeille = []; });
     return `<div style="padding:30px;text-align:center;color:var(--text-faint);">Chargement…</div>`;
   }
   const backBtn = `<button class="btn" style="font-size:11px;padding:4px 10px;margin-bottom:10px;" onclick="_ficheBilansVoirCorbeille=false;setFicheTab('bilans')">← Retour aux bilans</button>`;
@@ -8484,11 +8534,11 @@ async function restaurerFicheBilansSel(clientId) {
     );
     if (!res.ok) { const t = await res.text(); alert(`Erreur : ${res.status} — ${t}`); }
   } catch(e) { alert(`Erreur : ${e.message}`); }
+  if (_ficheBilansClientId !== clientId) return;
   _ficheBilansCorbeilleSel = new Set();
   _ficheBilansCorbeille = null;
   _ficheBilans = null;
-  const c = (data.clients||[]).find(cl => cl.id === clientId);
-  if (el) el.innerHTML = renderFicheBilansTab(c);
+  if (_ficheOuverte(clientId)) setFicheTab(ficheTab);
 }
 
 async function supprimerDefinitivementFicheBilansSel(clientId) {
@@ -8504,10 +8554,10 @@ async function supprimerDefinitivementFicheBilansSel(clientId) {
     );
     if (!res.ok) { const t = await res.text(); alert(`Erreur suppression : ${res.status} — ${t}`); }
   } catch(e) { alert(`Erreur suppression : ${e.message}`); }
+  if (_ficheBilansClientId !== clientId) return;
   _ficheBilansCorbeilleSel = new Set();
   _ficheBilansCorbeille = null;
-  const c = (data.clients||[]).find(cl => cl.id === clientId);
-  if (el) el.innerHTML = renderFicheBilansTab(c);
+  if (_ficheOuverte(clientId)) setFicheTab(ficheTab);
 }
 
 // Galerie de toutes les photos du client, toutes bilans confondus — clique sur
@@ -8591,11 +8641,11 @@ async function supprimerFicheBilansSel(clientId) {
     );
     if (!res.ok) { const t = await res.text(); alert(`Erreur : ${res.status} — ${t}`); }
   } catch(e) { alert(`Erreur : ${e.message}`); }
+  if (_ficheBilansClientId !== clientId) return;
   _ficheBilansSel = new Set();
   _ficheBilans = null;
   _ficheBilansCorbeille = null;
-  const c = (data.clients||[]).find(cl => cl.id === clientId);
-  if (el) el.innerHTML = renderFicheBilansTab(c);
+  if (_ficheOuverte(clientId)) setFicheTab(ficheTab);
 }
 
 async function marquerFicheBilansSelTraite(clientId) {
@@ -8610,10 +8660,10 @@ async function marquerFicheBilansSelTraite(clientId) {
     );
     if (!res.ok) { const t = await res.text(); alert(`Erreur : ${res.status} — ${t}`); }
   } catch(e) { alert(`Erreur : ${e.message}`); }
+  if (_ficheBilansClientId !== clientId) return;
   _ficheBilansSel = new Set();
   _ficheBilans = null;
-  const c = (data.clients||[]).find(cl => cl.id === clientId);
-  if (el) el.innerHTML = renderFicheBilansTab(c);
+  if (_ficheOuverte(clientId)) setFicheTab(ficheTab);
 }
 
 // ── Mensuration charts — helpers partagés ────────────────────────────────────
@@ -8886,12 +8936,13 @@ function renderFicheMensurationsTab(c){
     fetch(`${SUPABASE_URL}/rest/v1/mensuration_photos?client_id=eq.${encodeURIComponent(c.id)}&select=mensuration_id`, { headers: supaHeaders() })
       .then(r => r.ok ? r.json() : [])
       .then(rows => {
+          if (_ficheMensurationsClientId !== c.id) return;
         _ficheMensPhotosIds = new Set((rows||[]).map(r => r.mensuration_id));
         _ficheMensPhotosIdsLoading = false;
         const el = document.getElementById('ficheTabContent');
-        if (el && ficheTab === 'mensurations') el.innerHTML = renderFicheMensurationsTab(c);
+        if (el && _ficheOuverte(c.id) && ficheTab === 'mensurations') el.innerHTML = renderFicheMensurationsTab(c);
       })
-      .catch(() => { _ficheMensPhotosIds = new Set(); _ficheMensPhotosIdsLoading = false; });
+      .catch(() => { if (_ficheMensurationsClientId !== c.id) return; _ficheMensPhotosIds = new Set(); _ficheMensPhotosIdsLoading = false; });
   }
   if (_ficheMensurations === null) {
     if (!_ficheMensurationsLoading) {
@@ -8899,12 +8950,13 @@ function renderFicheMensurationsTab(c){
       fetch(`${SUPABASE_URL}/rest/v1/mensurations?client_id=eq.${encodeURIComponent(c.id)}&order=date.asc`, { headers: supaHeaders() })
         .then(r => r.json())
         .then(rows => {
+          if (_ficheMensurationsClientId !== c.id) return;
           _ficheMensurations = Array.isArray(rows) ? rows : [];
           _ficheMensurationsLoading = false;
           const el = document.getElementById('ficheTabContent');
-          if (el && ficheTab === 'mensurations') el.innerHTML = renderFicheMensurationsTab(c);
+          if (el && _ficheOuverte(c.id) && ficheTab === 'mensurations') el.innerHTML = renderFicheMensurationsTab(c);
         })
-        .catch(() => { _ficheMensurations = []; _ficheMensurationsLoading = false; });
+        .catch(() => { if (_ficheMensurationsClientId !== c.id) return; _ficheMensurations = []; _ficheMensurationsLoading = false; });
     }
     return `<div style="padding:30px;text-align:center;color:var(--text-faint);">Chargement…</div>`;
   }
@@ -9260,20 +9312,20 @@ function _renderFicheMenusEtJournal(c){
     _ficheJournal = null; _ficheJournalLoading = false;
     _ficheMenusOuverts = new Set(); _ficheJournalOuverts = new Set();
   }
-  const refresh = () => { const el = document.getElementById('ficheTabContent'); if (el && ficheTab === 'diete') el.innerHTML = renderFicheDieteTab(c); };
+  const refresh = () => { const el = document.getElementById('ficheTabContent'); if (el && _ficheOuverte(clientId) && ficheTab === 'diete') el.innerHTML = renderFicheDieteTab(c); };
   if (_ficheMenus === null && !_ficheMenusLoading) {
     _ficheMenusLoading = true;
     fetch(`${SUPABASE_URL}/rest/v1/client_menus?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.desc&select=id,nom,client_menu_aliments(nom,quantite_g,kcal,prot,glu,lip,ordre)`, { headers: supaHeaders() })
       .then(r => r.ok ? r.json() : [])
-      .then(rows => { _ficheMenus = rows; _ficheMenusLoading = false; refresh(); })
-      .catch(() => { _ficheMenus = []; _ficheMenusLoading = false; });
+      .then(rows => { if (_ficheMenusJournalClientId !== clientId) return; _ficheMenus = rows; _ficheMenusLoading = false; refresh(); })
+      .catch(() => { if (_ficheMenusJournalClientId !== clientId) return; _ficheMenus = []; _ficheMenusLoading = false; });
   }
   if (_ficheJournal === null && !_ficheJournalLoading) {
     _ficheJournalLoading = true;
     fetch(`${SUPABASE_URL}/rest/v1/client_journal?client_id=eq.${encodeURIComponent(clientId)}&order=date.desc&select=id,date,slot,type,label`, { headers: supaHeaders() })
       .then(r => r.ok ? r.json() : [])
-      .then(rows => { _ficheJournal = rows; _ficheJournalLoading = false; refresh(); })
-      .catch(() => { _ficheJournal = []; _ficheJournalLoading = false; });
+      .then(rows => { if (_ficheMenusJournalClientId !== clientId) return; _ficheJournal = rows; _ficheJournalLoading = false; refresh(); })
+      .catch(() => { if (_ficheMenusJournalClientId !== clientId) return; _ficheJournal = []; _ficheJournalLoading = false; });
   }
 
   const chevron = ouvert => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;transition:transform .15s;transform:rotate(${ouvert?'0':'-90'}deg)"><polyline points="6 9 12 15 18 9"/></svg>`;
@@ -9464,7 +9516,7 @@ function renderFicheCarteHtml(){
   if (_ficheCarteClientId !== cid) { _ficheCarteClientId = cid; _ficheCarte = undefined; _ficheCarteBrouillon = undefined; _carteEdition = null; _carteAnalyseEdition = false; _carteAnalyseOuverte = false; }
   if (_ficheCarte === undefined) {
     _ficheCarte = null;
-    Promise.all([chargerCarteClient(cid), _carteChargerBrouillon(cid), _carteChargerAnalyse(cid), _carteChargerHistorique(cid)]).then(([r, b, a, h]) => { _ficheCarte = r; _ficheCarteBrouillon = b; _ficheCarteAnalyse = a; _ficheCarteHistorique = h; if (state.selected === cid && ficheTab === 'progression') _rerenderFicheTab(); });
+    Promise.all([chargerCarteClient(cid), _carteChargerBrouillon(cid), _carteChargerAnalyse(cid), _carteChargerHistorique(cid)]).then(([r, b, a, h]) => { if (_ficheCarteClientId !== cid) return; _ficheCarte = r; _ficheCarteBrouillon = b; _ficheCarteAnalyse = a; _ficheCarteHistorique = h; if (state.selected === cid && ficheTab === 'progression') _rerenderFicheTab(); });
   }
   const carte = _ficheCarte || {};
   const brouillon = _ficheCarteBrouillon || null;
@@ -9513,6 +9565,7 @@ async function rejeterBrouillonCarte(clientId){
   if (!confirm('Rejeter ce brouillon ?')) return;
   await fetch(`${SUPABASE_URL}/rest/v1/client_carte_personnage?client_id=eq.${encodeURIComponent(clientId)}&brouillon=eq.true`, { method:'DELETE', headers: supaHeaders() });
   await _carteMajStatutAnalyse(clientId, 'rejete');
+  if (_ficheCarteClientId !== clientId) return;
   _ficheCarteBrouillon = null; _ficheCarteAnalyse = null; _rerenderFicheTab();
 }
 async function sauverCarte(clientId){
@@ -9526,6 +9579,7 @@ async function sauverCarte(clientId){
     if (!del.ok || !ins.ok) throw new Error('Enregistrement impossible : vérifie que sql/2026-10-21_carte_personnage.sql et sql/2026-10-22_carte_brouillon.sql ont bien été exécutés dans Supabase.');
     await fetch(`${SUPABASE_URL}/rest/v1/client_carte_personnage?client_id=eq.${encodeURIComponent(clientId)}&brouillon=eq.true`, { method:'DELETE', headers: supaHeaders() });
     await _carteMajStatutAnalyse(clientId, 'valide', Object.fromEntries(lignes.map(l => [l.axe, l.score])));
+    if (_ficheCarteClientId !== clientId) return;
     _carteEdition = null; _ficheCarte = undefined; _ficheCarteBrouillon = undefined;
     _rerenderFicheTab();
   } catch(e) { alert(e.message); }
@@ -9623,6 +9677,7 @@ function renderFicheProgressionTab(){
       fetch(`${SUPABASE_URL}/rest/v1/activite_events?client_id=eq.${encodeURIComponent(clientId)}&type=in.(seance_validee,journee_validee)&order=created_at.desc&limit=300&select=type,meta,created_at`, { headers: supaHeaders() }).then(r => r.ok ? r.json() : []),
       fetch(`${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(clientId)}&xp_credite=gt.0&order=created_at.desc&limit=300&select=semaine_label,xp_credite,envoye_at,created_at`, { headers: supaHeaders() }).then(r => r.ok ? r.json() : []),
     ]).then(([events, bilans]) => {
+          if (_ficheXpHistoClientId !== clientId) return;
       const evRows = events.map(r => ({ type: r.type, semaine: r.meta && r.meta.semaine_label, tms: r.created_at, xp: r.type === 'seance_validee' ? XP_SEANCE_VALIDEE_CONST : XP_JOURNEE_VALIDEE_CONST, approx: r.type === 'journee_validee' }));
       const bilanRows = bilans.map(b => ({ type: 'bilan_envoye', semaine: b.semaine_label, tms: b.envoye_at || b.created_at, xp: b.xp_credite, approx: false }));
       _ficheXpHistorique = [...evRows, ...bilanRows]
@@ -9631,8 +9686,8 @@ function renderFicheProgressionTab(){
         .map(r => ({ ...r, ts: fmtTs(r.tms) }));
       _ficheXpHistoLoading = false;
       const el = document.getElementById('ficheTabContent');
-      if (el && ficheTab === 'progression') el.innerHTML = renderFicheProgressionTab();
-    }).catch(() => { _ficheXpHistorique = []; _ficheXpHistoLoading = false; });
+      if (el && _ficheOuverte(clientId) && ficheTab === 'progression') el.innerHTML = renderFicheProgressionTab();
+    }).catch(() => { if (_ficheXpHistoClientId !== clientId) return; _ficheXpHistorique = []; _ficheXpHistoLoading = false; });
   }
   const xpHistoRows = (_ficheXpHistorique || []).map(l => {
     const info = libelleLog(l);
@@ -9657,11 +9712,12 @@ function renderFicheProgressionTab(){
       fetch(`${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(clientId)}&archive=eq.false&select=jours,created_at,envoye_coach`, { headers: supaHeaders() })
         .then(r => r.ok ? r.json() : [])
         .then(rows => {
+          if (_ficheHeatmapClientId !== clientId) return;
           _ficheHeatmapMap = _heatmapConstruire(rows, ficheData.profil && ficheData.profil.jour_bilan);
           const el = document.getElementById('ficheTabContent');
-          if (el && ficheTab === 'progression') el.innerHTML = renderFicheProgressionTab();
+          if (el && _ficheOuverte(clientId) && ficheTab === 'progression') el.innerHTML = renderFicheProgressionTab();
         })
-        .catch(() => { _ficheHeatmapMap = {}; });
+        .catch(() => { if (_ficheHeatmapClientId !== clientId) return; _ficheHeatmapMap = {}; });
     }
   }
   const heatmapHtml = _ficheHeatmapMap === null
@@ -9718,6 +9774,7 @@ function renderFicheSuiviTab(c){
 }
 
 async function ouvrirModalSuivi(clientId, id) {
+  const toujoursAttendu = _ouvertureEnAttente();
   const entries = Array.isArray(ficheData.suivi) ? ficheData.suivi : [];
   const row = id ? (entries.find(x=>x.id===id) || {}) : {};
   // Phase auto-dérivée de la Roadmap à la date de l'entrée — plus besoin de la sélectionner
@@ -9727,6 +9784,7 @@ async function ouvrirModalSuivi(clientId, id) {
     roadmap = (state.nav === 'fiche-client' && Array.isArray(ficheData?.roadmap) && ficheData?.client?.id === clientId)
       ? ficheData.roadmap : await chargerRoadmap(clientId);
   } catch(e) { roadmap = []; }
+  if (!toujoursAttendu()) return; // le coach est passé à un autre client : ne pas ouvrir la fenêtre par-dessus
   window._suRoadmap = roadmap;
   const dateInitiale = row.date || new Date().toISOString().slice(0,10);
   const autoPhase = _roadmapPhaseLabelAtDate(roadmap, dateInitiale);
@@ -9794,10 +9852,11 @@ async function sauvegarderSuivi(clientId, id) {
   const date = v('date');
   if (!date) { alert('La date est obligatoire.'); return; }
   const entry = { date, phase: v('phase').trim(), calories: v('calories').trim(), nutrition: v('nutrition').trim(), entrainement: v('entrainement').trim(), commentaire_general: v('commentaire').trim() };
+  const fenetre = document.getElementById('su-date').closest('.modal-overlay');
   try {
     await sauverSuiviApi(clientId, id, entry);
-    document.querySelector('.modal-overlay')?.remove();
-    ficheData.suivi = await chargerSuivi(clientId);
+    fenetre?.remove();
+    _ficheDe(clientId).suivi = await chargerSuivi(clientId);
     if (state.nav==='fiche-client' && state.selected===clientId) renderMain();
   } catch(e) { alert('Erreur : ' + e.message); }
 }
@@ -9806,7 +9865,7 @@ async function supprimerSuiviEntry(id, clientId) {
   if (!confirm('Supprimer cette entrée de suivi ?')) return;
   try {
     await supprimerSuiviApi(id);
-    ficheData.suivi = await chargerSuivi(clientId);
+    _ficheDe(clientId).suivi = await chargerSuivi(clientId);
     if (state.nav==='fiche-client' && state.selected===clientId) renderMain();
   } catch(e) { alert('Erreur : ' + e.message); }
 }
@@ -9846,7 +9905,7 @@ async function migrerSuiviClient(clientId) {
       body: JSON.stringify(body)
     });
     if (!res.ok) throw new Error(await res.text());
-    ficheData.suivi = await chargerSuivi(clientId);
+    _ficheDe(clientId).suivi = await chargerSuivi(clientId);
     if (state.nav==='fiche-client' && state.selected===clientId) renderMain();
     alert(`${body.length} entrée(s) de suivi importée(s)/mise(s) à jour.` + (sansDate.length ? `\n${sansDate.length} ligne(s) ignorée(s) faute de date.` : ''));
   } catch(e) { alert('Erreur migration Suivi : ' + e.message); }
@@ -10047,9 +10106,8 @@ async function rmAjouterPhase(clientId){
   const date_fin = _rmComputeFin(date_debut, '4sem');
   try {
     await sauverRoadmapApi(clientId, null, { type: last?last.type:'cut', date_debut, date_fin, objectif:'' });
-    ficheData.roadmap = await chargerRoadmap(clientId);
-    setFicheTab('roadmap');
-    rmAutoGrowAll();
+    _ficheDe(clientId).roadmap = await chargerRoadmap(clientId);
+    if (_ficheOuverte(clientId)) { setFicheTab('roadmap'); rmAutoGrowAll(); }
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
@@ -10067,8 +10125,8 @@ function rmAppliquerDuree(id, clientId, dureeKey){
 // exactement le lendemain de la fin de celle qui la précède (pas de trou, pas
 // de chevauchement), en conservant sa propre durée. S'arrête dès qu'une phase
 // est déjà correctement positionnée (tout ce qui suit l'est forcément aussi).
-async function rmCascaderSuite(clientId, phaseId){
-  const phases = (Array.isArray(ficheData.roadmap) ? ficheData.roadmap : []).slice().sort((a,b)=>(a.date_debut||'').localeCompare(b.date_debut||''));
+async function rmCascaderSuite(clientId, phaseId, roadmap){
+  const phases = (roadmap || []).slice().sort((a,b)=>(a.date_debut||'').localeCompare(b.date_debut||''));
   const idx = phases.findIndex(p => p.id === phaseId);
   if (idx === -1) return;
   let ancre = phases[idx];
@@ -10093,13 +10151,13 @@ async function rmChangerChamp(id, clientId, champ, valeur){
   if (maj.date_fin < maj.date_debut) { alert('La date de fin doit être après la date de début.'); setFicheTab('roadmap'); return; }
   try {
     await sauverRoadmapApi(clientId, id, maj);
-    ficheData.roadmap = await chargerRoadmap(clientId);
+    const rm = await chargerRoadmap(clientId);
+    _ficheDe(clientId).roadmap = rm;
     if (champ === 'date_debut' || champ === 'date_fin') {
-      await rmCascaderSuite(clientId, id);
-      ficheData.roadmap = await chargerRoadmap(clientId);
+      await rmCascaderSuite(clientId, id, rm);
+      _ficheDe(clientId).roadmap = await chargerRoadmap(clientId);
     }
-    setFicheTab('roadmap');
-    rmAutoGrowAll();
+    if (_ficheOuverte(clientId)) { setFicheTab('roadmap'); rmAutoGrowAll(); }
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
@@ -10112,11 +10170,11 @@ async function rmDecaler(id, clientId, deltaJours){
   const maj = Object.assign({}, p, { date_debut:_rmAddDays(p.date_debut,deltaJours), date_fin:_rmAddDays(p.date_fin,deltaJours) });
   try {
     await sauverRoadmapApi(clientId, id, maj);
-    ficheData.roadmap = await chargerRoadmap(clientId);
-    await rmCascaderSuite(clientId, id);
-    ficheData.roadmap = await chargerRoadmap(clientId);
-    setFicheTab('roadmap');
-    rmAutoGrowAll();
+    const rm = await chargerRoadmap(clientId);
+    _ficheDe(clientId).roadmap = rm;
+    await rmCascaderSuite(clientId, id, rm);
+    _ficheDe(clientId).roadmap = await chargerRoadmap(clientId);
+    if (_ficheOuverte(clientId)) { setFicheTab('roadmap'); rmAutoGrowAll(); }
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
@@ -10124,10 +10182,11 @@ async function rmDecaler(id, clientId, deltaJours){
 // à chaque frappe) — on met juste à jour le cache local une fois la requête ok.
 let _rmObjectifTimers = {};
 function rmObjectifChange(id, clientId, valeur){
+  const pSaisie = (Array.isArray(ficheData.roadmap) ? ficheData.roadmap : []).find(x=>x.id===id); // repli si le coach change de client avant l'envoi
   clearTimeout(_rmObjectifTimers[id]);
   _rmObjectifTimers[id] = setTimeout(async () => {
     const phases = Array.isArray(ficheData.roadmap) ? ficheData.roadmap : [];
-    const p = phases.find(x=>x.id===id);
+    const p = phases.find(x=>x.id===id) || pSaisie;
     if (!p) return;
     try {
       await sauverRoadmapApi(clientId, id, Object.assign({}, p, { objectif: valeur }));
@@ -10140,7 +10199,7 @@ async function supprimerRoadmapPhase(id, clientId) {
   if (!confirm('Supprimer cette phase de roadmap ?')) return;
   try {
     await supprimerRoadmapApi(id);
-    ficheData.roadmap = await chargerRoadmap(clientId);
+    _ficheDe(clientId).roadmap = await chargerRoadmap(clientId);
     if (state.nav==='fiche-client' && state.selected===clientId) { renderMain(); rmAutoGrowAll(); }
   } catch(e) { alert('Erreur : ' + e.message); }
 }
@@ -10207,25 +10266,25 @@ async function archiverProgrammeClient(progId, clientId){
   if (!confirm('Archiver ce programme ?\n\nIl sera masqué de la liste mais ses logs restent conservés — récupérable via "Voir les programmes archivés".')) return;
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_programmes?id=eq.${progId}`, { method:'PATCH', headers:supaHeaders(), body:JSON.stringify({ archive:true, actif:false }) });
-    ficheData.tous_programmes = await chargerTousProgrammes(clientId);
-    ficheData.programme = ficheData.tous_programmes.find(p=>p.actif) || null;
-    setFicheTab('programmes');
+    _ficheDe(clientId).tous_programmes = await chargerTousProgrammes(clientId);
+    if (ficheData._client === clientId) ficheData.programme = (ficheData.tous_programmes||[]).find(p=>p.actif) || null;
+    _ficheRafraichir(clientId, 'programmes');
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
 async function publierProgrammeClient(progId, clientId){
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_programmes?id=eq.${progId}`, { method:'PATCH', headers:supaHeaders(), body:JSON.stringify({ brouillon:false }) });
-    ficheData.tous_programmes = await chargerTousProgrammes(clientId);
-    setFicheTab('programmes');
+    _ficheDe(clientId).tous_programmes = await chargerTousProgrammes(clientId);
+    _ficheRafraichir(clientId, 'programmes');
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
 async function desarchiverProgrammeClient(progId, clientId){
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_programmes?id=eq.${progId}`, { method:'PATCH', headers:supaHeaders(), body:JSON.stringify({ archive:false }) });
-    ficheData.tous_programmes = await chargerTousProgrammes(clientId);
-    setFicheTab('programmes');
+    _ficheDe(clientId).tous_programmes = await chargerTousProgrammes(clientId);
+    _ficheRafraichir(clientId, 'programmes');
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
@@ -10239,9 +10298,9 @@ async function toggleProgrammeActif(progId, isActif, clientId){
     await fetch(`${SUPABASE_URL}/rest/v1/client_programmes?id=eq.${progId}`, {
       method:'PATCH', headers:supaHeaders(), body:JSON.stringify({ actif:!isActif })
     });
-    ficheData.tous_programmes = await chargerTousProgrammes(clientId);
-    ficheData.programme = ficheData.tous_programmes.find(p=>p.actif) || null;
-    setFicheTab('programmes');
+    _ficheDe(clientId).tous_programmes = await chargerTousProgrammes(clientId);
+    if (ficheData._client === clientId) ficheData.programme = (ficheData.tous_programmes||[]).find(p=>p.actif) || null;
+    _ficheRafraichir(clientId, 'programmes');
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
@@ -10250,9 +10309,9 @@ async function toggleDieteActif(dieteId, isActif, clientId){
     await fetch(`${SUPABASE_URL}/rest/v1/client_dietes?id=eq.${dieteId}`, {
       method:'PATCH', headers:supaHeaders(), body:JSON.stringify({ actif:!isActif })
     });
-    ficheData.tous_dietes = await chargerTousDietes(clientId);
-    ficheData.diete = ficheData.tous_dietes.find(d=>d.actif) || null;
-    setFicheTab('diete');
+    _ficheDe(clientId).tous_dietes = await chargerTousDietes(clientId);
+    if (ficheData._client === clientId) ficheData.diete = (ficheData.tous_dietes||[]).find(d=>d.actif) || null;
+    _ficheRafraichir(clientId, 'diete');
   } catch(e){ alert('Erreur : ' + e.message); }
 }
 
@@ -10270,6 +10329,7 @@ function ouvrirLogsProgramme(progId){
   const machLoad = fetch(`${SUPABASE_URL}/rest/v1/client_machine_photos?client_id=eq.${encodeURIComponent(state.selected)}&select=cle,url`, { headers: supaHeaders() })
     .then(r => r.ok ? r.json() : []).catch(() => []).then(rows => { const m = {}; rows.forEach(r => { m[r.cle] = r.url; }); return m; });
   Promise.all([chargerProgrammeById(progId), exLoad, machLoad]).then(([prog, , machine]) => {
+    if (state.progLogsId !== progId) return; // un autre programme a été ouvert entre-temps
     const blocs = prog ? prog.blocs : [];
     const logs = prog ? prog.logs : {};
     // Nb de semaines "réelles" par bloc pour capper la navigation ‹›: nombre_semaines
@@ -10285,6 +10345,7 @@ function ouvrirLogsProgramme(progId){
     progLogsData = { loaded:true, machine, programme:prog, blocs, logs, blocMaxSem, equivalents: (prog && prog.equivalents) || {}, equivLogs: (prog && prog.equivLogs) || {} };
     if (state.nav==='prog-logs' && state.progLogsId===progId) renderMain();
   }).catch(e => {
+    if (state.progLogsId !== progId) return;
     progLogsData = { loaded:true, programme:null, blocs:[], logs:{}, error:e.message };
     if (state.nav==='prog-logs') renderMain();
   });
@@ -10616,8 +10677,10 @@ function retourFicheClient(){
 // ── Éditeur programme client ──────────────────────────────────────────
 
 async function _cpCharger(progId){
+  const toujoursAttendu = _ouvertureEnAttente();
   if (exercicesData === null) { try { exercicesData = await chargerExercices(); } catch(e) { exercicesData = []; } }
   const prog = await chargerProgrammeById(progId);
+  if (!toujoursAttendu()) return false; // une autre page a été ouverte entre-temps
   if (!prog) { alert('Programme introuvable'); return false; }
   clientProgEnEdition = {
     id: prog.id, client_id: prog.client_id, nom: prog.nom, objectif: prog.objectif || '', actif: prog.actif, bloc_actif_id: prog.bloc_actif_id || null,
@@ -10972,6 +11035,7 @@ function cpAjouterExo(exerciceId){
 async function sauvegarderProgrammeClient(){
   const cp=clientProgEnEdition;
   if(!cp) return;
+  const navDepart=state.nav, origBlocs=[..._origClientProgBlocIds], origSeances=[..._origClientProgSeanceIds], origExos=[..._origClientProgExoIds];
   const btn=document.getElementById('clientProgSaveBtn');
   const errEl=document.getElementById('cpErr');
   if(btn){btn.disabled=true;btn.textContent='Enregistrement…';}
@@ -10991,7 +11055,7 @@ async function sauvegarderProgrammeClient(){
     // Garde-fou : supprimer un exercice supprime AUSSI toutes ses séries enregistrées (cascade). On prévient avant, et on arrête si le coach refuse.
     {
       const gardes = new Set(); cp.blocs.forEach(b => b.seances.forEach(se => se.exercices.forEach(ex => { if (ex.id) gardes.add(ex.id); })));
-      const aSupprimer = _origClientProgExoIds.filter(id => !gardes.has(id));
+      const aSupprimer = origExos.filter(id => !gardes.has(id));
       if (aSupprimer.length) {
         const rl = await fetch(`${SUPABASE_URL}/rest/v1/client_programme_logs?client_programme_exercice_id=in.(${aSupprimer.join(',')})&select=id&limit=1000`, { headers: supaHeaders() });
         const nbLogs = rl.ok ? (await rl.json()).length : 0;
@@ -11030,20 +11094,20 @@ async function sauvegarderProgrammeClient(){
         }
       }
     }
-    const removedExos=_origClientProgExoIds.filter(id=>!newExoIds.includes(id));
+    const removedExos=origExos.filter(id=>!newExoIds.includes(id));
     for(const id of removedExos) await fetch(`${SUPABASE_URL}/rest/v1/client_programme_exercices?id=eq.${id}`,{method:'DELETE',headers:supaHeaders()});
-    const removedSeances=_origClientProgSeanceIds.filter(id=>!newSeanceIds.includes(id));
+    const removedSeances=origSeances.filter(id=>!newSeanceIds.includes(id));
     for(const id of removedSeances) await fetch(`${SUPABASE_URL}/rest/v1/client_programme_seances?id=eq.${id}`,{method:'DELETE',headers:supaHeaders()});
-    const removedBlocs=_origClientProgBlocIds.filter(id=>!newBlocIds.includes(id));
+    const removedBlocs=origBlocs.filter(id=>!newBlocIds.includes(id));
     for(const id of removedBlocs) await fetch(`${SUPABASE_URL}/rest/v1/client_programme_blocs?id=eq.${id}`,{method:'DELETE',headers:supaHeaders()});
-    ficheData.tous_programmes=await chargerTousProgrammes(cp.client_id);
-    ficheData.programme=ficheData.tous_programmes.find(p=>p.actif)||null;
+    _ficheDe(cp.client_id).tous_programmes=await chargerTousProgrammes(cp.client_id);
+    if(ficheData._client===cp.client_id) ficheData.programme=(ficheData.tous_programmes||[]).find(p=>p.actif)||null;
+    if(clientProgEnEdition!==cp || state.nav!==navDepart) return; // le coach est déjà ailleurs : enregistré, sans le ramener ici
     state.nav='fiche-client'; state.selected=cp.client_id; ficheTab='programmes';
     renderSidebar(); renderMain();
   } catch(e){
     if(btn){btn.disabled=false;btn.textContent='Enregistrer';}
-    if(errEl){errEl.textContent='Erreur : '+e.message;errEl.style.display='block';}
-    else alert('Enregistrement impossible : '+e.message);
+    _erreurEnregistrement(errEl, e.message);
   }
 }
 
@@ -11080,7 +11144,8 @@ async function sauvegarderFicheSandbox(clientId){
       const errBody = await res.text().catch(()=>'');
       throw new Error('supabase_'+res.status+(errBody?' — '+errBody.slice(0,300):''));
     }
-    ficheData.profil = (await res.json())[0];
+    const profilMaj = (await res.json())[0];
+    _ficheDe(clientId).profil = profilMaj;
     _histEnregistre();
     // Objectif séances/semaine changé : trace la nouvelle valeur en vigueur à partir
     // d'aujourd'hui dans l'historique daté (voir chargerSeancesCibleHistorique, api.js),
@@ -11091,9 +11156,9 @@ async function sauvegarderFicheSandbox(clientId){
     // sinon l'espace Facturation resterait périmé tant que la console n'est pas rafraîchie.
     const cSync = data.clients && data.clients.find(x => x.id === clientId);
     if (cSync) {
-      cSync.jour_paiement = ficheData.profil.jour_paiement || null;
-      cSync.mode_paiement = ficheData.profil.mode_paiement || null;
-      cSync.banque_paiement = ficheData.profil.banque_paiement || null;
+      cSync.jour_paiement = profilMaj.jour_paiement || null;
+      cSync.mode_paiement = profilMaj.mode_paiement || null;
+      cSync.banque_paiement = profilMaj.banque_paiement || null;
     }
     if (clientId !== COACH_CLIENT_ID) {
       const MODE_PAIEMENT_COMPTA = { virement: 'Virement', espece: 'ESP', gocardless: 'Gocardless' };
@@ -11108,7 +11173,7 @@ async function sauvegarderFicheSandbox(clientId){
     // seances_cible y entrent) — sans ce recalcul, changer date_debut ici laissait
     // l'onglet Progression afficher les anciens séances/bilans "attendus" tant que la
     // fiche n'était pas totalement rechargée (bug signalé par le coach, 2026-08-13).
-    if (ficheData.xpData) ficheData.xpData = await chargerClientProgressionXP(clientId);
+    if (_ficheDe(clientId).xpData) _ficheDe(clientId).xpData = await chargerClientProgressionXP(clientId);
     if (btn){ btn.textContent='Enregistré ✓'; setTimeout(()=>{ btn.textContent='Enregistrer les informations'; btn.disabled=false; },2000); }
   } catch(e){ alert('Erreur : '+e.message); if (btn){ btn.textContent='Enregistrer les informations'; btn.disabled=false; } }
 }
@@ -11255,7 +11320,7 @@ async function recalibrerAssiduiteClient(clientId, reset) {
       headers: supaHeaders(),
       body: JSON.stringify({ date_debut_suivi: dateDebutSuivi })
     });
-    ficheData.xpData = await chargerClientProgressionXP(clientId);
+    _ficheDe(clientId).xpData = await chargerClientProgressionXP(clientId);
     if (state.nav === 'fiche-client' && state.selected === clientId) renderMain();
   } catch(e) {
     alert('Erreur : ' + e.message);
@@ -11317,7 +11382,7 @@ async function ajouterXpClient(clientId) {
       headers: supaHeaders({ Prefer: 'return=minimal,resolution=merge-duplicates' }),
       body: JSON.stringify({ client_id: clientId, xp_total: nouveauXp, updated_at: new Date().toISOString() })
     });
-    ficheData.xpData = await chargerClientProgressionXP(clientId);
+    _ficheDe(clientId).xpData = await chargerClientProgressionXP(clientId);
     if (state.nav === 'fiche-client' && state.selected === clientId) renderMain();
   } catch(e) {
     alert('Erreur : ' + e.message);
@@ -12025,12 +12090,15 @@ function dieteToggleRepasCollapse(ri, slot){
 }
 
 async function ouvrirEditeurDiete(id){
+  const toujoursAttendu = _ouvertureEnAttente();
   _dieteRepasCollapsed.clear();
   _dietNavBack = 'dietes';
   if (id) {
     const tpl = dieteTemplatesData.find(t=>t.id===id);
     const res = await fetch(`${SUPABASE_URL}/rest/v1/repas?template_id=eq.${id}&order=ordre.asc,variante_index.asc&select=*,repas_aliments(*)&repas_aliments.order=ordre.asc`, { headers:supaHeaders() });
     const repasRaw = res.ok ? await res.json() : tpl.repas||[];
+    if (!toujoursAttendu()) return; // une autre page ou une autre diète a été ouverte entre-temps
+    _dietNavBack = 'dietes';
     dieteTplEnEdition = {
       id: tpl.id, nom: tpl.nom, description: tpl.description||'',
       repas: repasRaw.map(r=>({ id:r.id, nom:r.nom, ordre:r.ordre||0, variante_index:r.variante_index||0, commentaire:r.commentaire||'', aliments:(r.repas_aliments||[]).map(a=>({id:a.id,nom:a.nom,unite:a.unite||'g',quantite_g:a.quantite_g,kcal_par_100g:a.kcal_par_100g,prot_par_100g:a.prot_par_100g,glu_par_100g:a.glu_par_100g,lip_par_100g:a.lip_par_100g,modifie:!!a.modifie})) }))
@@ -12682,20 +12750,22 @@ async function sauvegarderDieteTemplate(){
   const nom = document.getElementById('dNom').value.trim();
   const errEl = document.getElementById('dErr');
   if (!nom){ errEl.textContent='Le nom est obligatoire.'; errEl.style.display='block'; return; }
-  dieteTplEnEdition.nom = nom;
-  dieteTplEnEdition.description = document.getElementById('dDesc').value.trim();
+  const tpl = dieteTplEnEdition, cid = _ficheEditClientId, cdid = _ficheEditClientDieteId;
+  tpl.nom = nom;
+  tpl.description = document.getElementById('dDesc').value.trim();
+  const encoreLa = () => dieteTplEnEdition === tpl && state.nav === 'editeur-diete';
   try {
-    const method = dieteTplEnEdition.id ? 'PATCH' : 'POST';
-    const url = dieteTplEnEdition.id ? `${SUPABASE_URL}/rest/v1/diete_templates?id=eq.${dieteTplEnEdition.id}` : `${SUPABASE_URL}/rest/v1/diete_templates`;
-    const res = await fetch(url, { method, headers:supaHeaders({ Prefer:'return=representation' }), body:JSON.stringify({ nom:dieteTplEnEdition.nom, description:dieteTplEnEdition.description||null }) });
+    const method = tpl.id ? 'PATCH' : 'POST';
+    const url = tpl.id ? `${SUPABASE_URL}/rest/v1/diete_templates?id=eq.${tpl.id}` : `${SUPABASE_URL}/rest/v1/diete_templates`;
+    const res = await fetch(url, { method, headers:supaHeaders({ Prefer:'return=representation' }), body:JSON.stringify({ nom:tpl.nom, description:tpl.description||null }) });
     if (!res.ok) throw new Error('supabase_'+res.status);
     const saved = (await res.json())[0];
     const tplId = saved.id;
-    if (dieteTplEnEdition.id) {
+    if (tpl.id) {
       await fetch(`${SUPABASE_URL}/rest/v1/repas?template_id=eq.${tplId}`, { method:'DELETE', headers:supaHeaders() });
     }
-    for (let ri=0; ri<dieteTplEnEdition.repas.length; ri++){
-      const r = dieteTplEnEdition.repas[ri];
+    for (let ri=0; ri<tpl.repas.length; ri++){
+      const r = tpl.repas[ri];
       const rRes = await fetch(`${SUPABASE_URL}/rest/v1/repas`, { method:'POST', headers:supaHeaders({ Prefer:'return=representation' }), body:JSON.stringify({ template_id:tplId, nom:r.nom, ordre:r.ordre!=null?r.ordre:ri, variante_index:r.variante_index||0, commentaire:r.commentaire||null }) });
       if (!rRes.ok) throw new Error('supabase_repas_'+rRes.status);
       const savedR = (await rRes.json())[0];
@@ -12706,11 +12776,8 @@ async function sauvegarderDieteTemplate(){
     }
     dieteTemplatesData = null;
     dieteTemplatesData = await chargerDieteTemplates();
-    if (_ficheEditClientId) {
-      const cid = _ficheEditClientId;
-      const cdid = _ficheEditClientDieteId;
-      _ficheEditClientId = null;
-      _ficheEditClientDieteId = null;
+    if (cid) {
+      if (encoreLa()) { _ficheEditClientId = null; _ficheEditClientDieteId = null; }
       // client_dietes.nom est une copie indépendante du nom du template au
       // moment de l'assignation (pas une référence live) — un renommage
       // depuis l'éditeur ne se répercutait jamais dessus, la fiche client
@@ -12722,13 +12789,12 @@ async function sauvegarderDieteTemplate(){
           await fetch(`${SUPABASE_URL}/rest/v1/client_dietes?client_id=eq.${encodeURIComponent(cid)}&diete_template_id=eq.${tplId}`, { method:'PATCH', headers:supaHeaders({ Prefer:'return=minimal' }), body:JSON.stringify({ nom }) });
         }
       } catch(e) {}
-      await openPanel(cid);
-      setFicheTab('diete');
-      setNav('fiche-client');
-    } else {
+      if (!encoreLa()) { _ficheDe(cid).tous_dietes = await chargerTousDietes(cid); return; }
+      await openPanel(cid, 'diete');
+    } else if (encoreLa()) {
       setNav('dietes');
     }
-  } catch(e){ errEl.textContent='Erreur : '+e.message; errEl.style.display='block'; }
+  } catch(e){ _erreurEnregistrement(errEl, e.message); }
 }
 
 // Crée une COPIE indépendante (client_only:false, donc listée dans Diètes → Templates) à
@@ -12744,6 +12810,7 @@ async function creerTemplateDepuisDieteClient(){
   const errEl = document.getElementById('dErr');
   if (!nom){ errEl.textContent='Le nom est obligatoire.'; errEl.style.display='block'; return; }
   const desc = document.getElementById('dDesc').value.trim();
+  const tpl = dieteTplEnEdition;
   try {
     const tplRes = await fetch(`${SUPABASE_URL}/rest/v1/diete_templates`, {
       method:'POST', headers:supaHeaders({ Prefer:'return=representation' }),
@@ -12751,8 +12818,8 @@ async function creerTemplateDepuisDieteClient(){
     });
     if (!tplRes.ok) throw new Error('supabase_'+tplRes.status);
     const newTpl = (await tplRes.json())[0];
-    for (let ri=0; ri<dieteTplEnEdition.repas.length; ri++){
-      const r = dieteTplEnEdition.repas[ri];
+    for (let ri=0; ri<tpl.repas.length; ri++){
+      const r = tpl.repas[ri];
       const rRes = await fetch(`${SUPABASE_URL}/rest/v1/repas`, { method:'POST', headers:supaHeaders({ Prefer:'return=representation' }), body:JSON.stringify({ template_id:newTpl.id, nom:r.nom, ordre:r.ordre!=null?r.ordre:ri, variante_index:r.variante_index||0, commentaire:r.commentaire||null }) });
       if (!rRes.ok) continue;
       const savedR = (await rRes.json())[0];
@@ -12763,7 +12830,7 @@ async function creerTemplateDepuisDieteClient(){
     }
     dieteTemplatesData = null;
     alert(`Template "${nom}" créé — visible dans Diètes → Templates.`);
-  } catch(e){ errEl.textContent='Erreur : '+e.message; errEl.style.display='block'; }
+  } catch(e){ _erreurEnregistrement(errEl, e.message); }
 }
 
 // ── Comparer 2 diètes côte à côte (ex: Jour On / Jour Off) ──────────────
@@ -12844,8 +12911,10 @@ async function _chargerDieteTplPourCompare(clientDieteId){
 }
 
 async function ouvrirEditeurDieteCompare(clientId, clientDieteIdA, clientDieteIdB){
+  const toujoursAttendu = _ouvertureEnAttente();
   _dieteRepasCollapsed.clear();
   const [a, b] = await Promise.all([_chargerDieteTplPourCompare(clientDieteIdA), _chargerDieteTplPourCompare(clientDieteIdB)]);
+  if (!toujoursAttendu()) return;
   _dieteCompare = { A:a, B:b };
   _dieteCompareClientId = clientId;
   setNav('editeur-diete-compare');
@@ -12913,7 +12982,7 @@ function retourDepuisEditeurDieteCompare(){
   const cid = _dieteCompareClientId;
   _dieteCompare = { A:null, B:null };
   _dieteCompareClientId = null;
-  if (cid) { openPanel(cid).then(() => { setFicheTab('diete'); setNav('fiche-client'); }); }
+  if (cid) { openPanel(cid, 'diete'); }
   else setNav('dietes');
 }
 
@@ -12943,9 +13012,9 @@ async function sauvegarderDieteComparee(){
   try {
     await Promise.all([_sauvegarderUneDieteComparee(_dieteCompare.A), _sauvegarderUneDieteComparee(_dieteCompare.B)]);
     dieteTemplatesData = null;
-    retourDepuisEditeurDieteCompare();
+    if (btn.isConnected) retourDepuisEditeurDieteCompare();
   } catch(e) {
-    errEl.textContent = 'Erreur : ' + e.message; errEl.style.display = 'block';
+    _erreurEnregistrement(errEl, e.message);
     btn.disabled = false; btn.textContent = 'Enregistrer les 2 diètes';
   }
 }
@@ -13019,9 +13088,9 @@ async function confirmerAssignerDieteDepuisFiche(clientId){
   try {
     await assignerDieteAuClient(parseInt(tplId), tplNom, clientId);
     document.getElementById('modal-assigner-diete').remove();
-    ficheData.tous_dietes = await chargerTousDietes(clientId);
-    ficheData.diete = ficheData.tous_dietes.find(d=>d.actif) || null;
-    setFicheTab('diete');
+    _ficheDe(clientId).tous_dietes = await chargerTousDietes(clientId);
+    if (ficheData._client === clientId) ficheData.diete = (ficheData.tous_dietes||[]).find(d=>d.actif) || null;
+    _ficheRafraichir(clientId, 'diete');
   } catch(e){ errEl.textContent='Erreur : '+e.message; errEl.style.display='block'; }
 }
 
@@ -13160,16 +13229,16 @@ async function dupliquerDieteClient(clientDieteId, clientId){
       method:'POST', headers: supaHeaders({ Prefer:'return=minimal' }),
       body: JSON.stringify({ client_id: clientId, nom: nomCopie, diete_template_id: newTplId, actif: true })
     });
-    ficheData.tous_dietes = await chargerTousDietes(clientId);
-    setFicheTab('diete');
+    _ficheDe(clientId).tous_dietes = await chargerTousDietes(clientId);
+    _ficheRafraichir(clientId, 'diete');
   } catch(e){ alert('Erreur : '+e.message); }
 }
 
 async function publierDieteClient(dieteId, clientId){
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_dietes?id=eq.${dieteId}`, { method:'PATCH', headers:supaHeaders(), body:JSON.stringify({ brouillon:false }) });
-    ficheData.tous_dietes = await chargerTousDietes(clientId);
-    setFicheTab('diete');
+    _ficheDe(clientId).tous_dietes = await chargerTousDietes(clientId);
+    _ficheRafraichir(clientId, 'diete');
   } catch(e){ alert('Erreur : '+e.message); }
 }
 
@@ -13178,9 +13247,9 @@ async function basculerActifDieteClient(dieteId, clientId, actif){
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/client_dietes?id=eq.${dieteId}`, { method:'PATCH', headers:supaHeaders({ Prefer:'return=minimal' }), body:JSON.stringify({ actif }) });
     if (!res.ok) throw new Error('supabase_' + res.status);
-    ficheData.tous_dietes = await chargerTousDietes(clientId);
-    ficheData.diete = ficheData.tous_dietes.find(d=>d.actif) || null;
-    setFicheTab('diete');
+    _ficheDe(clientId).tous_dietes = await chargerTousDietes(clientId);
+    if (ficheData._client === clientId) ficheData.diete = (ficheData.tous_dietes||[]).find(d=>d.actif) || null;
+    _ficheRafraichir(clientId, 'diete');
   } catch(e){ alert('Erreur : '+e.message); }
 }
 
@@ -13188,9 +13257,9 @@ async function retirerDieteClient(dieteId, clientId){
   if (!confirm('Supprimer définitivement cette diète du client ? (Pour la garder, utilise « Désactiver ».)')) return;
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_dietes?id=eq.${dieteId}`, { method:'DELETE', headers:supaHeaders() });
-    ficheData.tous_dietes = await chargerTousDietes(clientId);
-    ficheData.diete = ficheData.tous_dietes.find(d=>d.actif) || null;
-    setFicheTab('diete');
+    _ficheDe(clientId).tous_dietes = await chargerTousDietes(clientId);
+    if (ficheData._client === clientId) ficheData.diete = (ficheData.tous_dietes||[]).find(d=>d.actif) || null;
+    _ficheRafraichir(clientId, 'diete');
   } catch(e){ alert('Erreur : '+e.message); }
 }
 
@@ -13422,7 +13491,8 @@ async function sauverRecette() {
 
 // ── Mensurations CRUD ───────────────────────────────────────────────────
 async function ouvrirModalMensuration(clientId, rowId) {
-  const row = rowId ? (_ficheMensurations||_pageMensurationsRows||[]).find(r=>r.id===rowId) || {} : {};
+  const toujoursAttendu = _ouvertureEnAttente();
+  const row = rowId ? [...(_ficheMensurations||[]), ...(_pageMensurationsRows||[])].find(r=>r.id===rowId) || {} : {};
   const jours = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
   const phases = ROADMAP_TYPES.map(t=>t.label);
   // Phase déjà enregistrée à la main → respectée telle quelle. Sinon (nouvelle saisie, ou
@@ -13433,6 +13503,7 @@ async function ouvrirModalMensuration(clientId, rowId) {
     roadmap = (state.nav === 'fiche-client' && Array.isArray(ficheData?.roadmap) && ficheData?.client?.id === clientId)
       ? ficheData.roadmap : await chargerRoadmap(clientId);
   } catch(e) { roadmap = []; }
+  if (!toujoursAttendu()) return; // le coach est passé à un autre client : ne pas ouvrir la fenêtre par-dessus
   window._mmRoadmap = roadmap;
   const dateInitiale = row.date || new Date().toISOString().slice(0,10);
   const phaseMatchee = _mensPhaseRoadmapType(row.phase);
@@ -13485,6 +13556,7 @@ function mmDateChanged() {
 }
 
 async function sauvegarderMensuration(clientId, rowId) {
+  const fenetre = document.getElementById('mm-date')?.closest('.modal-overlay');
   const v = id => { const el = document.getElementById('mm-'+id); return el ? el.value : null; };
   const num = s => s !== '' && s != null ? parseFloat(s) : null;
   const body = {
@@ -13507,12 +13579,12 @@ async function sauvegarderMensuration(clientId, rowId) {
         { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation,resolution=merge-duplicates' }), body: JSON.stringify(body) });
     }
     if (!res.ok) throw new Error('Supabase ' + res.status + ' — ' + await res.text().catch(()=>''));
-    document.querySelector('.modal-overlay')?.remove();
+    fenetre?.remove();
     // Invalide le cache et re-charge
-    _ficheMensurationsClientId = null; _ficheMensurations = null;
-    _pageMensurationsRows = [];
-    if (state.nav === 'fiche-client') { const el = document.getElementById('ficheTabContent'); if (el) el.innerHTML = renderFicheMensurationsTab({id:clientId}); }
-    else if (state.nav === 'mensurations') chargerMensurationsSupabase(clientId);
+    if (_ficheMensurationsClientId === clientId) { _ficheMensurationsClientId = null; _ficheMensurations = null; }
+    if (mensurationsClientId === clientId) _pageMensurationsRows = [];
+    if (state.nav === 'fiche-client') { if (state.selected === clientId && ficheTab === 'mensurations') setFicheTab('mensurations'); }
+    else if (state.nav === 'mensurations' && mensurationsClientId === clientId) chargerMensurationsSupabase(clientId);
   } catch(e) { alert('Erreur : ' + e.message); }
 }
 
@@ -13525,10 +13597,10 @@ async function changerPhaseMensurationInline(rowId, clientId, phase) {
       body: JSON.stringify({ phase: phase || null })
     });
     if (!res.ok) throw new Error('Supabase ' + res.status);
-    _ficheMensurationsClientId = null; _ficheMensurations = null;
-    _pageMensurationsRows = [];
-    if (state.nav === 'fiche-client') { const el = document.getElementById('ficheTabContent'); if (el) el.innerHTML = renderFicheMensurationsTab({id:clientId}); }
-    else if (state.nav === 'mensurations') chargerMensurationsSupabase(clientId);
+    if (_ficheMensurationsClientId === clientId) { _ficheMensurationsClientId = null; _ficheMensurations = null; }
+    if (mensurationsClientId === clientId) _pageMensurationsRows = [];
+    if (state.nav === 'fiche-client') { if (state.selected === clientId && ficheTab === 'mensurations') setFicheTab('mensurations'); }
+    else if (state.nav === 'mensurations' && mensurationsClientId === clientId) chargerMensurationsSupabase(clientId);
   } catch(e) { alert('Erreur : ' + e.message); }
 }
 
@@ -13538,10 +13610,10 @@ async function supprimerMensuration(rowId, clientId) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/mensurations?id=eq.${rowId}`,
       { method: 'DELETE', headers: supaHeaders({ Prefer: 'return=minimal' }) });
     if (!res.ok) throw new Error('Supabase ' + res.status);
-    _ficheMensurationsClientId = null; _ficheMensurations = null;
-    _pageMensurationsRows = [];
-    if (state.nav === 'fiche-client') { const el = document.getElementById('ficheTabContent'); if (el) el.innerHTML = renderFicheMensurationsTab({id:clientId}); }
-    else if (state.nav === 'mensurations') chargerMensurationsSupabase(clientId);
+    if (_ficheMensurationsClientId === clientId) { _ficheMensurationsClientId = null; _ficheMensurations = null; }
+    if (mensurationsClientId === clientId) _pageMensurationsRows = [];
+    if (state.nav === 'fiche-client') { if (state.selected === clientId && ficheTab === 'mensurations') setFicheTab('mensurations'); }
+    else if (state.nav === 'mensurations' && mensurationsClientId === clientId) chargerMensurationsSupabase(clientId);
   } catch(e) { alert('Erreur : ' + e.message); }
 }
 
@@ -13697,6 +13769,7 @@ async function chargerMensurationsSupabase(clientId) {
     );
     if (!res.ok) throw new Error('supabase_' + res.status);
     const rows = await res.json();
+    if (mensurationsClientId !== clientId || !el.isConnected) return; // un autre client a été choisi entre-temps
     if (!rows.length) {
       el.innerHTML = `<div class="card-empty" style="padding:24px 0;">Aucune mensuration — clique sur <strong>⬇ Migrer depuis GAS</strong> pour importer.</div>`;
       return;
@@ -13729,6 +13802,7 @@ async function chargerMensurationsSupabase(clientId) {
         </tr>`).join('')}</tbody>
       </table></div>`;
   } catch(e) {
+    if (mensurationsClientId !== clientId) return;
     el.innerHTML = `<div style="color:var(--critical);padding:16px 0;">Erreur : ${esc(e.message)}</div>`;
   }
 }
@@ -15235,18 +15309,19 @@ async function sauvegarderDietePourClient() {
   const nom = document.getElementById('dNom').value.trim();
   const errEl = document.getElementById('dErr');
   if (!nom){ errEl.textContent='Le nom est obligatoire.'; errEl.style.display='block'; return; }
-  dieteTplEnEdition.nom = nom;
-  dieteTplEnEdition.description = document.getElementById('dDesc').value.trim();
+  const src = dieteTplEnEdition, cid = _ficheCreateClientId;
+  src.nom = nom;
+  src.description = document.getElementById('dDesc').value.trim();
   const commeTemplate = document.getElementById('cbDieteCommeTemplate')?.checked !== false;
   try {
     // Créer le template
     const tplRes = await fetch(`${SUPABASE_URL}/rest/v1/diete_templates`,
-      { method:'POST', headers:supaHeaders({ Prefer:'return=representation' }), body:JSON.stringify({ nom:dieteTplEnEdition.nom, description:dieteTplEnEdition.description||null, client_only: !commeTemplate }) });
+      { method:'POST', headers:supaHeaders({ Prefer:'return=representation' }), body:JSON.stringify({ nom:src.nom, description:src.description||null, client_only: !commeTemplate }) });
     if (!tplRes.ok) throw new Error('template ' + tplRes.status);
     const tpl = (await tplRes.json())[0];
     // Sauver repas + aliments
-    for (let ri=0; ri<dieteTplEnEdition.repas.length; ri++){
-      const r = dieteTplEnEdition.repas[ri];
+    for (let ri=0; ri<src.repas.length; ri++){
+      const r = src.repas[ri];
       const rRes = await fetch(`${SUPABASE_URL}/rest/v1/repas`,
         { method:'POST', headers:supaHeaders({ Prefer:'return=representation' }), body:JSON.stringify({ template_id:tpl.id, nom:r.nom, ordre:ri }) });
       if (!rRes.ok) throw new Error('repas ' + rRes.status);
@@ -15257,25 +15332,19 @@ async function sauvegarderDietePourClient() {
       }
     }
     // Assigner au client
-    await fetch(`${SUPABASE_URL}/rest/v1/client_dietes?client_id=eq.${encodeURIComponent(_ficheCreateClientId)}`,
+    await fetch(`${SUPABASE_URL}/rest/v1/client_dietes?client_id=eq.${encodeURIComponent(cid)}`,
       { method:'PATCH', headers:supaHeaders(), body:JSON.stringify({ actif: false }) });
     await fetch(`${SUPABASE_URL}/rest/v1/client_dietes`,
-      { method:'POST', headers:supaHeaders({ Prefer:'return=minimal' }), body:JSON.stringify({ client_id: _ficheCreateClientId, nom: tpl.nom, diete_template_id: tpl.id, actif: true, brouillon: true }) });
+      { method:'POST', headers:supaHeaders({ Prefer:'return=minimal' }), body:JSON.stringify({ client_id: cid, nom: tpl.nom, diete_template_id: tpl.id, actif: true, brouillon: true }) });
     dieteTemplatesData = null;
-    const cid = _ficheCreateClientId;
+    if (dieteTplEnEdition !== src || state.nav !== 'editeur-diete') { _ficheDe(cid).tous_dietes = await chargerTousDietes(cid); return; }
     _ficheCreateClientId = null;
-    await openPanel(cid);
-    setFicheTab('diete');
-    setNav('fiche-client');
-    setFicheTab('diete');
-  } catch(e){ errEl.textContent='Erreur : '+e.message; errEl.style.display='block'; }
+    await openPanel(cid, 'diete');
+  } catch(e){ _erreurEnregistrement(errEl, e.message); }
 }
 
 async function editerDieteClient(nomDiete, clientId, clientDieteId) {
-  _dieteRepasCollapsed.clear();
-  _ficheEditClientId = clientId;
-  _ficheEditClientDieteId = clientDieteId || null;
-  _dietNavBack = 'fiche-client';
+  const toujoursAttendu = _ouvertureEnAttente();
   // Résout via client_dietes.diete_template_id quand disponible (fiable) — sinon fallback
   // par nom (diètes assignées avant l'ajout de cette colonne). Le fallback par nom peut
   // ramener le mauvais template si deux clients ont une diète du même nom.
@@ -15290,13 +15359,18 @@ async function editerDieteClient(nomDiete, clientId, clientDieteId) {
   }
   if (!tpl) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/diete_templates?nom=eq.${encodeURIComponent(nomDiete)}&order=id.desc&limit=1&select=*`, { headers: supaHeaders() });
-    if (!res.ok) { alert('Erreur chargement template'); _ficheEditClientId = null; _ficheEditClientDieteId = null; return; }
+    if (!res.ok) { alert('Erreur chargement template'); return; }
     const tpls = await res.json();
-    if (!tpls.length) { alert(`Aucun template trouvé pour la diète "${nomDiete}"`); _ficheEditClientId = null; _ficheEditClientDieteId = null; return; }
+    if (!tpls.length) { alert(`Aucun template trouvé pour la diète "${nomDiete}"`); return; }
     tpl = tpls[0];
   }
   const repasRes = await fetch(`${SUPABASE_URL}/rest/v1/repas?template_id=eq.${tpl.id}&order=ordre.asc,variante_index.asc&select=*,repas_aliments(*)&repas_aliments.order=ordre.asc`, { headers: supaHeaders() });
   const repasRaw = repasRes.ok ? await repasRes.json() : [];
+  if (!toujoursAttendu()) return; // une autre page ou une autre diète a été ouverte entre-temps
+  _dieteRepasCollapsed.clear();
+  _ficheEditClientId = clientId;
+  _ficheEditClientDieteId = clientDieteId || null;
+  _dietNavBack = 'fiche-client';
   dieteTplEnEdition = {
     id: tpl.id, nom: tpl.nom, description: tpl.description||'',
     repas: repasRaw.map(r=>({ id:r.id, nom:r.nom, ordre:r.ordre||0, variante_index:r.variante_index||0, commentaire:r.commentaire||'', aliments:(r.repas_aliments||[]).map(a=>({id:a.id,nom:a.nom,unite:a.unite||'g',quantite_g:a.quantite_g,kcal_par_100g:a.kcal_par_100g,prot_par_100g:a.prot_par_100g,glu_par_100g:a.glu_par_100g,lip_par_100g:a.lip_par_100g,modifie:!!a.modifie})) }))
@@ -15329,10 +15403,11 @@ async function confirmerSauvegardeTemplatePourClient() {
   const errEl = document.getElementById('tplErr');
   if (!tplEnEdition.nom.trim()) { errEl.textContent = 'Le nom est obligatoire.'; errEl.style.display = 'block'; return; }
   const commeTemplate = document.getElementById('cbProgCommeTemplate')?.checked === true;
+  const clientId = state.selected;
   try {
     const saved = await sauvegarderTemplateComplet(tplEnEdition);
     // Assigner au client
-    await assignerTemplateAuClient(saved.id, state.selected);
+    await assignerTemplateAuClient(saved.id, clientId);
     // Si pas template → supprimer
     if (!commeTemplate) {
       await fetch(`${SUPABASE_URL}/rest/v1/programme_templates?id=eq.${saved.id}`, { method:'DELETE', headers:supaHeaders() });
@@ -15342,8 +15417,7 @@ async function confirmerSauvegardeTemplatePourClient() {
     }
     document.getElementById('modal-editeur-template')?.remove();
     _ficheCreateClientId = null;
-    await openPanel(state.selected);
-    setFicheTab('programmes');
+    if (state.selected === clientId) await openPanel(clientId, 'programmes');
   } catch(e) { errEl.textContent = 'Erreur : ' + e.message; errEl.style.display = 'block'; }
 }
 

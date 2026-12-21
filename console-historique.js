@@ -71,6 +71,7 @@ function _histVue(){
 function _histAfficher(nav){ state.nav = nav; renderSidebar(); renderMain(); }
 // Renvoie false si la vue ne peut pas être rouverte (ex : nouvelle diète jamais enregistrée).
 async function _histOuvrir(v){
+  const parti = (nav, sel) => state.nav !== nav || state.selected !== sel; // vue changée pendant un chargement
   // Éditeur quitté par le menu : la saisie est encore en mémoire, on la réaffiche telle quelle.
   if (_histVivant && _histVivant.cle === _histCle(v)) {
     _histBase = _histVivant.base; // sans ça, un 2e Retour ne saurait plus qu'il y a une saisie
@@ -96,12 +97,14 @@ async function _histOuvrir(v){
     case 'bilan-detail': {
       if (!v.id) return false;
       if (bilanDetailState._supabaseBilanId !== v.id) {
+        const toujoursAttendu = _ouvertureEnAttente();
         let b = [...(_bilanNavList || []), ...(_ficheBilans || []), ...(data.bilansAll || [])].find(x => x.id === v.id);
         // Toujours la ligne complète : le cache peut être partiel ou périmé.
         try {
           const r = await fetch(`${SUPABASE_URL}/rest/v1/bilans?id=eq.${encodeURIComponent(v.id)}&limit=1`, { headers: supaHeaders() });
           if (r.ok) b = (await r.json())[0] || b;
         } catch(e) {}
+        if (!toujoursAttendu()) return true; // le coach a ouvert autre chose entre-temps : ne pas l'en sortir
         if (!b) return false;
         const idx = (_bilanNavList || []).findIndex(x => x.id === v.id);
         _bilanNavIdx = idx; if (idx < 0) _bilanNavList = null;
@@ -158,11 +161,10 @@ async function _histOuvrir(v){
     case 'editeur-client-prog':
       if (!v.id) return false;
       state.selected = v.client;
-      await ouvrirEditeurProgrammeClient(v.id);
-      return state.nav === 'editeur-client-prog';
+      { const nav = state.nav; await ouvrirEditeurProgrammeClient(v.id); return state.nav === 'editeur-client-prog' || parti(nav, v.client); }
     case 'editeur-diete':
       if (v.id === 'nouveau') return false;
-      if (v.client) { state.selected = v.client; await editerDieteClient((v.x && v.x.nom) || '', v.client, v.x && v.x.cd); }
+      if (v.client) { state.selected = v.client; const nav = state.nav; await editerDieteClient((v.x && v.x.nom) || '', v.client, v.x && v.x.cd); if (parti(nav, v.client)) return true; }
       else {
         if (dieteTemplatesData === null) dieteTemplatesData = await chargerDieteTemplates();
         if (!dieteTemplatesData.some(t => t.id === v.id)) return false;
