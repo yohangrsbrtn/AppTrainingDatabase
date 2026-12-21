@@ -6,8 +6,8 @@
 //   'off'  : comportement d'avant ;
 //   'test' : seulement les comptes de JWT_COMPTES_TEST ;
 //   'on'   : tout le monde.
-const JWT_MODE = 'off';
-const JWT_COMPTES_TEST = ['yohanp'];
+const JWT_MODE = 'test';
+const JWT_COMPTES_TEST = ['perrineayot'];
 
 (function () {
   const fetchOrigine = window.fetch.bind(window);
