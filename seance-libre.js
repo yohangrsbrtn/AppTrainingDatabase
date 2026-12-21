@@ -1,6 +1,8 @@
 // ── Mes séances perso : un seul endroit pour créer une séance au fil de l'eau à la salle, la terminer, la retrouver et la refaire ──
 // Accueil ('historique') = bouton Créer/Reprendre + séances nommées à refaire + historique complet.
-// Une séance nommée apparaît dans « À refaire » (dernière version de chaque nom) ; sans nom, elle reste seulement dans l'historique.
+// « ☆ Enregistrer la séance » = la garder dans « Mes séances enregistrées » (dernière version de chaque nom).
+// Pas de colonne dédiée : une séance est enregistrée si son nom n'est pas le nom automatique « Séance du JJ/MM/AAAA » (_slSansNom).
+// Non enregistrée, elle reste dans l'historique, d'où on peut l'enregistrer après coup.
 // L'ancien journal perso (client_seances_perso / client_logs_perso) est relu en lecture seule dans l'historique.
 // Brouillon gardé en local (rien de perdu sans réseau) ; enregistré en base seulement à « Terminer ».
 // Terminer = séance du jour comptée (même mécanique que pcValiderSeance) + entrée dans l'historique.
@@ -28,8 +30,68 @@ function renderSeanceLibrePage() {
   if (_slSub === 'progression') return _slRenderProgression();
   return _slSub === 'historique' ? _slRenderHisto() : _slRenderSeance();
 }
+const _slNomDate = date => 'Séance du ' + String(date || _slIso()).split('-').reverse().join('/');
+// Brouillon à garder ? (un brouillon d'avant ce bouton, avec un nom, compte comme enregistré)
+function _slGarde(d) { return d.garder == null ? !_slSansNom(d.nom) : !!d.garder; }
+// Nom proposé d'après les muscles les plus travaillés, jamais identique à une séance déjà enregistrée (même nom = nouvelle version)
+function _slNomAuto(exos, saufId) {
+  const lib = (typeof _pcExercicesLib !== 'undefined' && _pcExercicesLib) || [], pts = {};
+  (exos || []).forEach(ex => {
+    const l = lib.find(e => ex.exId != null && e.id === ex.exId) || lib.find(e => _slNorm(e.nom) === _slNorm(ex.nom));
+    const g = l && l.groupe_musculaire; if (g) pts[g] = (pts[g] || 0) + (ex.series ? ex.series.length : 1);
+  });
+  const top = Object.keys(pts).sort((a, b) => pts[b] - pts[a]).slice(0, 2);
+  const base = top.length ? 'Séance ' + top.join(' + ') : 'Ma séance';
+  const pris = new Set((_slHisto || []).filter(x => String(x.id) !== String(saufId)).map(x => _slNorm(x.nom)));
+  let nom = base, n = 2; while (pris.has(_slNorm(nom))) nom = base + ' ' + n++;
+  return nom;
+}
+// Nom écrit en base : celui choisi (ou proposé) si la séance est enregistrée, sinon « Séance du … »
+function _slNomFinal(d) {
+  if (!_slGarde(d)) return _slNomDate(d.date);
+  return _slSansNom(d.nom) ? _slNomAuto(d.exos, _slEditId) : d.nom;
+}
+async function _slPatchNom(sid, nom) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ nom }) });
+  if (!r.ok) throw new Error('séance non mise à jour');
+  // Même nom dans l'historique des charges (affichage seulement, sans bloquer)
+  fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${encodeURIComponent(getClient())}&source_ref=like.${encodeURIComponent('l' + sid + '|*')}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ seance_nom: nom }) }).catch(() => {});
+  const s = (_slHisto || []).find(x => String(x.id) === String(sid)); if (s) s.nom = nom;
+  _hxInvalider();
+}
+// Bouton en haut de la séance. Séance du jour : pris en compte à « Terminer ». Séance passée : tout de suite.
+async function slGarder() {
+  let d = _slDraft(); if (!d) return;
+  const garder = !_slGarde(d), sid = _slEditId;
+  if (garder && typeof _pcChargerExercicesLib === 'function') { try { await _pcChargerExercicesLib(); } catch (e) {} }
+  if (sid !== _slEditId || !(d = _slDraft())) return;
+  d.garder = garder;
+  if (sid) {
+    try { await _slPatchNom(sid, _slNomFinal(d)); }
+    catch (e) { showToast('Erreur : ' + e.message, '#c0392b'); return; }
+    if (sid !== _slEditId || !(d = _slDraft())) return;
+    d.garder = garder;
+  }
+  _slSave(d);
+  if (S.page === 'seance-libre' && _slSub === 'seance') setPage('seance-libre');
+  showToast(garder ? (sid ? '★ Séance enregistrée' : '★ Elle sera enregistrée quand tu termines') : (sid ? 'Séance gardée seulement dans l\'historique' : 'Elle ira seulement dans l\'historique'), garder ? '#1D9E75' : undefined);
+}
+// Depuis l'historique : enregistrer après coup une séance qu'on avait oublié d'enregistrer
+async function slGarderHisto(id) {
+  const src = (_slHisto || []).find(x => String(x.id) === String(id)); if (!src) return;
+  if (typeof _pcChargerExercicesLib === 'function') { try { await _pcChargerExercicesLib(); } catch (e) {} }
+  const exos = {};
+  (src.client_seances_libres_series || []).forEach(x => (exos[x.ordre_exo] = exos[x.ordre_exo] || { nom: x.exercice_nom, exId: x.exercice_id, series: [] }).series.push(x));
+  const auto = _slNomAuto(Object.values(exos), id);
+  const rep = prompt('Nom de la séance', auto); if (rep === null) return;
+  const nom = _slSansNom(rep.trim()) ? auto : rep.trim();
+  try { await _slPatchNom(id, nom); showToast('★ Séance enregistrée', '#1D9E75'); }
+  catch (e) { showToast('Erreur : ' + e.message, '#c0392b'); return; }
+  if (S.page === 'seance-libre' && _slSub === 'historique') setPage('seance-libre');
+}
 function _slRenderSeance() {
   const d = _slDraft() || { nom: '', exos: [] };
+  const garde = _slGarde(d);
   _hxAssure('seance-libre');
   let nbOk = 0, tonnage = 0;
   const exos = d.exos.map((ex, i) => {
@@ -59,11 +121,12 @@ function _slRenderSeance() {
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slRetour()" style="width:auto;padding:8px 12px;">←</button>
       <div style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance'}</div>
+      <button class="btn-secondary" onclick="slGarder()" aria-pressed="${garde}" style="width:auto;padding:8px 12px;font-size:13px;flex-shrink:0;${garde ? 'color:#1D9E75;' : ''}">${garde ? '★ Enregistrée' : '☆ Enregistrer la séance'}</button>
     </div>
     <div class="card" style="padding:10px;margin-bottom:8px;">
-      <input type="text" placeholder="Nom de la séance (ex : Push, Bras…)" value="${esc(d.nom || '')}" onchange="slNom(this.value)" style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);">
-      <div style="font-size:12px;color:var(--muted);margin-top:6px;">${nbOk} série${nbOk > 1 ? 's' : ''} validée${nbOk > 1 ? 's' : ''} · ${Math.round(tonnage)} kg soulevés</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:4px;">Donne-lui un nom pour la retrouver et la refaire plus tard.</div>
+      ${garde ? `<input type="text" placeholder="Nom de la séance (ex : Push, Bras…)" value="${esc(_slNomFinal(d))}" onchange="slNom(this.value)" style="width:100%;margin-bottom:6px;box-sizing:border-box;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);">` : ''}
+      <div style="font-size:12px;color:var(--muted);">${nbOk} série${nbOk > 1 ? 's' : ''} validée${nbOk > 1 ? 's' : ''} · ${Math.round(tonnage)} kg soulevés</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px;">${garde ? 'Tu la retrouveras dans « Mes séances enregistrées » pour la refaire.' : 'Sans l\'enregistrer, elle reste dans l\'historique. Tu pourras l\'enregistrer plus tard.'}</div>
     </div>
     ${exos}
     <textarea rows="2" placeholder="Commentaire sur la séance (ressenti, énergie…)" onchange="slComSeance(this.value)" style="width:100%;margin-bottom:8px;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(d.com || '')}</textarea>
@@ -183,7 +246,7 @@ async function slEnregistrerModif() {
       });
     });
     if (!rows.length) throw new Error('aucune série renseignée');
-    const nom = d.nom || ('Séance du ' + d.date.split('-').reverse().join('/'));
+    const nom = _slNomFinal(d);
     const r1 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ nom, commentaire: d.com || null }) });
     if (!r1.ok) throw new Error('séance non mise à jour');
     // Nouvelles séries d'abord, puis suppression des anciennes : jamais de séance vide si le réseau coupe au milieu
@@ -209,7 +272,7 @@ async function slTerminer() {
   const btn = document.getElementById('slFinBtn'); if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
     const clientId = getClient();
-    const nom = d.nom || ('Séance du ' + d.date.split('-').reverse().join('/'));
+    const nom = _slNomFinal(d);
     const res = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation' }),
       body: JSON.stringify(Object.assign({ client_id: clientId, nom, date: d.date, duree_min: Math.max(1, Math.round((Date.now() - d.debut) / 60000)) }, d.com ? { commentaire: d.com } : {})) });
     if (!res.ok) throw new Error('enregistrement impossible (SQL exécuté ?)');
@@ -332,12 +395,13 @@ function _slRenderHisto() {
       ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, l: [] }).l.push(x));
       detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div style="font-size:13px;font-weight:600;">${esc(e.nom)}</div><div style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
         + (s.commentaire ? `<div style="margin-top:10px;font-size:12px;font-style:italic;">${esc(s.commentaire)}</div>` : '')
+        + (s.ancienne || !_slSansNom(s.nom) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slGarderHisto(${s.id})" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
         + (s.ancienne ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">✏️ Modifier / ajouter des exercices</button>`)
         + `<button class="btn-primary" onclick="event.stopPropagation();slRefaire('${s.id}')" style="margin-top:8px;">🔁 Refaire cette séance</button>`
         + (s.ancienne ? '' : `<button onclick="event.stopPropagation();slSupprimerHisto(${s.id})" style="margin-top:10px;background:none;border:none;color:#c0392b;font-size:12px;cursor:pointer;">Supprimer</button>`);
     }
     return `<div class="card" style="padding:10px;margin-bottom:8px;cursor:pointer;" onclick="slToggleHisto('${s.id}')">
-      <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:600;">${esc(s.nom)}</div><div style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:600;">${_slSansNom(s.nom) ? '' : '★ '}${esc(s.nom)}</div><div style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
       <div style="font-size:12px;color:var(--muted);margin-top:2px;">${nbExo} exercice${nbExo > 1 ? 's' : ''} · ${ser.length} série${ser.length > 1 ? 's' : ''} · ${Math.round(ton)} kg${s.duree_min ? ' · ' + s.duree_min + ' min' : ''}</div>${detail}</div>`;
   }).join('');
   return `<div id="app"><div class="page">
@@ -345,10 +409,10 @@ function _slRenderHisto() {
       <button class="btn-secondary" onclick="setPage('programme-client')" style="width:auto;padding:8px 12px;">←</button>
       <div style="flex:1;font-size:17px;font-weight:700;">Mes séances perso</div>
       <button class="btn-secondary" onclick="slOuvrirProgression()" aria-label="Progression par exercice" style="width:auto;padding:8px 12px;">📈</button></div>
-    <button class="btn-primary" onclick="slCreer()" style="width:100%;">${cours ? '▶️ Reprendre ma séance en cours' + (cours.nom ? ' · ' + esc(cours.nom) : '') : '➕ Créer une séance'}</button>
+    <button class="btn-primary" onclick="slCreer()" style="width:100%;">${cours ? '▶️ Reprendre ma séance en cours' + (_slGarde(cours) ? ' · ' + esc(_slNomFinal(cours)) : '') : '➕ Créer une séance'}</button>
     ${_slErreur ? `<div class="card" style="padding:12px;margin-top:12px;font-size:13px;">Impossible de charger tes séances. Vérifie ta connexion.<button class="btn-secondary" onclick="slOuvrirHisto()" style="margin-top:8px;width:100%;">Réessayer</button></div>` : ''}
     ${_slHisto === null ? '<div class="spinner" style="margin:30px auto;"></div>' : `
-      ${refaire ? titre('Mes séances à refaire') + refaire : ''}
+      ${refaire ? titre('Mes séances enregistrées') + refaire : ''}
       ${liste ? titre('Historique') + liste : (_slErreur ? '' : '<div style="text-align:center;color:var(--muted);padding:30px;">Aucune séance pour l\'instant.<br>Crée la première et remplis-la au fur et à mesure à la salle.</div>')}
       ${!_slToutVoir && histo.length > 15 ? `<button class="btn-secondary" onclick="slVoirTout()" style="width:100%;">Voir tout l'historique (${histo.length})</button>` : ''}`}
   </div>${renderNavBar('training')}</div>`;
