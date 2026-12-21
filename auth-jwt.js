@@ -7,7 +7,7 @@
 //   'test' : seulement les comptes de JWT_COMPTES_TEST ;
 //   'on'   : tout le monde.
 const JWT_MODE = 'test';
-const JWT_COMPTES_TEST = ['perrineayot'];
+const JWT_COMPTES_TEST = ['perrineayot', 'yohanp'];
 
 (function () {
   const fetchOrigine = window.fetch.bind(window);
