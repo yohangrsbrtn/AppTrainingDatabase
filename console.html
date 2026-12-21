@@ -518,6 +518,7 @@
 <script src="api.js?v=25"></script>
 <script src="niveaux.js?v=24"></script>
 <script src="collection.js?v=2"></script>
+<script src="console-historique.js?v=1"></script>
 <script>
 // ── getTierColors (progression.js non chargé en console) ────────────────
 function getTierColors(tier) {
@@ -2702,7 +2703,7 @@ async function _ouvrirDernierBilanEnvoye(clientId) {
 // sauter directement vers un autre onglet de la fiche de ce même client, sans
 // repasser par "Retour" puis re-cliquer l'onglet.
 function allerFicheTab(clientId, tab){
-  openPanel(clientId).then(() => setFicheTab(tab));
+  openPanel(clientId, tab).then(() => { if (state.nav === 'fiche-client' && state.selected === clientId && tab === 'roadmap') rmAutoGrowAll(); });
 }
 
 function openBilanDetailSupabase(bilan) {
@@ -4428,6 +4429,7 @@ async function sauvegarderProtocole(){
     _ficheProtocole = undefined; // force rechargement de l'onglet fiche client au retour
     _ficheProtocoleSelId = protocoleId; // et on y retrouve le cycle qu'on vient d'enregistrer
     renderMain();
+    _histEnregistre();
   } catch(e) { alert('Erreur : ' + e.message); }
 }
 
@@ -6110,6 +6112,7 @@ async function ouvrirEditeurTemplate(id){
 }
 
 function renderEditeurTemplate(){
+  if (state.nav !== 'programmes') { state.nav = 'programmes'; renderSidebar(); }
   const el = document.getElementById('main');
   const t = tplEnEdition;
   el.innerHTML = `
@@ -7195,13 +7198,13 @@ async function togglerSupabaseOnly(id){
 let panelTab = 'apercu';
 let panelNotes = null; // null = pas encore chargées
 let panelFiche = null;
-async function openPanel(id){
+async function openPanel(id, tab){
   state.selected = id;
-  ficheTab = 'profil';
+  ficheTab = tab || 'profil';
   _ficheProgVoirArchives = false;
   _ficheProtocoleSubTab = 'cycle';
   _analyseEnEdition = null;
-  ficheData = { loaded:false, profil:null, tous_programmes:[], programme:null, tous_dietes:[], diete:null, progression:null, suivi:null, roadmap:null, xpData:null };
+  ficheData = { _client:id, loaded:false, profil:null, tous_programmes:[], programme:null, tous_dietes:[], diete:null, progression:null, suivi:null, roadmap:null, xpData:null };
   state.nav = 'fiche-client';
   renderSidebar();
   renderMain();
@@ -7219,10 +7222,12 @@ async function openPanel(id){
     ]);
     const programme = tous_programmes.find(p=>p.actif) || null;
     const diete = tous_dietes.find(d=>d.actif) || null;
-    ficheData = { loaded:true, profil, tous_programmes, programme, tous_dietes, diete, progression, suivi, roadmap, xpData };
+    if (ficheData._client !== id) return; // une autre fiche a été ouverte entre-temps
+    ficheData = { _client:id, loaded:true, profil, tous_programmes, programme, tous_dietes, diete, progression, suivi, roadmap, xpData };
     if (state.nav==='fiche-client' && state.selected===id) renderMain();
   } catch(e) {
-    ficheData = { loaded:true, profil:{}, tous_programmes:[], programme:null, tous_dietes:[], diete:null, progression:[], suivi:[], roadmap:[], xpData:null, error:e.message };
+    if (ficheData._client !== id) return;
+    ficheData = { _client:id, loaded:true, profil:{}, tous_programmes:[], programme:null, tous_dietes:[], diete:null, progression:[], suivi:[], roadmap:[], xpData:null, error:e.message };
     if (state.nav==='fiche-client' && state.selected===id) renderMain();
   }
 }
@@ -7259,6 +7264,8 @@ async function chargerProgrammeActif(clientId){
 function renderFicheClientPage(el){
   const c = data.clients.find(x=>x.id===state.selected);
   if (!c){ el.innerHTML = `<div class="empty-panel"><strong>Client introuvable</strong></div>`; return; }
+  // Données d'un autre client, ou jamais chargées (éditeur rouvert après un rechargement).
+  if (ficheData._client !== c.id) { openPanel(c.id, ficheTab); return; }
 
   if (!ficheData.loaded){
     el.innerHTML = `
@@ -11056,6 +11063,7 @@ async function sauvegarderFicheSandbox(clientId){
       throw new Error('supabase_'+res.status+(errBody?' — '+errBody.slice(0,300):''));
     }
     ficheData.profil = (await res.json())[0];
+    _histEnregistre();
     // Objectif séances/semaine changé : trace la nouvelle valeur en vigueur à partir
     // d'aujourd'hui dans l'historique daté (voir chargerSeancesCibleHistorique, api.js),
     // pour que la jauge de progression ne recalcule pas rétroactivement les semaines
@@ -15515,6 +15523,7 @@ function toggleSidebar(){
 // openPanel, qui fait renderSidebar+renderMain + charge les données) — dans
 // ce cas l'appelant ne doit pas re-render par-dessus.
 function _restoreNavState() {
+  if (_histDemarrer()) return true; // rechargement / retour depuis une autre page : même vue qu'avant
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('at_console_lastnav_v1') || 'null'); } catch(e) {}
   if (!saved || !saved.nav) return false;
@@ -15536,7 +15545,7 @@ window.addEventListener('message', e => {
 function _applyDeepLinkNav(){
   const page = new URLSearchParams(location.search).get('openPage');
   if (!page) return;
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   setNav(page);
 }
 
@@ -15563,6 +15572,7 @@ function _applyDeepLinkNav(){
     if (!_restoreNavState()) { renderSidebar(); renderMain(); }
     renderNotifMenu();
     _applyDeepLinkNav();
+    _histInit();
     // Mise à jour silencieuse en fond — ne bloque jamais l'UI. Timeout de secours :
     // chargerDonnees() fait des dizaines d'appels GAS en parallèle (un par client pour
     // verifierRetardBilan) sans AbortController côté api.js — si un seul reste bloqué
@@ -15573,7 +15583,7 @@ function _applyDeepLinkNav(){
     const bgTimeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout_refresh_fond')), 20000));
     Promise.race([chargerDonnees(), bgTimeout])
       .catch(() => {})
-      .finally(() => { _dataRefreshing = false; renderSidebar(); renderMain(); });
+      .finally(() => { _dataRefreshing = false; renderSidebar(); if (_histPeutRedessiner()) renderMain(); });
     return;
   }
   // Pas de cache : premier chargement — on attend avec un timeout de 15 s
@@ -15594,6 +15604,7 @@ function _applyDeepLinkNav(){
   if (!_restoreNavState()) { renderSidebar(); renderMain(); }
   renderNotifMenu();
   _applyDeepLinkNav();
+  _histInit();
 })();
 
 // Rafraîchissement automatique périodique — jusqu'ici la console ne se remettait à jour
