@@ -964,6 +964,15 @@ function _mensurationsDansPeriode(bornes, mensurations){
     return t >= debut && t <= fin;
   }).sort((a,b) => (a.date||'').localeCompare(b.date||''));
 }
+// Mensurations à afficher sur la page d'un bilan, plus récente en premier : toutes celles de la fenêtre (semaine du
+// bilan + 4 semaines avant), complétées par les plus récentes d'avant jusqu'à 5 lignes, même anciennes. Jamais
+// une mensuration postérieure à `fin` : un ancien bilan ne doit pas montrer la suite.
+const BILAN_MENS_MIN = 5;
+function _mensurationsPourBilan(debut, fin, mensurations){
+  const debutEtendu = new Date(debut); debutEtendu.setDate(debutEtendu.getDate() - 4*7);
+  const nbFenetre = _mensurationsDansPeriode({ debut: debutEtendu, fin }, mensurations).length;
+  return _mensurationsDansPeriode({ debut: new Date(0), fin }, mensurations).reverse().slice(0, Math.max(BILAN_MENS_MIN, nbFenetre));
+}
 // Étend la borne haute d'une semaine de bilan d'un jour : le jour_bilan lui-même (lendemain de
 // bornes.fin, qui est la VEILLE du jour_bilan) est le jour où le client remplit à la fois son
 // bilan ET sa mensuration de la semaine qui vient de se terminer — une mensuration prise ce
@@ -2752,9 +2761,9 @@ function openBilanDetailSupabase(bilan) {
       .catch(() => { bilanDetailState.photos = []; if (state.nav==='bilan-detail') renderMain(); });
   }
   fetch(`${SUPABASE_URL}/rest/v1/mensurations?client_id=eq.${encodeURIComponent(bilan.client_id)}&order=date.asc`, { headers: supaHeaders() })
-    .then(r => r.ok ? r.json() : [])
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(rows => { bilanDetailState.mensurations = rows; if (state.nav==='bilan-detail') renderMain(); })
-    .catch(() => { bilanDetailState.mensurations = []; if (state.nav==='bilan-detail') renderMain(); });
+    .catch(() => { bilanDetailState.mensurations = []; bilanDetailState.mensurationsErreur = true; if (state.nav==='bilan-detail') renderMain(); });
   // Roadmap du client : sert à afficher la phase (colonne « Phase » du tableau Mensurations du bilan).
   bilanDetailState.roadmap = null;
   chargerRoadmap(bilan.client_id)
@@ -3263,24 +3272,32 @@ function renderBilanDetailPage(el) {
     </div>`:''}
 
     ${bilanDetailState._supabaseBilanId && bornes ? (() => { try {
-      if (bilanDetailState.mensurations === null) return `<div class="table-card" style="margin-bottom:16px;"><div class="table-toolbar"><div class="title">Mensurations</div></div><div style="padding:14px 20px;color:var(--text-faint);font-size:12px;">Chargement…</div></div>`;
-      // Semaine du bilan + 4 semaines précédentes (comparaison directe demandée par le coach) —
-      // bornes de la fenêtre étendue calculées à partir de bornes.debut, jamais date_validation
-      // brute (cohérent avec le reste du fichier, cf. _bilanDetailBornes).
+      const blocMsg = t => `<div class="table-card" style="margin-bottom:16px;"><div class="table-toolbar"><div class="title">Mensurations</div></div><div style="padding:14px 20px;color:var(--text-faint);font-size:12px;">${t}</div></div>`;
+      if (bilanDetailState.mensurations === null) return blocMsg('Chargement…');
+      if (bilanDetailState.mensurationsErreur) return blocMsg('Mensurations impossibles à charger. Recharge la page.');
+      // Bornes calculées à partir de bornes.debut, jamais date_validation brute (cohérent avec
+      // le reste du fichier, cf. _bilanDetailBornes). Choix des lignes : _mensurationsPourBilan.
       const graceMens = _bilanBornesAvecGraceMens(bornes, d.envoyeAt);
       const finGrace = graceMens.fin;
-      const debutEtendu = new Date(bornes.debut); debutEtendu.setDate(debutEtendu.getDate() - 4*7);
-      const mens = _mensurationsDansPeriode({ debut: debutEtendu, fin: finGrace }, bilanDetailState.mensurations || []).reverse(); // plus récent en premier
-      if (!mens.length) return '';
+      const mens = _mensurationsPourBilan(bornes.debut, finGrace, bilanDetailState.mensurations);
+      if (!mens.length) return blocMsg(bilanDetailState.mensurations.length ? 'Aucune mensuration à la date de ce bilan.' : 'Aucune mensuration enregistrée pour ce client.');
       const cm = v => v!=null ? v+' cm' : '—', kg = v => v!=null ? v+' kg' : '—';
       // Phase d'une ligne : celle saisie sur la mensuration, sinon celle de la Roadmap à cette date.
       const phaseDe = m => { const p = m.phase || _roadmapPhaseLabelAtDate(bilanDetailState.roadmap, m.date); return p || null; };
       const phaseChip = p => { if (!p) return '<span style="color:var(--text-faint);">—</span>'; const c = _mensPhaseColor(p); const t = _mensPhaseRoadmapType(p); return `<span style="display:inline-block;padding:1px 9px;border-radius:10px;font-size:11.5px;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}55;white-space:nowrap;">${esc(t ? t.label : p)}</span>`; };
-      const phaseActuelle = phaseDe(mens[0]);
       const dansSemaine = m => { const t = new Date(m.date+'T12:00:00').getTime(); return t >= bornes.debut.getTime() && t <= finGrace.getTime(); };
+      const aucuneSemaine = !dansSemaine(mens[0]);
+      // Sans mensuration cette semaine : phase de la Roadmap à la fin du bilan, jamais celle d'une vieille mensuration.
+      const phaseActuelle = aucuneSemaine ? _roadmapPhaseLabelAtDate(bilanDetailState.roadmap, _rmIsoLocal(bornes.fin)) : phaseDe(mens[0]);
+      let alerte = '';
+      if (aucuneSemaine) {
+        const auj = new Date(), enCours = auj <= bornes.fin, midi = x => new Date(x.getFullYear(), x.getMonth(), x.getDate(), 12).getTime();
+        const nj = Math.round((midi(enCours ? auj : bornes.fin) - new Date(mens[0].date+'T12:00:00').getTime()) / 86400000);
+        alerte = `<div style="padding:0 20px 12px;font-size:12.5px;color:var(--warning);">Pas de mensuration cette semaine. Dernière : ${esc(mens[0].date.split('-').reverse().join('/'))} (${enCours ? `il y a ${nj} jour${nj>1?'s':''}` : `${nj} jour${nj>1?'s':''} avant la fin de la semaine du bilan`}).</div>`;
+      }
       return `<div class="table-card" style="margin-bottom:16px;">
-        <div class="table-toolbar"><div class="title">Mensurations — semaine du bilan (${_weekRange(bornes.debut, bornes.fin)}) + 4 précédentes ${phaseActuelle ? `<span style="margin-left:8px;">Phase : ${phaseChip(phaseActuelle)}</span>` : ''}${graceMens.etendu ? ` <span style="font-weight:400;color:var(--text-faint);font-size:11.5px;">· incluant celles faites jusqu'à l'envoi du bilan (${esc(graceMens.fin.toLocaleDateString('fr-FR'))})</span>` : ''}</div></div>
-        <div class="table-scroll"><table class="alim-table" style="width:100%;">
+        <div class="table-toolbar"><div class="title">Mensurations — semaine du bilan (${_weekRange(bornes.debut, bornes.fin)}) et précédentes ${phaseActuelle ? `<span style="margin-left:8px;">Phase : ${phaseChip(phaseActuelle)}</span>` : ''}${graceMens.etendu ? ` <span style="font-weight:400;color:var(--text-faint);font-size:11.5px;">· incluant celles faites jusqu'à l'envoi du bilan (${esc(graceMens.fin.toLocaleDateString('fr-FR'))})</span>` : ''}</div></div>
+        ${alerte}<div class="table-scroll"><table class="alim-table" style="width:100%;">
           <thead><tr><th>Date</th><th>Phase</th><th>Poids</th><th>Tour taille</th><th>Fessiers</th><th>Cuisses</th><th>Mollets</th><th>Poitrine</th><th>Épaules</th><th>Bras</th></tr></thead>
           <tbody>${mens.map(m => `<tr style="${dansSemaine(m) ? 'background:var(--surface-2);font-weight:600;' : ''}">
             <td class="mono" style="${dansSemaine(m) ? 'color:#1D9E75;' : ''}">${esc((m.date||'').split('-').reverse().join('/'))}</td>
