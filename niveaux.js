@@ -45,6 +45,7 @@ const NV_ROMAIN = ['I', 'II', 'III'];
 const nvSous = niv => niv >= 9 ? 3 : Math.min(3, Math.floor((niv - Math.floor(niv)) * 3) + 1);
 const nvPalier = niv => niv == null ? 0 : Math.floor(Math.min(niv, 8.999) * 3);        // ordinal unique : change à chaque déblocage
 const nvFracPalier = niv => niv >= 9 ? 1 : ((niv * 3) % 1);                           // 0..1 dans le palier courant
+const NV_SALLES_COMPTES = ['yohanp', 'perrineayot']; // plusieurs salles : test sur ces comptes seulement (pas de passe-droit coach)
 const NV_ZONES_VERROU = [...new Set(Object.values(NV_ETALONS).flatMap(e => e.zones))]; // zones qui exigent un étalon calibré
 const nvEtalonsDeZone = z => Object.keys(NV_ETALONS).filter(n => NV_ETALONS[n].zones.includes(z));
 const nvRang = niv => NV_RANGS[Math.max(0, Math.min(8, Math.floor(niv) - 1))];
@@ -54,13 +55,19 @@ const nvCouleur = niv => niv == null ? '#2a2f3f' : NV_COULEURS[Math.max(0, Math.
 // Charge tout ce qu'il faut pour un client : bibliothèque d'exercices, programmes + logs (paginés), dernier poids, sexe.
 async function nvChargerClient(clientId) {
   const get = async url => { const r = await fetch(`${SUPABASE_URL}/rest/v1/${url}`, { headers: supaHeaders() }); return r.ok ? r.json() : []; };
-  const [exercices, profil, mens, libres, progs, calibrations] = await Promise.all([
-    get('exercices?select=id,nom,groupe_musculaire&limit=1000'),
+  // Plusieurs salles (comptes de test seulement) : on lit en plus la salle de chaque séance et le type de charge des exos.
+  // Repli sur la lecture habituelle si sql/2026-12-23_salles.sql n'est pas encore exécuté.
+  const salles = NV_SALLES_COMPTES.includes(clientId);
+  const getOu = async (avec, sans) => { if (salles) { const r = await fetch(`${SUPABASE_URL}/rest/v1/${avec}`, { headers: supaHeaders() }); if (r.ok) return r.json(); } return get(sans); };
+  const libresSel = (x) => `client_seances_libres_series?select=exercice_id,exercice_nom,charge,reps,rir,client_seances_libres!inner(client_id,date${x})&client_seances_libres.client_id=eq.${encodeURIComponent(clientId)}&charge=not.is.null&limit=5000`;
+  const [exercices, profil, mens, libres, progs, calibrations, sallesCli] = await Promise.all([
+    getOu('exercices?select=id,nom,groupe_musculaire,type_charge&limit=1000', 'exercices?select=id,nom,groupe_musculaire&limit=1000'),
     get(`client_profils?client_id=eq.${encodeURIComponent(clientId)}&select=sexe`),
     get(`mensurations?client_id=eq.${encodeURIComponent(clientId)}&poids=not.is.null&order=date.desc&limit=1&select=date,poids`),
-    get(`client_seances_libres_series?select=exercice_id,exercice_nom,charge,reps,rir,client_seances_libres!inner(client_id,date)&client_seances_libres.client_id=eq.${encodeURIComponent(clientId)}&charge=not.is.null&limit=5000`),
+    getOu(libresSel(',salle_id'), libresSel('')),
     get(`client_programmes?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.asc&select=id,created_at,client_programme_blocs!client_programme_blocs_client_programme_id_fkey(id,ordre,client_programme_seances(client_programme_exercices(id,exercice_id,nom)))`),
     get(`client_calibrations?client_id=eq.${encodeURIComponent(clientId)}&order=date.asc,id.asc&select=exercice_nom,charge,reps,rir,date`),
+    salles ? get(`client_salles?client_id=eq.${encodeURIComponent(clientId)}&order=ordre.asc,id.asc&select=id,principale`) : [],
   ]);
   const idsParExo = [];
   progs.forEach(p => (p.client_programme_blocs || []).forEach(b => (b.client_programme_seances || []).forEach(s => (s.client_programme_exercices || []).forEach(e => idsParExo.push(e.id)))));
@@ -73,7 +80,9 @@ async function nvChargerClient(clientId) {
       if (rows.length < 1000) break;
     }
   }
-  return { exercices, progs, logsParExo, libres, calibrations, poids: mens[0] ? mens[0].poids : null, sexe: (profil[0] && profil[0].sexe) || null };
+  const princ = (sallesCli || []).find(x => x.principale) || (sallesCli || [])[0];
+  return { exercices, progs, logsParExo, libres, calibrations, poids: mens[0] ? mens[0].poids : null, sexe: (profil[0] && profil[0].sexe) || null,
+    sallePrincipale: princ ? princ.id : null, nbSalles: (sallesCli || []).length };
 }
 
 // Calcule les niveaux. cutoff (ms) : ne garde que les séries loggées jusque-là → compare « maintenant » et « il y a X jours ».
@@ -102,7 +111,11 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     if (!(charge > 0) || !(reps > 0)) return;
     if (cutoff && date && new Date(date).getTime() > cutoff) return;
     const eff = Math.min(30, reps + (parseFloat(l.rir) || 0));
-    (parEx[lib.nom] = parEx[lib.nom] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre: 1e8 + Math.floor((date ? new Date(date).getTime() : Date.now()) / 6048e5), t: date ? new Date(date).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
+    // Machine ou poulie faite dans une autre salle que la principale : progression comptée à part (autre machine, autre charge),
+    // pour qu'un changement de salle ne compte ni comme un progrès ni comme une baisse. Séries sans salle = salle principale.
+    const salle = l.salle_id != null ? l.salle_id : (l.client_seances_libres && l.client_seances_libres.salle_id);
+    const cle = (lib.type_charge === 'machine' && donnees.nbSalles >= 2 && salle != null && +salle !== +donnees.sallePrincipale) ? lib.nom + '@' + salle : lib.nom;
+    (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre: 1e8 + Math.floor((date ? new Date(date).getTime() : Date.now()) / 6048e5), t: date ? new Date(date).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
   });
   // Calibrations manuelles (kg × reps saisis par le client) : la plus récente par exercice fait foi — les séries antérieures sont ignorées
   // pour cet exercice, ce qui permet aussi de recaler un rang à la baisse (blessure, reprise).
@@ -122,14 +135,15 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     e.sets.push({ ordre: 2e8, t: calParEx[nom].t, e1rm: calParEx[nom].e1rm, charge: calParEx[nom].charge, reps: calParEx[nom].reps });
     e.calibre = true; e.calE1rm = calParEx[nom].e1rm;
   });
-  const exos = Object.values(parEx).map(e => {
+  const exos = Object.keys(parEx).map(cle => {
+    const e = parEx[cle]; e.cle = cle;
     e.sets.sort((a, b) => a.ordre - b.ordre);
     e.best = Math.max(...e.sets.map(s => s.e1rm));
     const debut = e.sets.filter(x => x.ordre <= e.sets[0].ordre + 3).slice(0, 30); // départ = les 4 premières semaines
     e.base = Math.max(...debut.map(s => s.e1rm));
     e.prog = e.base > 0 ? (e.best / e.base - 1) * 100 : 0;
     e.nbSets = e.sets.length;
-    const et = NV_ETALONS[e.nom];
+    const et = e.cle === e.nom ? NV_ETALONS[e.nom] : null;
     if (et && poids && (!et.calibOnly || e.calibre)) { // calibOnly : seule la saisie manuelle fait foi (les logs peuvent venir d'une machine)
       const coef = sexe === 'F' ? (et.bas ? 0.8 : 0.6) : 1;
       const seuils = et.pdc ? (et.part && et.part < 1 ? et.h : et.h.map(x => 1 + (x - 1) * (sexe === 'F' ? 0.6 : 1))) : et.h.map(x => x * coef); // poids de corps : le plancher est 1× (tractions), pas de coef femme sur le crunch

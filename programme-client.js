@@ -309,9 +309,13 @@ async function _pcChargerEquivalents(exoIds) {
 async function _pcChargerExercicesLib() {
   if (_pcExercicesLib) return _pcExercicesLib;
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/exercices?select=id,nom,groupe_musculaire&order=nom.asc`, { headers: supaHeaders() });
+    // Comptes « plusieurs salles » : + type de charge (machine/libre), repli si la colonne n'existe pas encore
+    let res = null;
+    if (typeof _salAutorise === 'function' && _salAutorise()) res = await fetch(`${SUPABASE_URL}/rest/v1/exercices?select=id,nom,groupe_musculaire,type_charge&order=nom.asc`, { headers: supaHeaders() });
+    if (!res || !res.ok) res = await fetch(`${SUPABASE_URL}/rest/v1/exercices?select=id,nom,groupe_musculaire&order=nom.asc`, { headers: supaHeaders() });
     _pcExercicesLib = res.ok ? await res.json() : [];
   } catch(e) { _pcExercicesLib = []; }
+  if (typeof _salAutorise === 'function' && _salAutorise() && !_pcExercicesLib.length) { _pcExercicesLib = null; return []; } // réseau : on réessaiera
   return _pcExercicesLib;
 }
 
@@ -971,8 +975,10 @@ function renderPcSeancePage() {
   const hxDerniereFois = ex => {
     if (typeof _hxDerniere !== 'function') return '';
     const cur = 'g' + ex.id + '|' + _pcSemaine, prev = 'g' + ex.id + '|' + (_pcSemaine - 1);
-    const last = _hxDerniere(ex.nom, { exclure: cur });
-    return last && last.key !== prev ? _hxHtml(ex.nom, { exclure: cur }) : '';
+    // Comptes « plusieurs salles » : pas encore de choix de salle dans le programme → machines = salle principale
+    const o = typeof _salOpts === 'function' && _salAutorise() ? _salOpts({ exclure: cur }, { nom: ex.nom, exId: ex.exercice_id }, _salPrincipale()) : { exclure: cur };
+    const last = _hxDerniere(ex.nom, o);
+    return last && last.key !== prev ? _hxHtml(ex.nom, o) : (!last ? _hxHtml(ex.nom, o) : '');
   };
   const exercicesAvecEquiv = [];
   const ssInfos = _supersetInfos(seance.client_programme_exercices || []);
@@ -1721,7 +1727,7 @@ async function pcValiderSerie(exId, s) {
 function _nvRecords(avant, apres) {
   const r = [];
   (apres.exos || []).forEach(e => {
-    const a = (avant.exos || []).find(x => x.nom === e.nom); if (!a || !(a.best > 0) || !(e.best > a.best * 1.005)) return;
+    const a = (avant.exos || []).find(x => (x.cle || x.nom) === (e.cle || e.nom)); if (!a || !(a.best > 0) || !(e.best > a.best * 1.005)) return;
     const s = e.sets.reduce((m, x) => x.e1rm > m.e1rm ? x : m, e.sets[0]), sa = a.sets.reduce((m, x) => x.e1rm > m.e1rm ? x : m, a.sets[0]);
     r.push({ exo: e.nom, charge: Math.round(s.charge * 10) / 10, reps: s.reps, detail: `Ancien : ${Math.round(sa.charge * 10) / 10} kg × ${sa.reps}` });
   });
