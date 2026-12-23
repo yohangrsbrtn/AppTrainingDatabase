@@ -38,4 +38,17 @@ UPDATE public.exercices SET type_charge = 'libre' WHERE type_charge IS NULL AND 
   142, 40, 120, 131, 132, 137, 138
 );
 
+-- Cas douteux tranchés (23/12/2026), d'après le nom, le groupe et les consignes des programmes :
+-- machines / poulies : Bayesian curl (poulie), Pull over (consigne « corde »), Rowing machine, Lateral row x2 (poulie,
+-- « prise la plus basse possible »), Hip abduction, Leg curl debout unilatéral, Mollets assis, Adducteurs, Abducteurs.
+UPDATE public.exercices SET type_charge = 'machine' WHERE type_charge IS NULL AND id IN (
+  19, 33, 56, 49, 143, 72, 89, 91, 128, 129
+);
+-- libres (haltères, barre, poids du corps, banc à lombaires au poids du corps) :
+UPDATE public.exercices SET type_charge = 'libre' WHERE type_charge IS NULL AND id IN (
+  4, 5, 14, 16, 17, 20, 32, 55, 60, 65, 66, 67, 77, 83, 92, 117, 118, 130
+);
+-- Restent NULL (= communs à toutes les salles, comme une charge libre) : Rowing T barre (45), Hip extension (73),
+-- Hiptrust (80), Extension triceps overhead (125) — machine ou libre selon la salle ; cardio sans charge (133, 134, 135, 140, 141).
+
 COMMIT;
