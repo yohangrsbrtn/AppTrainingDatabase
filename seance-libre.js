@@ -196,9 +196,9 @@ async function slAjouterExo() {
 function _slFiltrer() {
   const q = (document.getElementById('slSearch')?.value || '').trim().toLowerCase(), list = document.getElementById('slList');
   if (!list) return;
-  const items = (q ? (_pcExercicesLib || []).filter(e => e.nom.toLowerCase().includes(q)) : (_pcExercicesLib || [])).slice(0, 40);
+  const items = (q ? (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)) : (_pcExercicesLib || [])).slice(0, 40);
   list.innerHTML = items.map(e => `<div onclick="slChoisirExo(${e.id})" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}</div>`).join('')
-    + (q ? `<div onclick="slChoisirExo(null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">➕ Utiliser « ${esc(q)} »</div>` : '');
+    + (q && !(_pcExercicesLib || []).some(e => normRecherche(e.nom) === normRecherche(q)) ? `<div onclick="slChoisirExo(null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">➕ Utiliser « ${esc(q)} »</div>` : '');
 }
 function slChoisirExo(id) {
   const lib = id ? (_pcExercicesLib || []).find(e => e.id === id) : null;
@@ -552,7 +552,7 @@ function slProgRetour() {
 function slProgOuvrirExo(i) { _slProgExo = i; setPage('seance-libre'); window.scrollTo(0, 0); }
 function _slProgFiltrer(q) {
   q = _slNorm(q);
-  document.querySelectorAll('#slProgListe [data-n]').forEach(el => { el.style.display = !q || el.dataset.n.includes(q) ? '' : 'none'; });
+  document.querySelectorAll('#slProgListe [data-n]').forEach(el => { el.style.display = rechercheCorrespond(el.dataset.n, q) ? '' : 'none'; });
 }
 const _slFmt = v => v == null ? '?' : String(Math.round(v * 10) / 10).replace('.', ',');
 function _slRenderProgression() {

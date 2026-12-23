@@ -443,7 +443,7 @@ function _pcFiltrerEquivLib() {
   const q = (document.getElementById('pcEquivSearch')?.value || '').trim().toLowerCase();
   const list = document.getElementById('pcEquivList');
   if (!list) return;
-  const items = !q ? [] : (_pcExercicesLib || []).filter(e => e.nom.toLowerCase().includes(q)).slice(0, 30);
+  const items = !q ? [] : (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)).slice(0, 30);
   list.innerHTML = items.map(e => `
     <div onclick="pcSelectionnerEquivLib(${e.id}, '${esc(e.nom).replace(/'/g, "\\'")}')" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">
       ${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}
@@ -553,7 +553,7 @@ function _pcFiltrerExoPicker() {
   const q = (document.getElementById('pcExoPickerSearch')?.value || '').trim().toLowerCase();
   const list = document.getElementById('pcExoPickerList');
   if (!list) return;
-  const items = !q ? [] : (_pcExercicesLib || []).filter(e => e.nom.toLowerCase().includes(q)).slice(0, 30);
+  const items = !q ? [] : (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)).slice(0, 30);
   list.innerHTML = items.map(e => `
     <div onclick="pcChoisirExoPicker(${e.id}, '${esc(e.nom).replace(/'/g, "\\'")}')" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">
       ${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}

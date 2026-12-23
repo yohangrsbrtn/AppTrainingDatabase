@@ -515,7 +515,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=25"></script>
+<script src="api.js?v=26"></script>
 <script src="auth-jwt.js?v=2"></script>
 <script src="niveaux.js?v=24"></script>
 <script src="collection.js?v=2"></script>
@@ -5652,7 +5652,7 @@ function renderExercicesSub(){
 function _majExercicesListe(){
   const list = (exercicesData || [])
     .filter(e => exoGroupeFiltre === 'all' || e.groupe_musculaire === exoGroupeFiltre)
-    .filter(e => e.nom.toLowerCase().includes(exoRecherche.toLowerCase()));
+    .filter(e => rechercheCorrespond(e.nom, exoRecherche));
   const titleEl = document.getElementById('progrExoTitle');
   if (titleEl) titleEl.textContent = `${list.length} exercice${list.length>1?'s':''}`;
   const chipsEl = document.getElementById('progrExoChips');
@@ -5986,7 +5986,7 @@ function _renderExoGifPickerGrid(){
   if (_exoImgSource === 'wger') {
     if (!_wgerCatalogCache) return;
     let list = _wgerCatalogCache;
-    if (q) list = list.filter(e => e.nom.toLowerCase().includes(q));
+    if (q) list = list.filter(e => rechercheCorrespond(e.nom, q));
     const total = list.length;
     const shown = list.slice(0, 60);
     grid.innerHTML = `
@@ -6003,7 +6003,7 @@ function _renderExoGifPickerGrid(){
   if (!_exoGifCatalogCache) return;
   let list = _exoGifCatalogCache;
   if (_exoGifCategorie !== 'all') list = list.filter(p => p.startsWith(_exoGifCategorie + '/'));
-  if (q) list = list.filter(p => p.replace(/[-/]/g, ' ').toLowerCase().includes(q));
+  if (q) list = list.filter(p => rechercheCorrespond(p, q));
   const total = list.length;
   const shown = list.slice(0, 60);
   grid.innerHTML = `
@@ -6529,7 +6529,7 @@ function renderPickerListe(){
     ${GROUPES_MUSCULAIRES.map(g => `<button class="${pickerGroupeFiltre===g?'active':''}" onclick="pickerGroupeFiltre='${g}';renderPickerListe()">${g}</button>`).join('')}`;
   const list = (exercicesData||[])
     .filter(e => pickerGroupeFiltre === 'all' || e.groupe_musculaire === pickerGroupeFiltre)
-    .filter(e => e.nom.toLowerCase().includes(pickerRecherche.toLowerCase()));
+    .filter(e => rechercheCorrespond(e.nom, pickerRecherche));
   document.getElementById('pickerListe').innerHTML = list.map(e => `
     <div class="exo-row" style="cursor:pointer;" onclick="ajouterExerciceASeance(${e.id})">
       <span class="nom">${esc(e.nom)}</span>
@@ -11000,7 +11000,7 @@ function cpRenderPickerListe(){
   const el=document.getElementById('cpPickerListe');
   if(!el) return;
   const q=(pickerRecherche||'').toLowerCase();
-  const list=(exercicesData||[]).filter(e=>pickerGroupeFiltre==='all'||e.groupe_musculaire===pickerGroupeFiltre).filter(e=>!q||e.nom.toLowerCase().includes(q));
+  const list=(exercicesData||[]).filter(e=>pickerGroupeFiltre==='all'||e.groupe_musculaire===pickerGroupeFiltre).filter(e=>rechercheCorrespond(e.nom,q));
   el.innerHTML=list.length?list.map(e=>`
     <div class="exo-row" style="cursor:pointer;" onclick="cpAjouterExo(${e.id})">
       <span class="nom">${esc(e.nom)}</span>

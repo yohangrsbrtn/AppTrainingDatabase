@@ -846,3 +846,19 @@ function recadrerPhotoModal(file, ratio = 4 / 3) {
     };
   });
 }
+
+// ── Recherche tolérante (exercices) ──
+// Ignore majuscules, accents, tirets, apostrophes, ponctuation et espaces en trop,
+// des deux côtés. Mots dans n'importe quel ordre : chaque mot tapé doit apparaître
+// dans le nom (« machine incline » → « Développé incliné machine »).
+// Ne sert qu'à filtrer : les noms affichés et enregistrés restent ceux de la base.
+function normRecherche(s) {
+  return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function rechercheCorrespond(nom, q) {
+  const mots = normRecherche(q).split(' ').filter(Boolean);
+  if (!mots.length) return true;
+  const n = normRecherche(nom);
+  return mots.every(m => n.includes(m));
+}
