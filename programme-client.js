@@ -339,13 +339,13 @@ function _pcMachineHtml(exerciceId, nom, uid, readonly) {
       <div id="pcMach_${uid}" onclick="pcMachineToggle('${uid}')" style="height:84px;border-radius:10px;overflow:hidden;background:#0b0d14;cursor:zoom-in;transition:height .2s ease;">
         <img src="${esc(ph.url)}" style="width:100%;height:100%;object-fit:cover;display:block;" alt="Photo de la machine">
       </div>
-      ${readonly ? '' : `<div style="display:flex;gap:14px;margin-top:4px;font-size:11px;color:#8892a4;">
+      ${readonly ? '' : `<div class="sp-liens" style="display:flex;gap:14px;margin-top:4px;font-size:11px;color:#8892a4;">
         <label style="cursor:pointer;">📷 Changer la photo${input}</label>
         <span style="cursor:pointer;" onclick="pcMachineSupprimer('${cle.replace(/'/g, "\\'")}')">🗑 Retirer</span></div>`}
     </div>`;
   }
   if (readonly) return '';
-  return `<label style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;padding:7px;border:1px dashed #3a4157;border-radius:10px;color:#8892a4;font-size:12px;cursor:pointer;">📷 Photo de la machine${input}</label>`;
+  return `<label class="sp-plat" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;padding:7px;border:1px dashed #3a4157;border-radius:10px;color:#8892a4;font-size:12px;cursor:pointer;">📷 Photo de la machine${input}</label>`;
 }
 function pcMachineToggle(uid) {
   const el = document.getElementById('pcMach_' + uid);
@@ -836,9 +836,9 @@ function _pcMusclePanelHtml(seance) {
   const entries = Object.entries(muscles).sort((a, b) => b[1] - a[1]);
   if (!entries.length) return '';
   return `<div style="margin-bottom:6px;">
-    <div style="font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Muscles</div>
+    <div class="sp-t" style="font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Muscles</div>
     <div style="display:flex;flex-wrap:wrap;gap:4px;">
-      ${entries.map(([g, s]) => `<span style="font-size:11px;background:#1e2444;border:1px solid var(--border);border-radius:6px;padding:2px 8px;color:var(--text);"><strong style="color:var(--accent);">${s}S</strong> ${esc(g)}</span>`).join('')}
+      ${entries.map(([g, s]) => `<span class="sp-chip" style="font-size:11px;background:#1e2444;border:1px solid var(--border);border-radius:6px;padding:2px 8px;color:var(--text);"><strong style="color:var(--accent);">${s}S</strong> ${esc(g)}</span>`).join('')}
     </div>
   </div>`;
 }
@@ -898,14 +898,14 @@ function _pcRenderChart(seance) {
   });
 
   const legend = series.filter(s => s.data.some(v => v != null)).map(s =>
-    `<span style="display:inline-flex;align-items:center;gap:3px;font-size:9px;color:var(--muted);">
+    `<span class="sp-leg" style="display:inline-flex;align-items:center;gap:3px;font-size:9px;color:var(--muted);">
       <span style="display:inline-block;width:12px;height:2px;background:${s.color};border-radius:1px;"></span>
       ${esc(s.nom.length > 16 ? s.nom.substring(0, 15) + '…' : s.nom)}
     </span>`).join('');
 
   return `<div>
-    <div style="font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;">Progression charge</div>
-    <svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block;overflow:visible;">
+    <div class="sp-t" style="font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;">Progression charge</div>
+    <svg class="sp-graph" viewBox="0 0 ${W} ${H}" style="width:100%;display:block;overflow:visible;">
       <line x1="${PAD}" y1="${PAD}" x2="${PAD}" y2="${H-PAD}" stroke="#333" stroke-width="0.5"/>
       <line x1="${PAD}" y1="${H-PAD}" x2="${W-PAD}" y2="${H-PAD}" stroke="#333" stroke-width="0.5"/>
       ${paths}
@@ -920,7 +920,7 @@ function _pcRightPanel(seance) {
   if (!musclesHtml && !chartHtml) return '';
   return `<div class="card" style="padding:12px;">
     ${chartHtml}
-    ${musclesHtml && chartHtml ? '<div style="height:1px;background:var(--border);margin:8px 0;"></div>' : ''}
+    ${musclesHtml && chartHtml ? '<div class="sp-trait" style="height:1px;background:var(--border);margin:8px 0;"></div>' : ''}
     ${musclesHtml}
   </div>`;
 }
@@ -940,7 +940,7 @@ function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchange
       if (prevLog.reps)   parts.push(prevLog.reps + ' reps');
       if (prevLog.charge) parts.push(prevLog.charge + ' kg');
       if (prevLog.rir)    parts.push('RIR ' + prevLog.rir);
-      refPrec = `<div style="font-size:11px;color:#5a6172;margin-bottom:2px;padding-left:38px;">Sem ${semaine - 1} : ${parts.join(' · ')}</div>`;
+      refPrec = `<div class="sp-prec" style="font-size:11px;color:#5a6172;margin-bottom:2px;padding-left:38px;">Sem ${semaine - 1} : ${parts.join(' · ')}</div>`;
     }
     const roAttr = isReadonly ? 'disabled style="opacity:.55;padding:6px 2px;"' : 'style="padding:6px 2px;"';
     const valOn = validExId && _pcSerieValidee(validExId, semaine, s);
@@ -1010,7 +1010,7 @@ function renderPcSeancePage() {
       <textarea class="bilan-input" rows="3" placeholder="Note…"
         ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaire(${ex.id},this.value)"`}
         style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(commentaireLog.commentaire || '')}</textarea>
-      ${!equiv && !isReadonly ? `<button onclick="pcOuvrirCreerEquivalent(${ex.id})" style="margin-top:8px;width:100%;background:transparent;border:1px dashed #378ADD66;border-radius:8px;padding:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">🔁 Exercice indisponible ? Créer un équivalent</button>` : ''}`;
+      ${!equiv && !isReadonly ? `<button class="sp-plat sp-bleu" onclick="pcOuvrirCreerEquivalent(${ex.id})" style="margin-top:8px;width:100%;background:transparent;border:1px dashed #378ADD66;border-radius:8px;padding:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">🔁 Exercice indisponible ? Créer un équivalent</button>` : ''}`;
 
     let bodyHtml;
     if (equiv) {
@@ -1025,24 +1025,24 @@ function renderPcSeancePage() {
       const equivCommentLog = _pcEquivLogs[equiv.id + '|' + _pcSemaine + '|1'] || {};
       bodyHtml = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-          <button id="pcEquivPrev_${ex.id}" onclick="pcEquivSliderAller(${ex.id},-1)" style="width:30px;height:30px;border-radius:50%;background:#378ADD22;border:1px solid #378ADD55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
+          <button class="sp-fl" id="pcEquivPrev_${ex.id}" onclick="pcEquivSliderAller(${ex.id},-1)" style="width:30px;height:30px;border-radius:50%;background:#378ADD22;border:1px solid #378ADD55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#378ADD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <div id="pcEquivDots_${ex.id}" style="flex:1;text-align:center;font-size:11.5px;font-weight:700;color:var(--muted);">Exercice prévu</div>
-          <button id="pcEquivNext_${ex.id}" onclick="pcEquivSliderAller(${ex.id},1)" style="width:30px;height:30px;border-radius:50%;background:#a78bfa22;border:1px solid #a78bfa55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
+          <div class="sp-dots" id="pcEquivDots_${ex.id}" style="flex:1;text-align:center;font-size:11.5px;font-weight:700;color:var(--muted);">Exercice prévu</div>
+          <button class="sp-fl" id="pcEquivNext_${ex.id}" onclick="pcEquivSliderAller(${ex.id},1)" style="width:30px;height:30px;border-radius:50%;background:#a78bfa22;border:1px solid #a78bfa55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         </div>
         <div id="pcEquivSlider_${ex.id}" style="display:flex;overflow-x:scroll;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:0;">
           <div style="min-width:100%;scroll-snap-align:start;box-sizing:border-box;">${panelPrevu}</div>
           <div style="min-width:100%;scroll-snap-align:start;box-sizing:border-box;">
-            <div style="font-size:11px;color:#a78bfa;font-weight:600;margin-bottom:8px;">≡ ${esc(equiv.nom)}</div>
+            <div class="sp-eq" style="font-size:11px;color:#a78bfa;font-weight:600;margin-bottom:8px;">≡ ${esc(equiv.nom)}</div>
             ${_pcMachineHtml(equiv.exercice_id, equiv.nom, 'q' + equiv.id, isReadonly)}
             ${setsHtmlEquiv}
             <textarea class="bilan-input" rows="3" placeholder="Note…"
               ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaireEquivalent(${equiv.id},this.value)"`}
               style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(equivCommentLog.commentaire || '')}</textarea>
-            ${!isReadonly ? `<button onclick="pcSupprimerEquivalent(${ex.id},${equiv.id})" style="margin-top:8px;width:100%;background:transparent;border:1px solid #e05c5c55;border-radius:8px;padding:8px;color:#e05c5c;font-size:12px;font-weight:600;cursor:pointer;">🗑 Supprimer cet exercice équivalent</button>` : ''}
+            ${!isReadonly ? `<button class="sp-plat sp-rouge" onclick="pcSupprimerEquivalent(${ex.id},${equiv.id})" style="margin-top:8px;width:100%;background:transparent;border:1px solid #e05c5c55;border-radius:8px;padding:8px;color:#e05c5c;font-size:12px;font-weight:600;cursor:pointer;">🗑 Supprimer cet exercice équivalent</button>` : ''}
           </div>
         </div>`;
     } else {
@@ -1052,26 +1052,26 @@ function renderPcSeancePage() {
     const editerActif = _pcEditMode && !isReadonly && _pcAutoEdition();
     const editToolbar = editerActif ? `
       <div style="display:flex;gap:6px;margin-top:8px;">
-        <button onclick="pcDeplacerExo(${ex.id},-1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▲</button>
-        <button onclick="pcDeplacerExo(${ex.id},1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▼</button>
-        <button onclick="pcOuvrirPickerExo({type:'remplacer',exId:${ex.id}})" style="flex:1;padding:7px;background:#378ADD22;border:1px solid #378ADD55;border-radius:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">🔁 Remplacer</button>
-        <button onclick="pcSupprimerExo(${ex.id})" style="padding:7px 10px;background:#e05c5c22;border:1px solid #e05c5c55;border-radius:8px;color:#e05c5c;font-size:13px;cursor:pointer;">🗑</button>
+        <button class="sp-ed" onclick="pcDeplacerExo(${ex.id},-1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▲</button>
+        <button class="sp-ed" onclick="pcDeplacerExo(${ex.id},1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▼</button>
+        <button class="sp-ed sp-bleu" onclick="pcOuvrirPickerExo({type:'remplacer',exId:${ex.id}})" style="flex:1;padding:7px;background:#378ADD22;border:1px solid #378ADD55;border-radius:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">🔁 Remplacer</button>
+        <button class="sp-ed sp-rouge" onclick="pcSupprimerExo(${ex.id})" style="padding:7px 10px;background:#e05c5c22;border:1px solid #e05c5c55;border-radius:8px;color:#e05c5c;font-size:13px;cursor:pointer;">🗑</button>
       </div>` : '';
 
     const gifUrl = ex.exercice_id != null ? (_pcGifMap || {})[ex.exercice_id] : null;
     const gifThumb = gifUrl ? `<div onclick="ouvrirImagePleinEcran('${esc(gifUrl)}')" style="width:44px;height:44px;background:#eef1f8;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;"><img src="${esc(gifUrl)}" style="width:38px;height:38px;object-fit:contain;" alt="" /></div>` : '';
 
-    return `<div class="card" style="padding:10px;${ss?`border-left:3px solid ${ss.couleur};`:''}">
+    return `<div class="card sp-exo" style="padding:10px;${ss?`border-left:3px solid ${ss.couleur};`:''}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7px;gap:6px;">
         ${gifThumb}
         <div style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;gap:7px;">
-            ${ss ? `<span style="font-size:10px;font-weight:700;color:#fff;background:${ss.couleur};border-radius:5px;padding:2px 6px;flex-shrink:0;" title="Superset — à enchaîner avec l'autre exercice ${ss.label[0]}">${ss.label}</span>` : ''}
-            <div style="font-size:14px;font-weight:600;line-height:1.3;">${idx + 1}. ${esc(ex.nom)}</div>
-            ${ex.notes ? `<button onclick="pcAfficherNoteCoach(${idx})" style="background:#4f8ef722;border:1px solid #4f8ef755;border-radius:50%;width:24px;height:24px;padding:0;font-size:13px;cursor:pointer;line-height:24px;text-align:center;flex-shrink:0;">💬</button>` : ''}
+            ${ss ? `<span class="sp-ss" style="font-size:10px;font-weight:700;color:#fff;background:${ss.couleur};border-radius:5px;padding:2px 6px;flex-shrink:0;" title="Superset — à enchaîner avec l'autre exercice ${ss.label[0]}">${ss.label}</span>` : ''}
+            <div class="sp-nom" style="font-size:14px;font-weight:600;line-height:1.3;">${idx + 1}. ${esc(ex.nom)}</div>
+            ${ex.notes ? `<button class="sp-note" onclick="pcAfficherNoteCoach(${idx})" style="background:#4f8ef722;border:1px solid #4f8ef755;border-radius:50%;width:24px;height:24px;padding:0;font-size:13px;cursor:pointer;line-height:24px;text-align:center;flex-shrink:0;">💬</button>` : ''}
           </div>
-          ${cibleLigne1 ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${cibleLigne1}</div>` : ''}
-          ${cibleLigne2 ? `<div style="font-size:11px;color:#5a8aaa;margin-top:1px;">${cibleLigne2}</div>` : ''}
+          ${cibleLigne1 ? `<div class="sp-cible" style="font-size:11px;color:var(--muted);margin-top:2px;">${cibleLigne1}</div>` : ''}
+          ${cibleLigne2 ? `<div class="sp-cible sp-cible2" style="font-size:11px;color:#5a8aaa;margin-top:1px;">${cibleLigne2}</div>` : ''}
         </div>
         ${ex.repos ? `<button class="chrono-btn-trigger" data-repos="${esc(ex.repos).replace(/"/g,'&quot;')}" style="min-width:44px;min-height:44px;border-radius:10px;background:#2d3142;border:none;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">⏱</button>` : ''}
       </div>
@@ -1082,7 +1082,7 @@ function renderPcSeancePage() {
 
   const editerActifGlobal = _pcEditMode && !isReadonly && _pcAutoEdition();
   const inserter = ordreInsertion => `<div style="display:flex;justify-content:center;margin:2px 0;">
-    <button onclick="pcOuvrirPickerExo({type:'ajouter',seanceId:${seance.id},ordreInsertion:${ordreInsertion}})" style="width:32px;height:32px;border-radius:50%;background:#378ADD22;border:1px dashed #378ADD66;color:#378ADD;font-size:17px;line-height:1;cursor:pointer;">+</button>
+    <button class="sp-ins" onclick="pcOuvrirPickerExo({type:'ajouter',seanceId:${seance.id},ordreInsertion:${ordreInsertion}})" style="width:32px;height:32px;border-radius:50%;background:#378ADD22;border:1px dashed #378ADD66;color:#378ADD;font-size:17px;line-height:1;cursor:pointer;">+</button>
   </div>`;
   let exosHtmlFinal;
   if (editerActifGlobal) {
@@ -1120,13 +1120,13 @@ function renderPcSeancePage() {
   const rightPanel = _pcRightPanel(seance);
   return `<div id="app">
     ${renderHeader(esc(seance.titre), 'Semaine ' + _pcSemaine, false)}
-    <div class="page">
+    <div class="page${_pcAnimExos() ? ' sp' : ''}">
       <div style="display:flex;gap:8px;margin-bottom:12px;">
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSeanceNav(this.value)">${optsSeances}</select>
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSemaineNav(this.value)">${optsSemaines}</select>
       </div>
       ${isReadonly ? `<div style="font-size:12px;color:var(--text-muted);background:var(--surface-2);border-radius:8px;padding:8px 12px;margin-bottom:12px;">👁 Lecture seule — ce bloc n'est pas actif. Aucune saisie possible.</div>` : ''}
-      ${_pcOfflinePendingCount() > 0 ? `<div style="font-size:12px;color:#f0a500;background:#f0a50018;border:1px solid #f0a50044;border-radius:8px;padding:8px 12px;margin-bottom:12px;">⏳ Sauvegarde en attente de connexion — tes saisies (${_pcOfflinePendingCount()}) sont gardées sur ton téléphone et s'enverront automatiquement dès que le réseau revient. Ne quitte pas la page.</div>` : ''}
+      ${_pcOfflinePendingCount() > 0 ? `<div class="sp-alerte" style="font-size:12px;color:#f0a500;background:#f0a50018;border:1px solid #f0a50044;border-radius:8px;padding:8px 12px;margin-bottom:12px;">⏳ Sauvegarde en attente de connexion — tes saisies (${_pcOfflinePendingCount()}) sont gardées sur ton téléphone et s'enverront automatiquement dès que le réseau revient. Ne quitte pas la page.</div>` : ''}
       ${(_pcAutoEdition() && !isReadonly) ? `<button class="btn-secondary" onclick="pcToggleEdition()" style="margin-bottom:12px;width:100%;">${_pcEditMode ? '✅ Terminer la modification' : '✏️ Modifier cette séance'}</button>` : ''}
       ${rightPanel ? `<div style="margin-bottom:12px;">${rightPanel}</div>` : ''}
       ${exosHtmlFinal}

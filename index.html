@@ -205,6 +205,60 @@ html[data-theme="light"] .stg-row + .stg-row { border-top-color:#e6e9f0; }
 html[data-theme="light"] .stg-title { color:#171a24; }
 html[data-theme="light"] :is(.stg-sub,.stg-val,.stg-sec-label) { color:#556074; }
 html[data-theme="light"] .stg-profile { background:#fff; border-color:#dfe3ec; }
+/* ── Page de séance, style « aplats » (classe .sp posée par programme-client.js et seance-libre.js, comptes de test seulement) ── */
+.sp { --f:#12141c; --k:#1f2330; --l:#323849; --t:#f5f6fb; --m:#a3abbe; --v:#2fb457; --vb:#1f8a40; --ok:#1d4a31; --b:#6fb3ff; --r:#ff8a8a; --text:var(--t); --muted:var(--m); background:var(--f); color:var(--t); }
+html[data-theme="light"] .sp { --f:#fafaff; --k:#eff0fa; --l:#dfe1f0; --t:#0c0f1c; --m:#5c6279; --v:#2fb457; --vb:#1f8a40; --ok:#c4ecd0; --b:#1f5fc4; --r:#b52f2f; }
+#app:has(> .sp) { background:#12141c; }
+#app:has(> .sp) .header { background:#12141c; border-bottom:0; }
+#app:has(> .sp) .header-title { font-size:22px; font-weight:800; }
+#app:has(> .sp) .header-sub { font-size:14px; font-weight:600; }
+html[data-theme="light"] #app:has(> .sp), html[data-theme="light"] #app:has(> .sp) .header { background:#fafaff; }
+.sp, .sp :is(button,input,select,textarea), #app:has(> .sp) .header { font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif; }
+.sp .card { background:var(--k) !important; border:0 !important; border-radius:18px; box-shadow:none !important; padding:16px !important; margin-bottom:12px !important; }
+.sp .sp-nom { font-size:18px !important; font-weight:800 !important; line-height:1.2 !important; }
+.sp .sp-cible { font-size:14px !important; font-weight:700; color:var(--t) !important; margin-top:4px !important; }
+.sp .sp-cible2 { color:var(--m) !important; font-weight:600; margin-top:2px !important; }
+.sp .sp-ss { font-size:13px !important; font-weight:800 !important; border-radius:8px !important; padding:3px 8px !important; }
+.sp .sp-note { background:var(--l) !important; border:0 !important; width:32px !important; height:32px !important; line-height:32px !important; font-size:15px !important; }
+.sp .chrono-btn-trigger { background:#f0a93a !important; border-radius:14px !important; }
+.sp .set-row { gap:8px; margin-bottom:8px; padding:5px; border-radius:14px; }
+.sp .set-row.valide { background:var(--ok); box-shadow:none; }
+.sp .set-num { font-size:14px; font-weight:800; }
+.sp .set-row.valide .set-num { color:var(--t); }
+.sp .set-input { background:var(--l) !important; border:0 !important; border-radius:12px; padding:0 2px !important; height:44px; font-size:18px; font-weight:800; color:var(--t); }
+.sp .set-row.valide .set-input { background:transparent !important; }
+.sp .set-input::placeholder, .sp .set-input.pre { color:var(--m); font-style:normal; font-weight:600; }
+.sp .set-ok { width:44px; height:44px; border:0; border-radius:12px; background:var(--l) !important; color:var(--m); font-size:20px; font-weight:800; }
+.sp .set-row.valide .set-ok { background:var(--v) !important; color:#fff; }
+.sp .sp-prec { font-size:13px !important; font-weight:600; color:var(--m) !important; padding-left:37px !important; margin:8px 0 5px !important; }
+.sp .sp-hx { font-size:13.5px !important; line-height:1.45; color:var(--m) !important; background:var(--l) !important; border:0 !important; border-radius:14px !important; padding:10px 12px !important; }
+.sp .sp-hx span { color:var(--t) !important; font-weight:800 !important; }
+.sp :is(.bilan-input,.sp-txt) { background:var(--l) !important; border:0 !important; border-radius:14px !important; padding:12px !important; color:var(--t) !important; }
+.sp :is(.bilan-input,.sp-txt)::placeholder { color:var(--m); opacity:1; }
+.sp .t-select { background:var(--k); border:0; border-radius:14px; padding:13px 12px; font-weight:700; color:var(--t); }
+.sp :is(.btn-secondary,.sp-plat,.sp-ed) { background:var(--l) !important; border:0 !important; border-radius:14px !important; color:var(--t); font-weight:700 !important; }
+.sp .btn-secondary { font-size:15px !important; }
+.sp .sp-plat { font-size:14px !important; padding:12px !important; color:var(--m) !important; }
+.sp .sp-ed { min-width:40px; min-height:40px; color:var(--t) !important; }
+.sp .sp-bleu { color:var(--b) !important; }
+.sp .sp-rouge { color:var(--r) !important; }
+.sp .sp-fl { width:40px !important; height:40px !important; background:var(--l) !important; border:0 !important; }
+.sp .sp-dots, .sp .sp-eq { font-size:14px !important; font-weight:800 !important; }
+.sp .sp-ins { width:40px !important; height:40px !important; background:var(--l) !important; border:0 !important; color:var(--b) !important; font-size:22px !important; font-weight:800; }
+.sp .sp-liens { font-size:13px !important; color:var(--m) !important; }
+.sp .sp-t { font-size:15px !important; font-weight:800 !important; letter-spacing:0 !important; text-transform:none !important; color:var(--t) !important; margin-bottom:10px !important; }
+.sp .sp-chip { font-size:14px !important; font-weight:600; background:var(--l) !important; border:0 !important; border-radius:10px !important; padding:6px 10px !important; color:var(--t) !important; }
+.sp .sp-chip strong { color:var(--t) !important; font-weight:800; }
+.sp .sp-leg { font-size:12.5px !important; font-weight:600; color:var(--m) !important; gap:6px !important; }
+.sp .sp-leg span { width:10px !important; height:10px !important; border-radius:50% !important; }
+.sp .sp-graph line { display:none; }
+.sp .sp-graph path { stroke-width:4; }
+.sp .sp-graph circle { r:4px; }
+.sp .sp-trait { background:transparent !important; margin:6px 0 !important; }
+.sp .sp-total { font-size:18px !important; font-weight:800; color:var(--t) !important; }
+.sp .sp-alerte { font-size:14px !important; font-weight:600; border:0 !important; border-radius:14px !important; padding:12px 14px !important; }
+.sp .btn-primary { width:100%; background:var(--v); color:#fff; border:0; border-bottom:5px solid var(--vb); border-radius:18px; padding:16px; font-size:18px; font-weight:800; }
+.sp .btn-primary:active { opacity:1; border-bottom-width:1px; transform:translateY(4px); }
 @media (min-width: 431px) {
   html[data-theme="light"] { background:#d9dde6; }
   html[data-theme="light"] body { box-shadow:0 0 0 1px rgba(20,28,55,.08), 0 20px 50px rgba(30,40,70,.18); }
@@ -227,8 +281,8 @@ html[data-theme="light"] .stg-profile { background:#fff; border-color:#dfe3ec; }
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=55"></script>
-<script src="seance-libre.js?v=20"></script>
+<script src="programme-client.js?v=56"></script>
+<script src="seance-libre.js?v=21"></script>
 <script src="roadmap.js?v=6"></script>
 <script src="chat.js?v=23"></script>
 <script>

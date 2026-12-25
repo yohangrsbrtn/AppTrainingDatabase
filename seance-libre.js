@@ -117,18 +117,18 @@ function _slRenderSeance() {
       </div>`;
     }).join('');
     return `<div class="card sl-exo" style="padding:10px;margin-bottom:8px;">
-      <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;font-size:14px;font-weight:600;">${i + 1}. ${esc(ex.nom)}</div>
-        ${[[-1, '▲', 'Monter', i === 0], [1, '▼', 'Descendre', i === d.exos.length - 1]].map(([sens, ic, lib, off]) => `<button onclick="slDeplacerExo(${i},${sens})" aria-label="${lib} l'exercice" ${off ? 'disabled' : ''} style="background:#0f1117;border:1px solid var(--border);border-radius:8px;width:36px;height:32px;color:var(--text);font-size:12px;cursor:pointer;opacity:${off ? '.25' : '1'};">${ic}</button>`).join('')}
-        <button onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">🗑</button></div>
+      <div style="display:flex;align-items:center;gap:8px;"><div class="sp-nom" style="flex:1;font-size:14px;font-weight:600;">${i + 1}. ${esc(ex.nom)}</div>
+        ${[[-1, '▲', 'Monter', i === 0], [1, '▼', 'Descendre', i === d.exos.length - 1]].map(([sens, ic, lib, off]) => `<button class="sp-ed" onclick="slDeplacerExo(${i},${sens})" aria-label="${lib} l'exercice" ${off ? 'disabled' : ''} style="background:#0f1117;border:1px solid var(--border);border-radius:8px;width:36px;height:32px;color:var(--text);font-size:12px;cursor:pointer;opacity:${off ? '.25' : '1'};">${ic}</button>`).join('')}
+        <button class="sp-ed" onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">🗑</button></div>
       ${_hxHtml(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle))}
       <div style="margin-top:6px;">${sets}</div>
-      <textarea rows="1" placeholder="Commentaire…" onchange="slComExo(${i},this.value)" style="width:100%;margin-top:4px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(ex.com || '')}</textarea>
+      <textarea class="sp-txt" rows="1" placeholder="Commentaire…" onchange="slComExo(${i},this.value)" style="width:100%;margin-top:4px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(ex.com || '')}</textarea>
       <div style="display:flex;gap:8px;margin-top:4px;">
         <button class="btn-secondary" style="flex:1;" onclick="slAjouterSerie(${i})">+ Série</button>
         ${ex.series.length > 1 ? `<button class="btn-secondary" style="flex:0 0 44px;" onclick="slRetirerSerie(${i})">−</button>` : ''}
       </div></div>`;
   }).join('');
-  return `<div id="app"><div class="page">
+  return `<div id="app"><div class="page${typeof _pcAnimExos === 'function' && _pcAnimExos() ? ' sp' : ''}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slRetour()" style="width:auto;padding:8px 12px;">←</button>
       <div style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance' + (d.date && d.date !== _slIso() ? ' du ' + _slJJMM(d.date) : '')}</div>
@@ -136,12 +136,12 @@ function _slRenderSeance() {
     </div>
     ${_salBandeau(d)}
     <div class="card" style="padding:10px;margin-bottom:8px;">
-      ${garde ? `<input type="text" placeholder="Nom de la séance (ex : Push, Bras…)" value="${esc(_slNomFinal(d))}" onchange="slNom(this.value)" style="width:100%;margin-bottom:6px;box-sizing:border-box;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);">` : ''}
-      <div style="font-size:12px;color:var(--muted);">${nbOk} série${nbOk > 1 ? 's' : ''} validée${nbOk > 1 ? 's' : ''} · ${Math.round(tonnage)} kg soulevés</div>
+      ${garde ? `<input class="sp-txt" type="text" placeholder="Nom de la séance (ex : Push, Bras…)" value="${esc(_slNomFinal(d))}" onchange="slNom(this.value)" style="width:100%;margin-bottom:6px;box-sizing:border-box;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);">` : ''}
+      <div class="sp-total" style="font-size:12px;color:var(--muted);">${nbOk} série${nbOk > 1 ? 's' : ''} validée${nbOk > 1 ? 's' : ''} · ${Math.round(tonnage)} kg soulevés</div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px;">${garde ? 'Tu la retrouveras dans « Mes séances enregistrées » pour la refaire.' : 'Sans l\'enregistrer, elle reste dans l\'historique. Tu pourras l\'enregistrer plus tard.'}</div>
     </div>
     ${exos}
-    <textarea rows="2" placeholder="Commentaire sur la séance (ressenti, énergie…)" onchange="slComSeance(this.value)" style="width:100%;margin-bottom:8px;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(d.com || '')}</textarea>
+    <textarea class="sp-txt" rows="2" placeholder="Commentaire sur la séance (ressenti, énergie…)" onchange="slComSeance(this.value)" style="width:100%;margin-bottom:8px;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(d.com || '')}</textarea>
     <button class="btn-secondary" style="width:100%;margin-bottom:8px;" onclick="slAjouterExo()">➕ Ajouter un exercice</button>
     ${_slEditId
       ? `<button class="btn-primary" id="slFinBtn" onclick="slEnregistrerModif()">💾 Enregistrer les modifications</button>
@@ -614,7 +614,7 @@ function _hxPh(h, champ, defaut) { return h && h[champ] != null ? _slFmt(h[champ
 const _hxSrc = { libre: '📓 Perso', perso: '📓 Perso', prog: '📋 Programme' };
 function _hxHtml(nom, opts) {
   const ss = _hxDerniere(nom, opts); if (!ss) return _salRepere(nom, opts);
-  return `<div style="font-size:11.5px;color:#8892a4;background:#378ADD12;border:1px solid #378ADD33;border-radius:8px;padding:5px 8px;margin-top:6px;">
+  return `<div class="sp-hx" style="font-size:11.5px;color:#8892a4;background:#378ADD12;border:1px solid #378ADD33;border-radius:8px;padding:5px 8px;margin-top:6px;">
     <span style="color:#378ADD;font-weight:700;">↩ Dernière fois</span> · ${ss.date.split('-').reverse().slice(0, 2).join('/')} · ${_hxSrc[ss.src] || ''}${opts && opts.salle != null ? ' · 📍 ' + esc(_salNom(opts.salle)) : ''}<br>
     <span style="color:var(--text);font-weight:600;">${ss.sets.map(x => `${_slFmt(x.reps)}×${_slFmt(x.charge)}${x.charge != null ? 'kg' : ''}`).join(' · ')}</span></div>`;
 }
@@ -831,7 +831,7 @@ function _salRepere(nom, opts) {
   const autre = _hxDerniere(nom, Object.assign({}, opts, { salle: null, saufSalle: opts.salle }));
   if (!autre) return '';
   const top = Math.max(...autre.sets.map(x => x.charge || 0));
-  return `<div style="font-size:11.5px;color:#8892a4;background:#8892a412;border:1px solid #8892a433;border-radius:8px;padding:5px 8px;margin-top:6px;">
+  return `<div class="sp-hx" style="font-size:11.5px;color:#8892a4;background:#8892a412;border:1px solid #8892a433;border-radius:8px;padding:5px 8px;margin-top:6px;">
     Première fois ici · À ${esc(_salNom(_salDe(autre.salle)) || 'l\'autre salle')} : ${_slFmt(top)} kg</div>`;
 }
 
