@@ -122,7 +122,7 @@ function _slRenderSeance() {
         ${[[-1, '▲', 'Monter', i === 0], [1, '▼', 'Descendre', i === d.exos.length - 1]].map(([sens, ic, lib, off]) => `<button class="sp-ed" onclick="slDeplacerExo(${i},${sens})" aria-label="${lib} l'exercice" ${off ? 'disabled' : ''} style="background:#0f1117;border:1px solid var(--border);border-radius:8px;width:36px;height:32px;color:var(--text);font-size:12px;cursor:pointer;opacity:${off ? '.25' : '1'};">${ic}</button>`).join('')}
         <button class="sp-ed" onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">🗑</button></div>
       ${_macLien(ex, i, d)}${_hxHtml(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle))}
-      <div style="margin-top:6px;">${sets}</div>
+      <div style="margin-top:6px;">${_coteLigne(ex.nom, true)}${sets}</div>
       <textarea class="sp-txt" rows="1" placeholder="Commentaire…" onchange="slComExo(${i},this.value)" style="width:100%;margin-top:4px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(ex.com || '')}</textarea>
       <div style="display:flex;gap:8px;margin-top:4px;">
         <button class="btn-secondary" style="flex:1;" onclick="slAjouterSerie(${i})">+ Série</button>
@@ -864,6 +864,15 @@ function _salMachine(nom, exId) {
   const lib = (typeof _pcExercicesLib !== 'undefined' && _pcExercicesLib) || [];
   const l = (exId != null && lib.find(e => e.id === exId)) || lib.find(e => _slNorm(e.nom) === _slNorm(nom));
   return !!(l && l.type_charge === 'machine');
+}
+// Machines à disques avec un bras indépendant de chaque côté : on note UN seul côté. Simple repère au-dessus de la case, aucun calcul.
+// Perrine : à ajouter ici une fois ses anciennes charges (notées en total) divisées par 2, sinon le repère contredit sa « Dernière fois ».
+const COTE_COMPTES = ['yohanp'];
+const COTE_EXOS = ['Développé couché machine', 'Développé incliné machine', 'Développé décliné machine', 'Développé machine assis',
+  'Développé militaire machine', 'Lateral row', 'Lateral low row'];
+function _coteLigne(nom, avecOk) {
+  if (!COTE_COMPTES.includes(getClient()) || !COTE_EXOS.some(n => _slNorm(n) === _slNorm(nom))) return '';
+  return `<div class="set-cote"><span class="set-num"></span><i></i><b>kg par côté</b><i></i>${avecOk ? '<span class="set-cote-ok"></span>' : ''}</div>`;
 }
 // Filtre « Dernière fois » : par salle seulement pour une machine, et seulement à partir de 2 salles
 function _salOpts(opts, ex, salle) {

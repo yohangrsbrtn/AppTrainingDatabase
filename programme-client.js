@@ -928,6 +928,7 @@ function _pcRightPanel(seance) {
 // Rendu des lignes de séries, factorisé pour être utilisé identiquement côté
 // exercice prévu ET côté exercice équivalent (mêmes cibles, juste une source
 // de logs et un handler de sauvegarde différents).
+const _pcCote = nom => typeof _coteLigne === 'function' ? _coteLigne(nom, _nvAutorise()) : ''; // « kg par côté » (seance-libre.js)
 function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchangeBuilder, validExId, indice) {
   let html = '';
   for (let s = 1; s <= nbSeries; s++) {
@@ -1006,7 +1007,7 @@ function renderPcSeancePage() {
 
     _pcNotesCoach[idx] = { nom: ex.nom, note: ex.notes || '' };
 
-    const panelPrevu = `${_pcMachineHtml(ex.exercice_id, ex.nom, 'e' + ex.id, isReadonly)}${hxDerniereFois(ex)}<div style="height:6px;"></div>${setsHtml}
+    const panelPrevu = `${_pcMachineHtml(ex.exercice_id, ex.nom, 'e' + ex.id, isReadonly)}${hxDerniereFois(ex)}<div style="height:6px;"></div>${_pcCote(ex.nom)}${setsHtml}
       <textarea class="bilan-input" rows="3" placeholder="Note…"
         ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaire(${ex.id},this.value)"`}
         style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(commentaireLog.commentaire || '')}</textarea>
@@ -1038,7 +1039,7 @@ function renderPcSeancePage() {
           <div style="min-width:100%;scroll-snap-align:start;box-sizing:border-box;">
             <div class="sp-eq" style="font-size:11px;color:#a78bfa;font-weight:600;margin-bottom:8px;">≡ ${esc(equiv.nom)}</div>
             ${_pcMachineHtml(equiv.exercice_id, equiv.nom, 'q' + equiv.id, isReadonly)}
-            ${setsHtmlEquiv}
+            ${_pcCote(equiv.nom)}${setsHtmlEquiv}
             <textarea class="bilan-input" rows="3" placeholder="Note…"
               ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaireEquivalent(${equiv.id},this.value)"`}
               style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(equivCommentLog.commentaire || '')}</textarea>
