@@ -258,7 +258,9 @@ function nvExosSeance(donnees, avant, apres, liste) {
     if (!e) return r;
     const departs = e.etalon ? null : nvDepartsExo(e, apres), vers = nvNiveauExo(e, apres, departs); if (vers == null) return r;
     const a = avantDe(e), de = a ? nvNiveauExo(a, avant, departs) : null, m = e.sets.reduce((k, s) => s.e1rm > k.e1rm ? s : k, e.sets[0]);
-    return Object.assign(r, { nouveau: de == null, de: de == null ? vers : de, vers: de == null ? vers : Math.max(de, vers), record: !!a && e.best > a.best * 1.005,
+    // Déjà un niveau sur cet exercice dans une autre salle ou sur une autre machine : pas un « premier niveau débloqué »
+    const connu = de == null && avant.exos.some(y => y.nom === lib.nom && nvNiveauExo(y, avant) != null);
+    return Object.assign(r, { nouveau: de == null && !connu, de: de == null ? vers : de, vers: de == null ? vers : Math.max(de, vers), record: !!a && e.best > a.best * 1.005,
       pct: a ? (e.best / a.best - 1) * 100 : 0, meilleure: { charge: Math.round(m.charge * 10) / 10, reps: m.reps } });
   });
 }

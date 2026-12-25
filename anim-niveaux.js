@@ -208,12 +208,15 @@ function _nvaRemplir(piste, de, vers, surPalier, attendre) {
   attendre(suite, 60);
 }
 
+// Animation de niveau seulement si un niveau est passé (ou si c'est le tout premier sur cet exercice)
+const _nvaPasse = x => x.vers != null && (!!x.nouveau || nvPalier(x.vers) > nvPalier(x.de));
+
 // Fin de séance. o : { nom, series, volume, xp, note, exos: nvExosSeance(), muscles: [{zone,de,vers}], fini }
-// Intro → un écran par exercice (toucher = suivant, « Passer » = bilan) → bilan. Ajouté hors du body : setPage() peut le remplacer.
+// Intro → un écran par exercice qui passe un niveau (toucher = suivant, « Passer » = bilan) → bilan. Ajouté hors du body : setPage() peut le remplacer.
 function nvAnimSeance(o) {
   _nvaStyle(); document.querySelectorAll('.nva-fin,.nva-serie,.nva-eclat').forEach(x => x.remove());
-  const exos = o.exos || [], ov = document.createElement('div'); ov.className = 'nva-fin'; ov.style.setProperty('--c', '#2fb457');
-  ov.innerHTML = `<div class="segs">${exos.map(() => '<i></i>').join('')}</div><button class="passer">Passer</button><div class="scene"></div>`;
+  const exos = o.exos || [], cartes = exos.filter(_nvaPasse), ov = document.createElement('div'); ov.className = 'nva-fin'; ov.style.setProperty('--c', '#2fb457');
+  ov.innerHTML = `<div class="segs">${cartes.map(() => '<i></i>').join('')}</div><button class="passer">Passer</button><div class="scene"></div>`;
   document.documentElement.appendChild(ov);
   const scene = ov.querySelector('.scene'), segs = ov.querySelectorAll('.segs>i');
   let min = [], etape = -1, clos = false;
@@ -262,7 +265,7 @@ function nvAnimSeance(o) {
     attendre(suivant, monte ? 2300 + sauts * 660 : x.nouveau ? 2000 : x.record ? 2000 : 1600);
   }
   function bilan() {
-    net(); etape = exos.length; segs.forEach(s => { s.style.background = 'var(--v)'; }); ov.style.setProperty('--c', '#2fb457');
+    net(); etape = cartes.length; segs.forEach(s => { s.style.background = 'var(--v)'; }); ov.style.setProperty('--c', '#2fb457');
     const p = ov.querySelector('.passer'); if (p) p.remove();
     const montes = exos.filter(x => x.vers != null && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de)).length, neufs = exos.filter(x => x.nouveau).length, recs = exos.filter(x => x.record).length;
     const res = [montes && `${montes} niveau${montes > 1 ? 'x' : ''} passé${montes > 1 ? 's' : ''}`, neufs && `${neufs} exercice${neufs > 1 ? 's' : ''} débloqué${neufs > 1 ? 's' : ''}`, recs && `${recs} record${recs > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
@@ -276,13 +279,13 @@ function nvAnimSeance(o) {
     nvHaptic('succes');
   }
   function suivant() {
-    if (clos || etape >= exos.length) return;
+    if (clos || etape >= cartes.length) return;
     net(); etape++;
     segs.forEach((s, i) => { s.style.background = i <= etape ? 'var(--v)' : 'var(--l)'; });
-    if (etape >= exos.length) bilan(); else carte(exos[etape]);
+    if (etape >= cartes.length) bilan(); else carte(cartes[etape]);
   }
   function fermer() { if (clos) return; clos = true; min.forEach(clearTimeout); ov.classList.add('out'); setTimeout(() => ov.remove(), 280); if (o.fini) o.fini(); }
-  ov.addEventListener('click', e => { if (e.target.closest('.passer')) { bilan(); return; } if (e.target.closest('.ok') || etape >= exos.length) return; suivant(); });
+  ov.addEventListener('click', e => { if (e.target.closest('.passer')) { bilan(); return; } if (e.target.closest('.ok') || etape >= cartes.length) return; suivant(); });
   if (_nvaCalme()) bilan(); else intro();
   return ov;
 }
@@ -290,6 +293,7 @@ function nvAnimSeance(o) {
 // Carte en haut de l'écran après ✓. x : une ligne de nvExosSeance() + { complet }
 let _nvaSerieT = [];
 function nvAnimSerie(x) {
+  if (!_nvaPasse(x)) return;
   _nvaStyle(); _nvaSerieT.forEach(clearTimeout); _nvaSerieT = []; document.querySelectorAll('.nva-serie').forEach(e => e.remove());
   const attendre = (f, ms) => { _nvaSerieT.push(setTimeout(f, ms)); }, niv = x.vers != null, dep = x.nouveau ? x.vers : x.de;
   const monte = niv && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), t = document.createElement('div'); t.className = 'nva-serie'; t.style.setProperty('--c', niv ? nvCouleur(dep) : '#34c759');
