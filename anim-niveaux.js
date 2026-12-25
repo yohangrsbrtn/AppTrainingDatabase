@@ -12,8 +12,9 @@ function _nvaStyle() {
   .nva-shock{position:absolute;left:50%;top:42%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid var(--c);animation:nvaShock .9s ease-out .15s both}
   .nva-shock.b{animation-delay:.35s}
   .nva-badge{position:relative;width:min(58vw,230px);filter:drop-shadow(0 0 28px var(--c));animation:nvaPop .85s cubic-bezier(.2,1.4,.4,1) .12s both}
-  .nva-badge .shine{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'><path d='M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'><path d='M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z'/></svg>");-webkit-mask-size:100% 100%;mask-size:100% 100%}
-  .nva-badge .shine::after{content:'';position:absolute;top:-20%;bottom:-20%;width:35%;left:-50%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-18deg);animation:nvaShine 1.2s ease .9s both}
+  .nva-badge .shine,.nva-ecu .shine{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'><path d='M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'><path d='M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z'/></svg>");-webkit-mask-size:100% 100%;mask-size:100% 100%}
+  .nva-badge .shine::after,.nva-ecu .shine::after{content:'';position:absolute;top:-20%;bottom:-20%;width:35%;left:-50%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-18deg);animation:nvaShine 1.2s ease .9s both}
+  .nva-ecu{position:relative} .nva-ecu .shine::after{animation-delay:var(--sd,.3s)}
   .nva-titre{margin-top:18px;font-size:12px;letter-spacing:4px;text-transform:uppercase;color:#aeb6cc;animation:nvaUp .5s ease .7s both}
   .nva-rang{font-size:34px;font-weight:800;color:var(--c);margin-top:4px;text-shadow:0 0 22px var(--c);animation:nvaUp .5s ease .85s both}
   .nva-muscle{font-size:16px;color:#e6eaf5;margin-top:2px;animation:nvaUp .5s ease 1s both}
@@ -82,7 +83,7 @@ function _nvaStyle() {
   @keyframes nvaSort{to{opacity:0;transform:translateY(-40px)}}
   @keyframes nvaAnneau{from{transform:scale(.6);opacity:1}to{transform:scale(2.2);opacity:0}}
   @keyframes nvaTape{0%{transform:scale(.7)}55%{transform:scale(1.28)}100%{transform:scale(1)}}
-  @media (prefers-reduced-motion:reduce){.nva-fin,.nva-fin *,.nva-serie,.nva-tape{animation-duration:.01s!important;animation-delay:0s!important}}`;
+  @media (prefers-reduced-motion:reduce){.nva-fin,.nva-fin *,.nva-fin .shine::after,.nva-serie,.nva-serie .shine::after,.nva-tape{animation-duration:.01s!important;animation-delay:0s!important}}`;
   document.head.appendChild(st);
 }
 
@@ -106,6 +107,7 @@ function nvBadgeSvg(niv, id) {
   const col = nvCouleur(niv), s = nvSous(niv), r = nvRang(niv), g = 'nvg' + (id || '') + Math.floor(niv * 3);
   const etoiles = [0, 1, 2].map(i => `<path d="M${40 + i * 20} 34 l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="${i < s ? '#fff' : 'rgba(255,255,255,.22)'}"/>`).join('');
   return `<svg viewBox="0 0 120 140" style="width:100%;display:block;"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="${col}" stop-opacity=".55"/></linearGradient><linearGradient id="${g}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <path d="M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z" fill="#141a2e"/>
     <path d="M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z" fill="url(#${g})" stroke="#fff" stroke-opacity=".85" stroke-width="2.5"/>
     <path d="M60 14 L100 29 V68 C100 94 82 114 60 123 C38 114 20 94 20 68 V29 Z" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>
     <path d="M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z" fill="url(#${g}h)"/>
@@ -187,13 +189,9 @@ function nvAnimRecap(opts) {
 
 // ═══ Niveaux par exercice : fin de séance et validation d'une série ═══════════════════════════════════
 const _nvaCalme = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-// Écusson en aplats : deux moitiés, bandeau du rang, 1 à 3 chevrons pour le sous-niveau
-function nvBadgePlat(niv) {
-  const col = nvCouleur(niv), n = nvSous(niv), sh = 'M60 6 L110 24 V70 C110 102 87 125 60 135 C33 125 10 102 10 70 V24 Z';
-  const chev = [0, 1, 2].slice(0, n).map(i => { const y = 62 - (n - 1) * 8 + i * 16; return `<path d="M38 ${y + 9} L60 ${y - 5} L82 ${y + 9}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`; }).join('');
-  return `<svg viewBox="0 0 120 140" style="width:100%;display:block;"><path d="${sh}" fill="${col}"/><path d="${sh}" fill="#000" fill-opacity=".34"/><path d="M60 16 L101 31 V70 C101 96 82 116 60 125 C38 116 19 96 19 70 V31 Z" fill="${col}"/><path d="M60 16 L101 31 V70 C101 96 82 116 60 125 Z" fill="#000" fill-opacity=".13"/>${chev}
-    <text x="60" y="103" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" style="font-family:ui-rounded,-apple-system,system-ui,sans-serif;paint-order:stroke;stroke:rgba(0,0,0,.3);stroke-width:2.5px;">${nvRang(niv)}</text></svg>`;
-}
+// Le même écusson que les muscles, avec son reflet qui passe une fois (delai en secondes)
+let _nvaEcuNo = 0;
+const nvEcu = (niv, delai) => `<div class="nva-ecu"${delai ? ` style="--sd:${delai}s"` : ''}>${nvBadgeSvg(niv, 'e' + (++_nvaEcuNo) + '_')}<div class="shine"></div></div>`;
 const _nvaKg = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const _nvaPerf = x => !(x.reps > 0) ? '' : x.charge > 0 ? `${_nvaKg(x.charge)} kg × ${x.reps}` : `${x.reps} reps`;
 const _nvaPct = niv => Math.round(nvFracPalier(niv) * 100);
@@ -245,7 +243,7 @@ function nvAnimSeance(o) {
     }
     const monte = !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), rang = monte && Math.floor(x.vers) > Math.floor(x.de), dep = x.nouveau ? x.vers : x.de;
     ov.style.setProperty('--c', nvCouleur(dep));
-    scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div class="ecu">${nvBadgePlat(dep)}</div><div class="rg">${nvRangComplet(dep)}</div><div class="msg"></div>
+    scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div class="ecu">${nvEcu(dep)}</div><div class="rg">${nvRangComplet(dep)}</div><div class="msg"></div>
       <div class="nva-piste"><i></i></div><div class="sous"><span>${x.vers >= 9 ? 'Rang maximum' : 'Vers ' + nvRangComplet(Math.min(9, (nvPalier(x.vers) + 1) / 3 + 0.001))}</span><b class="pc">${_nvaPct(dep)} %</b></div>
       ${x.record ? `<div class="nva-puce">🏅 Record battu${x.pct >= 1 ? ' : +' + Math.round(x.pct) + ' %' : ''}</div>` : x.nouveau ? '' : `<div class="det" style="margin-top:14px;">Record à battre : ${_nvaPerf(x.meilleure)}</div>`}</div>`;
     const msg = scene.querySelector('.msg'), ecu = scene.querySelector('.ecu'), rg = scene.querySelector('.rg'), piste = scene.querySelector('.nva-piste'), pc = scene.querySelector('.pc');
@@ -254,7 +252,7 @@ function nvAnimSeance(o) {
     attendre(() => {
       _nvaRemplir(piste, dep, x.vers, niv => {
         const fin = nvPalier(niv) === nvPalier(x.vers), c = nvCouleur(niv);
-        ov.style.setProperty('--c', c); ecu.innerHTML = nvBadgePlat(niv); ecu.classList.remove('pop'); void ecu.offsetWidth; ecu.classList.add('pop'); rg.textContent = nvRangComplet(niv);
+        ov.style.setProperty('--c', c); ecu.innerHTML = nvEcu(niv); ecu.classList.remove('pop'); void ecu.offsetWidth; ecu.classList.add('pop'); rg.textContent = nvRangComplet(niv);
         if (fin) { msg.textContent = rang ? 'Nouveau rang !' : 'Niveau supérieur !'; fete(c, rang); }
         nvHaptic(fin && rang ? 'fort' : 'succes');
       }, attendre);
@@ -268,7 +266,7 @@ function nvAnimSeance(o) {
     const p = ov.querySelector('.passer'); if (p) p.remove();
     const montes = exos.filter(x => x.vers != null && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de)).length, neufs = exos.filter(x => x.nouveau).length, recs = exos.filter(x => x.record).length;
     const res = [montes && `${montes} niveau${montes > 1 ? 'x' : ''} passé${montes > 1 ? 's' : ''}`, neufs && `${neufs} exercice${neufs > 1 ? 's' : ''} débloqué${neufs > 1 ? 's' : ''}`, recs && `${recs} record${recs > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-    const ligne = (nom, vers, plus, i) => `<div class="lg" style="--c:${vers == null ? 'var(--v)' : nvCouleur(vers)};animation-delay:${Math.min(i, 10) * 0.06}s;"><div class="tx"><div class="nm">${nom}</div>${vers == null ? '' : `<div class="nva-piste"><i style="width:${_nvaPct(vers)}%"></i></div>`}<div class="pl">${plus}</div></div><div class="mini" style="text-align:center;font-size:30px;">${vers == null ? '✅' : nvBadgePlat(vers)}</div></div>`;
+    const ligne = (nom, vers, plus, i) => `<div class="lg" style="--c:${vers == null ? 'var(--v)' : nvCouleur(vers)};animation-delay:${Math.min(i, 10) * 0.06}s;"><div class="tx"><div class="nm">${nom}</div>${vers == null ? '' : `<div class="nva-piste"><i style="width:${_nvaPct(vers)}%"></i></div>`}<div class="pl">${plus}</div></div><div class="mini" style="text-align:center;font-size:30px;">${vers == null ? '✅' : nvEcu(vers, 0.4 + Math.min(i, 10) * 0.12)}</div></div>`;
     const plus = x => x.vers == null ? _nvaPerf(x) : nvRangComplet(x.vers) + (x.nouveau ? ' débloqué' : nvPalier(x.vers) > nvPalier(x.de) ? ', avant ' + nvRangComplet(x.de) : x.record ? ', record battu' : '');
     const mus = (o.muscles || []).map((m, i) => ligne(NV_ZONE_NOM[m.zone] || m.zone, m.vers, nvRangComplet(m.vers) + (nvPalier(m.vers) > nvPalier(m.de) ? ', avant ' + nvRangComplet(m.de) : ', en progrès'), exos.length + i)).join('');
     ov.classList.add('recap');
@@ -296,11 +294,11 @@ function nvAnimSerie(x) {
   const attendre = (f, ms) => { _nvaSerieT.push(setTimeout(f, ms)); }, niv = x.vers != null, dep = x.nouveau ? x.vers : x.de;
   const monte = niv && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), t = document.createElement('div'); t.className = 'nva-serie'; t.style.setProperty('--c', niv ? nvCouleur(dep) : '#34c759');
   const etat = [x.complet ? '✅ Exercice terminé' : `Série ${x.faites}/${x.nb}`, x.nouveau ? 'niveau débloqué' : x.record ? '🏅 record : ' + _nvaPerf(x) : niv && !x.complet ? 'record : ' + _nvaPerf(x.meilleure) : _nvaPerf(x)].filter(Boolean).join(' · ');
-  t.innerHTML = `<div class="mini" style="text-align:center;font-size:30px;">${niv ? nvBadgePlat(dep) : '✅'}</div><div class="corps"><div class="l1"><span>${_nvEsc(x.nom)}</span><span class="rg">${niv ? nvRangComplet(dep) : ''}</span></div>
+  t.innerHTML = `<div class="mini" style="text-align:center;font-size:30px;">${niv ? nvEcu(dep) : '✅'}</div><div class="corps"><div class="l1"><span>${_nvEsc(x.nom)}</span><span class="rg">${niv ? nvRangComplet(dep) : ''}</span></div>
     <div class="nva-piste"><i style="${niv ? '' : `width:${Math.round(x.faites / Math.max(1, x.nb) * 100)}%`}"></i></div><div class="l2">${etat}</div></div>`;
   document.documentElement.appendChild(t); t.onclick = () => t.remove();
   if (niv) attendre(() => _nvaRemplir(t.querySelector('.nva-piste'), dep, x.vers, n => {
-    const m = t.querySelector('.mini'); t.style.setProperty('--c', nvCouleur(n)); m.innerHTML = nvBadgePlat(n); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); t.querySelector('.rg').textContent = nvRangComplet(n); nvHaptic('succes');
+    const m = t.querySelector('.mini'); t.style.setProperty('--c', nvCouleur(n)); m.innerHTML = nvEcu(n); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); t.querySelector('.rg').textContent = nvRangComplet(n); nvHaptic('succes');
   }, attendre), 300);
   attendre(() => { t.classList.add('out'); attendre(() => t.remove(), 300); }, monte ? 4200 : 2800);
 }
