@@ -46,6 +46,7 @@ const nvSous = niv => niv >= 9 ? 3 : Math.min(3, Math.floor((niv - Math.floor(ni
 const nvPalier = niv => niv == null ? 0 : Math.floor(Math.min(niv, 8.999) * 3);        // ordinal unique : change à chaque déblocage
 const nvFracPalier = niv => niv >= 9 ? 1 : ((niv * 3) % 1);                           // 0..1 dans le palier courant
 const NV_SALLES_COMPTES = ['yohanp', 'perrineayot']; // plusieurs salles : test sur ces comptes seulement (pas de passe-droit coach)
+const NV_SERIES_VALIDEES_COMPTES = ['yohanp', 'perrineayot']; // programme : seules les séries validées comptent (test, pas de passe-droit coach)
 const NV_ZONES_VERROU = [...new Set(Object.values(NV_ETALONS).flatMap(e => e.zones))]; // zones qui exigent un étalon calibré
 const nvEtalonsDeZone = z => Object.keys(NV_ETALONS).filter(n => NV_ETALONS[n].zones.includes(z));
 const nvRang = niv => NV_RANGS[Math.max(0, Math.min(8, Math.floor(niv) - 1))];
@@ -58,7 +59,7 @@ async function nvChargerClient(clientId) {
   // Plusieurs salles (comptes de test seulement) : on lit en plus la salle de chaque séance et le type de charge des exos.
   // Repli sur la lecture habituelle si sql/2026-12-23_salles.sql n'est pas encore exécuté.
   const salles = NV_SALLES_COMPTES.includes(clientId);
-  const getOu = async (avec, sans) => { if (salles) { const r = await fetch(`${SUPABASE_URL}/rest/v1/${avec}`, { headers: supaHeaders() }); if (r.ok) return r.json(); } return get(sans); };
+  const getOu = async (avec, sans) => { if (salles || NV_SERIES_VALIDEES_COMPTES.includes(clientId)) { const r = await fetch(`${SUPABASE_URL}/rest/v1/${avec}`, { headers: supaHeaders() }); if (r.ok) return r.json(); } return get(sans); };
   const libresSel = (x) => `client_seances_libres_series?select=exercice_id,exercice_nom,charge,reps,rir,client_seances_libres!inner(client_id,date${x})&client_seances_libres.client_id=eq.${encodeURIComponent(clientId)}&charge=not.is.null&limit=5000`;
   const [exercices, profil, mens, libres, progs, calibrations, sallesCli] = await Promise.all([
     getOu('exercices?select=id,nom,groupe_musculaire,type_charge&limit=1000', 'exercices?select=id,nom,groupe_musculaire&limit=1000'),
@@ -75,8 +76,10 @@ async function nvChargerClient(clientId) {
   for (let i = 0; i < idsParExo.length; i += 150) {
     const ids = idsParExo.slice(i, i + 150).join(',');
     for (let off = 0; ; off += 1000) {
-      const rows = await get(`client_programme_logs?client_programme_exercice_id=in.(${ids})&charge=not.is.null&select=client_programme_exercice_id,semaine,numero_serie,charge,reps,rir,updated_at&order=id.asc&limit=1000&offset=${off}`);
-      rows.forEach(l => { (logsParExo[l.client_programme_exercice_id] = logsParExo[l.client_programme_exercice_id] || []).push(l); });
+      const req = plus => `client_programme_logs?client_programme_exercice_id=in.(${ids})&charge=not.is.null&select=client_programme_exercice_id,semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
+      const rows = NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
+      // valide === false : série remplie mais pas validée par le client → ne compte pas
+      rows.forEach(l => { if (l.valide === false) return; (logsParExo[l.client_programme_exercice_id] = logsParExo[l.client_programme_exercice_id] || []).push(l); });
       if (rows.length < 1000) break;
     }
   }

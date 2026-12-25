@@ -155,7 +155,7 @@ async function loadProgrammeClient(deepLink) {
     // Logs chargés AVANT la sélection par défaut de semaine/séance — la détection du "premier
     // créneau vide" (_pcTrouverPremierTrou) en a besoin pour savoir ce qui est déjà rempli.
     const exoIds = _pcAllSeances().flatMap(s => (s.client_programme_exercices || []).map(ex => ex.id));
-    await Promise.all([chargerLogsProgramme(), _pcChargerEquivalents(exoIds), _pcChargerGifMap(), _pcChargerMachinePhotos()]);
+    await Promise.all([chargerLogsProgramme(), _pcChargerEquivalents(exoIds), _pcChargerGifMap(), _pcChargerMachinePhotos(), _pcSonderValide()]);
     // Rejoue toute saisie restée en attente d'une session précédente (app fermée avant confirmation
     // serveur, ou hors-ligne prolongé) — _pcLogs/_pcEquivLogs viennent d'être chargés, donc les
     // entrées avec un id existant repartent en PATCH plutôt qu'en POST doublon.
@@ -863,7 +863,7 @@ function _pcRenderChart(seance) {
       const vals = [];
       for (let s = 1; s <= (parseInt(ex.series) || 3); s++) {
         const log = _pcLogs[ex.id + '|' + sem + '|' + s];
-        if (log?.charge) {
+        if (log?.charge && _pcCompte(log)) {
           const v = _e1rm(log.charge, log.reps, log.rir);
           if (v) vals.push(v);
         }
@@ -935,7 +935,7 @@ function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchange
     const h = indice ? indice(s) : null; // dernière charge connue (toutes sources) → pré-inscrite en grisé
     const prevLog = getPrevLog(s);
     let refPrec = '';
-    if (prevLog && (prevLog.charge || prevLog.reps || prevLog.rir)) {
+    if (prevLog && _pcCompte(prevLog) && (prevLog.charge || prevLog.reps || prevLog.rir)) {
       const parts = [];
       if (prevLog.reps)   parts.push(prevLog.reps + ' reps');
       if (prevLog.charge) parts.push(prevLog.charge + ' kg');
@@ -949,7 +949,7 @@ function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchange
       <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'reps', 'Rep') : 'Rep'}"    value="${log.reps   != null ? log.reps   : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'reps')}"`}   ${roAttr}>
       <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'charge', 'Kg') : 'Kg'}"     value="${log.charge != null ? log.charge : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'charge')}"`} ${roAttr}>
       <input class="set-input" type="text" inputmode="decimal" placeholder="RIR"    value="${esc(log.rir || '')}"                   ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'rir')}"`}    ${roAttr}>
-      ${validExId && _nvAutorise() ? `<button class="set-ok" onclick="pcValiderSerie(${validExId},${s})" aria-label="Valider la série">✓</button>` : ''}
+      ${validExId && _nvAutorise() ? `<button class="set-ok" onclick="pcValiderSerie('${validExId}',${s})" aria-label="Valider la série">✓</button>` : ''}
     </div>`;
   }
   return html;
@@ -1020,7 +1020,7 @@ function renderPcSeancePage() {
         s => _pcEquivLogs[equiv.id + '|' + (_pcSemaine - 1) + '|' + s],
         isReadonly,
         (s, field) => `pcSauverLogEquivalent(${equiv.id},${s},'${field}',this.value)`,
-        undefined,
+        'e' + equiv.id,
         typeof _hxIndice === 'function' ? _hxIndice(equiv.nom, { exclure: 'e' + equiv.id + '|' + _pcSemaine }) : null);
       const equivCommentLog = _pcEquivLogs[equiv.id + '|' + _pcSemaine + '|1'] || {};
       bodyHtml = `
@@ -1130,7 +1130,7 @@ function renderPcSeancePage() {
       ${(_pcAutoEdition() && !isReadonly) ? `<button class="btn-secondary" onclick="pcToggleEdition()" style="margin-bottom:12px;width:100%;">${_pcEditMode ? '✅ Terminer la modification' : '✏️ Modifier cette séance'}</button>` : ''}
       ${rightPanel ? `<div style="margin-bottom:12px;">${rightPanel}</div>` : ''}
       ${exosHtmlFinal}
-      ${!isReadonly ? `<button id="pcValiderSeanceBtn" class="btn-primary" onclick="pcValiderSeance()" style="margin-top:8px;width:100%;">✅ Valider la séance</button>` : ''}
+      ${!isReadonly ? `<button id="pcValiderSeanceBtn" class="btn-primary" onclick="pcValiderSeance()" style="margin-top:8px;width:100%;">${_pcLibelleFin()}</button>` : ''}
       <button class="btn-secondary" onclick="pcRetourSelector()" style="margin-top:8px;width:100%;">← Retour</button>
     </div>
     ${renderNavBar('training')}
@@ -1178,6 +1178,7 @@ const XP_SEANCE_VALIDEE = 10;
 // l'XP séance — une seule fois par jour, dédoublonné via
 // jours[idx].seance_validee (pas un flag localStorage).
 async function pcValiderSeance() {
+  if (_pcSuitValidation() && !(await _pcConfirmerFin())) return;
   const btn = document.getElementById('pcValiderSeanceBtn');
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
@@ -1187,7 +1188,7 @@ async function pcValiderSeance() {
     const jourAuj = jours[idx] || {};
     if (jourAuj.seance_validee) {
       showToast('Tu as déjà validé une séance aujourd\'hui. Reviens demain !', '#f0a500');
-      if (btn) { btn.disabled = false; btn.textContent = '✅ Valider la séance'; }
+      if (btn) { btn.disabled = false; btn.textContent = _pcLibelleFin(); }
       return;
     }
     jours[idx] = { ...jourAuj, training: true, seance_validee: true };
@@ -1205,7 +1206,7 @@ async function pcValiderSeance() {
   } catch(e) {
     showToast('Erreur : ' + e.message, '#c0392b');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '✅ Valider la séance'; }
+    if (btn) { btn.disabled = false; btn.textContent = _pcLibelleFin(); }
   }
 }
 
@@ -1217,8 +1218,8 @@ function _pcFlashSeanceValidee(xpGagne) {
   setTimeout(() => { flash.style.transition = 'opacity .5s'; flash.style.opacity = '0'; setTimeout(() => flash.remove(), 500); }, 2200);
 }
 
-async function pcSauverLog(exerciceId, serie, field, value) {
-  const semaine = _pcSemaine; // capturé ici, jamais relu depuis le global plus tard (le client
+async function pcSauverLog(exerciceId, serie, field, value, sem) {
+  const semaine = sem || _pcSemaine; // capturé ici, jamais relu depuis le global plus tard (le client
   // peut changer de semaine avant que le retry ne s'exécute — voir _pcEnvoyerLogAvecRetry)
   const key = exerciceId + '|' + semaine + '|' + serie;
   const current = _pcLogs[key] || {
@@ -1229,14 +1230,18 @@ async function pcSauverLog(exerciceId, serie, field, value) {
   };
   const parsed = field === 'charge' ? (parseFloat((value + '').replace(',', '.')) || null)
     : field === 'reps'   ? (parseInt(value)   || null)
+    : field === 'valide' ? !!value
     : (value || null);
   // Mise à jour optimiste avant le fetch pour que les appels rapides successifs
   // lisent toujours l'état le plus récent (évite race condition reps/charge)
   _pcLogs[key] = Object.assign({}, current, { [field]: parsed });
-  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire') {
+  const bascule = _pcBasculeAuto(current, field, parsed); // série tapée mais pas encore validée, ou validée puis vidée
+  if (bascule) _pcLogs[key].valide = false;
+  const hist = _pcPourHistorique(current, _pcLogs[key]);
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && hist) {
     const se = _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === exerciceId));
     const ex = se && se.client_programme_exercices.find(e => e.id === exerciceId);
-    if (ex) _hcEnregistrer('prog', 'g' + exerciceId + '|' + semaine, ex.nom, (se.titre || '') + ' · S' + semaine, serie, _pcLogs[key]);
+    if (ex) _hcEnregistrer('prog', 'g' + exerciceId + '|' + semaine, ex.nom, (se.titre || '') + ' · S' + semaine, serie, hist);
   }
   // Persisté en local AVANT toute tentative réseau — si la connexion coupe ou que l'app se
   // ferme avant confirmation serveur, la valeur n'est jamais perdue (rejouée au prochain
@@ -1246,6 +1251,7 @@ async function pcSauverLog(exerciceId, serie, field, value) {
   // Sérialise les requêtes pour cette clé : chaque item lit l'état courant au moment
   // de son exécution, pas au moment de l'enqueue
   _pcSaveQueues[key] = (_pcSaveQueues[key] || Promise.resolve()).then(() => _pcEnvoyerLogAvecRetry(exerciceId, semaine, serie, field, key));
+  if (bascule) return pcSauverLog(exerciceId, serie, 'valide', false, semaine);
   return _pcSaveQueues[key];
 }
 
@@ -1271,6 +1277,7 @@ async function _pcEnvoyerLogAvecRetry(exerciceId, semaine, serie, field, key, at
       if (log.reps        != null) body.reps        = log.reps;
       if (log.rir         != null) body.rir         = log.rir;
       if (log.commentaire != null) body.commentaire = log.commentaire;
+      if (log.valide      != null) body.valide      = log.valide;
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/client_programme_logs?on_conflict=client_programme_exercice_id,semaine,numero_serie`,
         { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation,resolution=merge-duplicates' }), body: JSON.stringify(body) }
@@ -1294,8 +1301,8 @@ async function pcSauverCommentaire(exerciceId, value) {
 
 // Copie exacte du pattern anti-race-condition de pcSauverLog, juste vers la
 // table dédiée aux exercices équivalents (clé equivalentId au lieu de exerciceId).
-async function pcSauverLogEquivalent(equivalentId, serie, field, value) {
-  const semaine = _pcSemaine;
+async function pcSauverLogEquivalent(equivalentId, serie, field, value, sem) {
+  const semaine = sem || _pcSemaine;
   const key = equivalentId + '|' + semaine + '|' + serie;
   const current = _pcEquivLogs[key] || {
     equivalent_id: equivalentId,
@@ -1305,16 +1312,21 @@ async function pcSauverLogEquivalent(equivalentId, serie, field, value) {
   };
   const parsed = field === 'charge' ? (parseFloat((value + '').replace(',', '.')) || null)
     : field === 'reps'   ? (parseInt(value)   || null)
+    : field === 'valide' ? !!value
     : (value || null);
   _pcEquivLogs[key] = Object.assign({}, current, { [field]: parsed });
-  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire') {
+  const bascule = _pcBasculeAuto(current, field, parsed); // série tapée mais pas encore validée, ou validée puis vidée
+  if (bascule) _pcEquivLogs[key].valide = false;
+  const hist = _pcPourHistorique(current, _pcEquivLogs[key]);
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && hist) {
     const eq = Object.values(_pcEquivalents).find(e => e.id === equivalentId);
     const se = eq && _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === eq.programme_exercice_id));
-    if (eq) _hcEnregistrer('equiv', 'e' + equivalentId + '|' + semaine, eq.nom, se ? (se.titre || '') + ' · S' + semaine : '', serie, _pcEquivLogs[key]);
+    if (eq) _hcEnregistrer('equiv', 'e' + equivalentId + '|' + semaine, eq.nom, se ? (se.titre || '') + ' · S' + semaine : '', serie, hist);
   }
   _pcOfflineUpsert({ kind:'log_equiv', id: equivalentId, semaine, serie, field, value: parsed });
 
   _pcEquivSaveQueues[key] = (_pcEquivSaveQueues[key] || Promise.resolve()).then(() => _pcEnvoyerLogEquivAvecRetry(equivalentId, semaine, serie, field, key));
+  if (bascule) return pcSauverLogEquivalent(equivalentId, serie, 'valide', false, semaine);
   return _pcEquivSaveQueues[key];
 }
 
@@ -1336,6 +1348,7 @@ async function _pcEnvoyerLogEquivAvecRetry(equivalentId, semaine, serie, field, 
       if (log.reps        != null) body.reps        = log.reps;
       if (log.rir         != null) body.rir         = log.rir;
       if (log.commentaire != null) body.commentaire = log.commentaire;
+      if (log.valide      != null) body.valide      = log.valide;
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/client_programme_logs_equivalents?on_conflict=equivalent_id,semaine,numero_serie`,
         { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation,resolution=merge-duplicates' }), body: JSON.stringify(body) }
@@ -1379,7 +1392,7 @@ function renderPcSuiviPage() {
     const parts = key.split('|');
     const exId = parseInt(parts[0]), sem = parseInt(parts[1]);
     const charge = parseFloat(l.charge);
-    if (isNaN(charge) || charge <= 0) return;
+    if (isNaN(charge) || charge <= 0 || !_pcCompte(l)) return;
     const bi = blocs.findIndex(b => (b.client_programme_seances||[]).some(s => (s.client_programme_exercices||[]).some(ex => ex.id === exId)));
     if (bi < 0) return;
     const globalSem = sem + (blocOffset[bi] || 0);
@@ -1685,10 +1698,44 @@ function pcStopChrono() {
 
 
 // ── Validation de série + niveaux par muscle en direct (test : comptes autorisés par _nvAutorise) ──
-// Séries validées : stockées en local (par client), sans effet sur les données du coach.
+// Séries validées : enregistrées avec la série (colonne valide, sql/2026-12-25_series_validees_programme.sql) pour les comptes de
+// NV_SERIES_VALIDEES_COMPTES. valide null = ancienne série → compte. false = remplie mais pas validée → ne compte nulle part.
+// Tant que la colonne n'existe pas (ou autre compte) : simple repère vert gardé sur le téléphone, comme avant.
+let _pcValideCol = false; // la colonne existe-t-elle ? (vérifié au chargement du programme)
+const _pcSuitValidation = () => typeof NV_SERIES_VALIDEES_COMPTES !== 'undefined' && NV_SERIES_VALIDEES_COMPTES.includes(getClient());
+const _pcValideActif = () => _pcValideCol && _pcSuitValidation();
+const _pcCompte = log => !log || log.valide !== false;
+const _pcLibelleFin = () => _pcSuitValidation() ? '✅ Terminer la séance' : '✅ Valider la séance';
+async function _pcSonderValide() {
+  if (!_pcSuitValidation() || _pcValideCol) return;
+  try {
+    if (localStorage.getItem('at_pc_valide_col')) { _pcValideCol = true; return; }
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/client_programme_logs_equivalents?select=valide&limit=1`, { headers: supaHeaders() });
+    if (r.ok) { _pcValideCol = true; localStorage.setItem('at_pc_valide_col', '1'); }
+  } catch (e) {}
+}
+// Faut-il passer la série en « pas validée » ? Oui à la première saisie d'une série vide, et si une série validée perd ses reps.
+function _pcBasculeAuto(avant, field, valeur) {
+  if (!_pcValideActif() || (field !== 'charge' && field !== 'reps' && field !== 'rir')) return false;
+  if (avant.valide === true) return field === 'reps' && valeur == null;
+  return avant.valide == null && avant.charge == null && avant.reps == null && avant.rir == null && valeur != null;
+}
+// Ligne à écrire dans l'historique des charges : la série si elle compte, une ligne vidée si elle vient de cesser de compter, sinon rien.
+function _pcPourHistorique(avant, apres) {
+  if (_pcCompte(apres)) return apres;
+  return _pcCompte(avant) && avant.reps != null ? Object.assign({}, apres, { charge: null, reps: null, rir: null }) : null;
+}
 const _PC_VALID_KEY = () => 'at_pc_valid_' + (S.client || '');
 function _pcValidSet() { try { return JSON.parse(localStorage.getItem(_PC_VALID_KEY()) || '{}'); } catch (e) { return {}; } }
-function _pcSerieValidee(exId, sem, s) { return !!_pcValidSet()[exId + '|' + sem + '|' + s]; }
+function _pcSerieValidee(exId, sem, s) {
+  const log = _pcLogDe(exId, sem, s);
+  return log && log.valide != null && _pcSuitValidation() ? log.valide : !!_pcValidSet()[exId + '|' + sem + '|' + s];
+}
+// exId = id de l'exercice prévu, ou 'e' + id de l'exercice équivalent
+function _pcLogDe(exId, sem, s) {
+  exId = String(exId);
+  return exId[0] === 'e' ? _pcEquivLogs[exId.slice(1) + '|' + sem + '|' + s] : _pcLogs[exId + '|' + sem + '|' + s];
+}
 let _pcNvData = null, _pcNvPromise = null;
 function _pcNvCharger() {
   if (!_pcNvPromise && typeof nvChargerClient === 'function') _pcNvPromise = nvChargerClient(S.client).then(d => (_pcNvData = d)).catch(() => { _pcNvPromise = null; return null; });
@@ -1709,18 +1756,104 @@ function _pcToastNv(html, long) {
 }
 async function pcValiderSerie(exId, s) {
   if (typeof nvHaptic === 'function') nvHaptic('tick'); // dans le geste du doigt : seul moment où iOS accepte le retour haptique à coup sûr
+  exId = String(exId);
+  const equiv = exId[0] === 'e', id = parseInt(equiv ? exId.slice(1) : exId);
   const sem = _pcSemaine, key = exId + '|' + sem + '|' + s;
   const set = _pcValidSet(), row = document.getElementById(`pcrow-${exId}-${sem}-${s}`);
-  if (set[key]) { delete set[key]; try { localStorage.setItem(_PC_VALID_KEY(), JSON.stringify(set)); } catch (e) {} if (row) row.classList.remove('valide'); return; }
-  const log = _pcLogs[key] || {};
-  if (!(parseFloat(log.charge) > 0) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
-  set[key] = 1; try { localStorage.setItem(_PC_VALID_KEY(), JSON.stringify(set)); } catch (e) {}
-  if (row) row.classList.add('valide');
+  const sauver = (field, v) => equiv ? pcSauverLogEquivalent(id, s, field, v, sem) : pcSauverLog(id, s, field, v, sem);
+  const local = on => { if (on) set[key] = 1; else delete set[key]; try { localStorage.setItem(_PC_VALID_KEY(), JSON.stringify(set)); } catch (e) {} if (row) row.classList.toggle('valide', on); };
+  if (_pcSerieValidee(exId, sem, s)) {
+    local(false);
+    if (_pcValideActif()) { sauver('valide', false); if (!equiv && _pcNvData) _pcNvPoser(id, sem, s, null); }
+    return;
+  }
+  let log = _pcLogDe(exId, sem, s) || {};
+  if (_pcSuitValidation()) {
+    // Cases vides avec les valeurs de la dernière fois en grisé : valider = « j'ai refait pareil »
+    const h = _pcIndiceSerie(exId, sem, s), inputs = row ? row.querySelectorAll('input') : [];
+    ['reps', 'charge'].forEach((f, i) => {
+      if (log[f] != null || !h || !(h[f] > 0) || (inputs[i] && inputs[i].value.trim() !== '')) return;
+      sauver(f, h[f]); if (inputs[i]) inputs[i].value = h[f];
+    });
+    log = _pcLogDe(exId, sem, s) || {};
+    if (!(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne au moins les reps avant de valider.'); return; }
+    // Pas de kg : demandé une seconde fois, pour les exos au poids du corps
+    if (!(parseFloat(log.charge) > 0) && !(inputs[1] && inputs[1].value.trim() === '0') && _pcSansKg !== key) {
+      _pcSansKg = key; _pcToastNv('Pas de kg sur cette série. Au poids du corps ? Appuie encore sur ✓.', true); return;
+    }
+    _pcSansKg = null;
+  } else if (!(parseFloat(log.charge) > 0) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
+  local(true);
+  if (_pcValideActif()) sauver('valide', true);
+  if (equiv || !(parseFloat(log.charge) > 0)) { _pcToastNv('✓ Série validée'); return; } // les équivalents n'alimentent pas les niveaux
   const d = await _pcNvCharger(); if (!d) return;
   const calc = () => nvCalculer(d, null, d.poids, d.sexe);
-  _pcNvPoser(exId, sem, s, null); const avant = calc();
-  _pcNvPoser(exId, sem, s, log); const apres = calc();
+  _pcNvPoser(id, sem, s, null); const avant = calc();
+  _pcNvPoser(id, sem, s, log); const apres = calc();
   _pcNvAnnoncer(avant, apres);
+}
+let _pcSansKg = null;
+function _pcIndiceSerie(exId, sem, s) {
+  if (typeof _hxIndice !== 'function') return null;
+  const equiv = exId[0] === 'e', id = parseInt(equiv ? exId.slice(1) : exId);
+  const ex = equiv ? Object.values(_pcEquivalents).find(e => e.id === id) : _pcAllSeances().flatMap(x => x.client_programme_exercices || []).find(e => e.id === id);
+  return ex ? _hxIndice(ex.nom, { exclure: (equiv ? '' : 'g') + exId + '|' + sem })(s) : null;
+}
+
+// ── Terminer la séance : prévenir si des séries ne sont pas validées ──
+// Une série est faite si elle est validée sur l'exercice prévu OU sur son équivalent.
+function _pcBilanSeries() {
+  const seance = _pcAllSeances().find(x => x.id === _pcSeanceId), sem = _pcSemaine;
+  const exos = [], restantes = []; let faites = 0, total = 0;
+  ((seance && seance.client_programme_exercices) || []).forEach(ex => {
+    const nb = parseInt(ex.series) || 3, eq = _pcEquivalents[ex.id]; let ok = 0;
+    for (let s = 1; s <= nb; s++) {
+      const ids = [String(ex.id)].concat(eq ? ['e' + eq.id] : []);
+      if (ids.some(id => _pcSerieValidee(id, sem, s))) ok++;
+      ids.forEach(id => { const l = _pcLogDe(id, sem, s); if (l && l.reps != null && !_pcSerieValidee(id, sem, s)) restantes.push({ id, s, log: l }); });
+    }
+    faites += ok; total += nb;
+    if (ok < nb) exos.push({ nom: ex.nom, ok, nb });
+  });
+  return { exos, restantes, faites, total, sem };
+}
+async function _pcConfirmerFin() {
+  if (document.getElementById('pcFinOverlay')) return false;
+  const b = _pcBilanSeries();
+  if (b.exos.length && !(await _pcFenetreFin(b))) return false;
+  // Séries remplies d'avance ou jamais validées : elles cessent de compter. Si rien n'est validé dans la séance, on ne touche pas
+  // aux anciennes séries (valide null) : elles datent d'avant la validation.
+  if (_pcValideActif() && b.faites) b.restantes.filter(r => r.log.valide == null).forEach(r => {
+    const equiv = r.id[0] === 'e', id = parseInt(equiv ? r.id.slice(1) : r.id);
+    if (equiv) pcSauverLogEquivalent(id, r.s, 'valide', false, b.sem);
+    else { pcSauverLog(id, r.s, 'valide', false, b.sem); if (_pcNvData) _pcNvPoser(id, b.sem, r.s, null); }
+  });
+  return true;
+}
+function _pcFenetreFin(b) {
+  return new Promise(resolve => {
+    const sansCompter = _pcValideActif() ? b.restantes.filter(r => r.log.valide === false || b.faites).length : 0;
+    const overlay = document.createElement('div');
+    overlay.id = 'pcFinOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;';
+    overlay.innerHTML = `
+      <div style="background:#151a28;border-radius:18px;width:100%;max-width:420px;max-height:80vh;display:flex;flex-direction:column;padding:18px;box-sizing:border-box;">
+        <div style="font-size:16px;font-weight:700;color:#fff;">⚠️ Toutes les séries n'ont pas été validées</div>
+        <div style="font-size:13px;color:#8892a4;margin-top:6px;">${b.faites} série${b.faites > 1 ? 's' : ''} validée${b.faites > 1 ? 's' : ''} sur ${b.total}.${sansCompter ? ` ${sansCompter > 1 ? sansCompter + ' séries remplies mais pas validées ne compteront pas' : '1 série remplie mais pas validée ne comptera pas'} dans ta progression.` : ''}</div>
+        <div style="overflow-y:auto;margin:12px 0;">${b.exos.map(e => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #1e2235;font-size:14px;color:#e8eaf0;"><span>${esc(e.nom)}</span><span style="color:#f0a500;white-space:nowrap;">${e.ok}/${e.nb}</span></div>`).join('')}</div>
+        <div style="font-size:14px;color:#e8eaf0;margin-bottom:12px;">Tu veux quand même terminer ta séance ?</div>
+        <div style="display:flex;gap:8px;">
+          <button data-fin="0" class="btn-secondary" style="flex:1;">Retour</button>
+          <button data-fin="1" class="btn-primary" style="flex:1;">Terminer</button>
+        </div>
+      </div>`;
+    overlay.addEventListener('click', e => {
+      const bt = e.target.closest && e.target.closest('[data-fin]');
+      if (!bt && e.target !== overlay) return;
+      overlay.remove(); resolve(!!bt && bt.dataset.fin === '1');
+    });
+    document.body.appendChild(overlay);
+  });
 }
 
 // Nouveaux records (meilleur 1RM estimé battu sur un exercice déjà pratiqué) entre deux calculs de niveaux.

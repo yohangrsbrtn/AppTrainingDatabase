@@ -5,6 +5,8 @@
 // Non enregistrée, elle reste dans l'historique, d'où on peut l'enregistrer après coup.
 // L'ancien journal perso (client_seances_perso / client_logs_perso) est relu en lecture seule dans l'historique.
 // Brouillon gardé en local (rien de perdu sans réseau) ; enregistré en base seulement à « Terminer ».
+// Séance oubliée sans « Terminer » : ses séries validées ne se perdent jamais toutes seules. L'accueil propose de la reprendre ou
+// de la terminer plus tard (à SA date) ; refaire une autre séance la range d'abord dans l'historique (_slFinaliser).
 // Terminer = séance du jour comptée (même mécanique que pcValiderSeance) + entrée dans l'historique.
 // Tables : sql/2026-11-04_seances_libres.sql
 let _slSub = 'historique'; // 'historique' (accueil du module) | 'seance' | 'progression'
@@ -19,6 +21,9 @@ function _slAccesAutorise() { return typeof _nvAutorise === 'function' && _nvAut
 function slOuvrir() { _slEditId = null; _slHisto = null; _slToutVoir = false; _hxInvalider(); return slOuvrirHisto(); }
 // Brouillon du jour réellement commencé (un brouillon vide ne compte pas)
 function _slEnCours() { const d = _slEditId ? null : _slDraft(); return d && ((d.exos || []).length || d.nom || d.com) ? d : null; }
+const _slNbOk = d => ((d && d.exos) || []).reduce((n, ex) => n + (ex.series || []).filter(x => x.ok).length, 0);
+const _slPl = n => n + ' série' + (n > 1 ? 's' : '') + ' validée' + (n > 1 ? 's' : '');
+const _slJJMM = date => String(date || '').split('-').reverse().slice(0, 2).join('/');
 async function slCreer() {
   _slEditId = null;
   if (!_slEnCours()) {
@@ -126,7 +131,7 @@ function _slRenderSeance() {
   return `<div id="app"><div class="page">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slRetour()" style="width:auto;padding:8px 12px;">←</button>
-      <div style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance'}</div>
+      <div style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance' + (d.date && d.date !== _slIso() ? ' du ' + _slJJMM(d.date) : '')}</div>
       <button class="btn-secondary" onclick="slGarder()" aria-pressed="${garde}" style="width:auto;padding:8px 12px;font-size:13px;flex-shrink:0;${garde ? 'color:#1D9E75;' : ''}">${garde ? '★ Enregistrée' : '☆ Enregistrer la séance'}</button>
     </div>
     ${_salBandeau(d)}
@@ -174,7 +179,8 @@ function slSupprimerExo(i) { if (!confirm('Retirer cet exercice ?')) return; con
 function slValiderSerie(i, j) {
   const d = _slDraft(), s = d.exos[i].series[j];
   if (!s.ok && (!(s.charge > 0) || !(s.reps > 0))) { showToast('Renseigne les reps et les kg avant de valider.', '#f0a500'); return; }
-  s.ok = !s.ok; _slSave(d); setPage('seance-libre');
+  s.ok = !s.ok; if (s.ok) d.fin = Date.now(); // heure de la dernière série validée = vraie fin si « Terminer » est oublié
+  _slSave(d); setPage('seance-libre');
   if (s.ok && !_slEditId) _slNiveaux(d, i, j);
 }
 // XP par muscle : compare les niveaux avec / sans cette série (séries déjà validées de la séance incluses)
@@ -221,7 +227,8 @@ function slChoisirExo(id) {
 }
 function slAbandonner() {
   if (_slEditId) { if (!confirm('Annuler les modifications ?')) return; _slSave(null); _slEditId = null; slOuvrirHisto(); return; }
-  if (!confirm('Abandonner cette séance ? Rien ne sera enregistré.')) return;
+  const nb = _slNbOk(_slDraft());
+  if (!confirm(nb ? 'Abandonner et effacer cette séance ? Tu perds ' + (nb > 1 ? 'tes ' : 'ta ') + _slPl(nb) + '. Pour ' + (nb > 1 ? 'les' : 'la') + ' garder, choisis « Terminer la séance ».' : 'Abandonner cette séance ? Rien ne sera enregistré.')) return;
   _slSave(null); slRetour();
 }
 
@@ -274,17 +281,62 @@ async function slEnregistrerModif() {
   }
 }
 
-async function slTerminer() {
-  const d = _slDraft(); if (!d) return;
-  const btn = document.getElementById('slFinBtn'); if (btn) { btn.disabled = true; btn.textContent = '...'; }
+// Durée : jusqu'à maintenant, ou jusqu'à la dernière série validée si « Terminer » arrive bien après. Incohérente (> 5 h) = non notée.
+function _slDuree(d) {
+  const fin = d.fin && Date.now() - d.fin > 30 * 60000 ? d.fin : Date.now();
+  const min = Math.max(1, Math.round((fin - d.debut) / 60000));
+  return min <= 300 ? min : null;
+}
+// Séance comptée une fois par jour, sur le jour où elle a été faite — mêmes règles que pcValiderSeance
+async function _slCompterJour(clientId, date) {
   try {
-    const clientId = getClient();
-    const nom = _slNomFinal(d);
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation' }),
-      body: JSON.stringify(Object.assign({ client_id: clientId, nom, date: d.date, duree_min: Math.max(1, Math.round((Date.now() - d.debut) / 60000)) }, d.com ? { commentaire: d.com } : {}, _salAutorise() && d.salle != null ? { salle_id: d.salle } : {})) });
-    if (!res.ok) throw new Error('enregistrement impossible (SQL exécuté ?)');
-    const sid = (await res.json())[0].id;
-    // Récap : niveaux avant / après cette séance (calculé ici, le DB ne contient pas encore la séance dans le cache)
+    let id, jours, idx;
+    if (date === _slIso()) { ({ id, jours } = await _supaBilanNonEnvoye(clientId)); idx = _jourIdxAujourdhui(); }
+    else {
+      const { row, jourBilanNom } = await _supaGetOrCreateBilanCourant(clientId), jour = new Date(date + 'T12:00:00');
+      if (_bilanWeekBounds(jourBilanNom, jour).debut.getTime() !== _bilanWeekBounds(jourBilanNom, new Date(row.created_at)).debut.getTime())
+        return { xp: 0, msg: 'Séance du ' + _slJJMM(date) + ' enregistrée. Sa semaine est passée : non comptée dans le suivi hebdo.' };
+      id = row.id; jours = row.jours || []; idx = (jour.getDay() + 6) % 7;
+    }
+    const j = jours[idx] || {};
+    if (j.seance_validee) return { xp: 0, msg: 'Séance enregistrée (la séance du jour était déjà comptée).' };
+    jours[idx] = { ...j, training: true, seance_validee: true };
+    if (await _supaPatchJoursBilan(id, jours)) return { xp: await _supaIncrementerXpTotal(clientId, XP_SEANCE_VALIDEE), msg: '' };
+    return { xp: 0, msg: 'Séance enregistrée, mais bilan déjà envoyé : non comptée dans le suivi hebdo.' };
+  } catch (e) { return { xp: 0, msg: 'Séance enregistrée, comptage du jour impossible.' }; }
+}
+// Range le brouillon dans l'historique (séries validées seulement). En cas d'échec : erreur, et le brouillon reste intact.
+async function _slFinaliser(d) {
+  const clientId = getClient(), url = `${SUPABASE_URL}/rest/v1/client_seances_libres`;
+  if (_slGarde(d) && _slSansNom(d.nom) && typeof _pcChargerExercicesLib === 'function') { try { await _pcChargerExercicesLib(); } catch (e) {} }
+  const nom = _slNomFinal(d);
+  const res = await fetch(url, { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation' }),
+    body: JSON.stringify(Object.assign({ client_id: clientId, nom, date: d.date, duree_min: _slDuree(d) }, d.com ? { commentaire: d.com } : {}, _salAutorise() && d.salle != null ? { salle_id: d.salle } : {})) });
+  if (!res.ok) throw new Error('enregistrement impossible, réessaie');
+  const sid = (await res.json())[0].id;
+  const rows = [];
+  d.exos.forEach((ex, i) => ex.series.forEach((s, j) => { if (s.ok) rows.push(Object.assign({ seance_id: sid, exercice_id: ex.exId, exercice_nom: ex.nom, ordre_exo: i, numero_serie: j + 1, charge: s.charge, reps: s.reps, rir: s.rir, valide: true, commentaire: (ex.com && !rows.some(r => r.ordre_exo === i)) ? ex.com : null })); }));
+  try {
+    const r2 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(rows) });
+    if (!r2.ok) throw new Error('séries non enregistrées — ' + (await r2.text()).slice(0, 160));
+  } catch (e) {
+    try { await fetch(`${url}?id=eq.${sid}`, { method: 'DELETE', headers: supaHeaders() }); } catch (e2) {} // pas de séance vide dans l'historique
+    throw e;
+  }
+  localStorage.removeItem('at_sl_draft_' + (S.client || '')); // tout est en base : le brouillon ne doit plus pouvoir être renvoyé
+  await _hcRemplacerLibre(sid, rows, d.date, nom, d.salle);
+  const compte = await _slCompterJour(clientId, d.date);
+  if (typeof rafraichirProgressionEtDeblocages === 'function') rafraichirProgressionEtDeblocages();
+  _hxInvalider(); if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
+  return compte;
+}
+let _slEnvoi = false; // un seul enregistrement à la fois (double appui)
+async function slTerminer() {
+  const d = _slEnCours(); if (!d || _slEnvoi || !_slNbOk(d)) return;
+  _slEnvoi = true;
+  const btn = document.getElementById('slFinBtn'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    // Récap : niveaux avant / après cette séance (calculé avant l'écriture en base)
     let recap = null;
     try {
       const nv = await _pcNvCharger();
@@ -297,33 +349,15 @@ async function slTerminer() {
         if (muscles.length || records.length) recap = { muscles, records };
       }
     } catch (e) {}
-    const rows = [];
-    d.exos.forEach((ex, i) => ex.series.forEach((s, j) => { if (s.ok) rows.push(Object.assign({ seance_id: sid, exercice_id: ex.exId, exercice_nom: ex.nom, ordre_exo: i, numero_serie: j + 1, charge: s.charge, reps: s.reps, rir: s.rir, valide: true, commentaire: (ex.com && !rows.some(r => r.ordre_exo === i)) ? ex.com : null })); }));
-    const r2 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(rows) });
-    if (r2.ok) _hcRemplacerLibre(sid, rows, d.date, nom, d.salle);
-    if (!r2.ok) { const txt = await r2.text(); try { await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'DELETE', headers: supaHeaders() }); } catch (e) {} throw new Error('séries non enregistrées — ' + txt.slice(0, 160)); }
-    // Séance du jour comptée (une fois par jour) — mêmes règles que pcValiderSeance
-    let xp = 0, msg = '';
-    try {
-      const { id, jours } = await _supaBilanNonEnvoye(clientId);
-      const idx = _jourIdxAujourdhui(), j = jours[idx] || {};
-      if (j.seance_validee) msg = 'Séance enregistrée (la séance du jour était déjà comptée).';
-      else {
-        jours[idx] = { ...j, training: true, seance_validee: true };
-        if (await _supaPatchJoursBilan(id, jours)) xp = await _supaIncrementerXpTotal(clientId, XP_SEANCE_VALIDEE);
-        else msg = 'Séance enregistrée, mais bilan déjà envoyé : non comptée dans le suivi hebdo.';
-      }
-    } catch (e) { msg = 'Séance enregistrée, comptage du jour impossible.'; }
-    _slSave(null);
-    if (typeof rafraichirProgressionEtDeblocages === 'function') rafraichirProgressionEtDeblocages();
-    _slHisto = null; _hxInvalider(); if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
+    const { xp, msg } = await _slFinaliser(d);
+    _slHisto = null;
     await slOuvrirHisto(); // le flash est ajouté APRÈS le changement de page (setPage remplace tout le body)
     if (msg) showToast(msg, '#f0a500'); else if (typeof _pcFlashSeanceValidee === 'function') _pcFlashSeanceValidee(xp);
     if (recap && typeof nvAnimRecap === 'function') setTimeout(() => nvAnimRecap(recap), msg ? 300 : 2600);
   } catch (e) {
-    showToast('Erreur : ' + e.message, '#c0392b');
-    if (btn) { btn.disabled = false; btn.textContent = '✅ Terminer la séance'; }
-  }
+    showToast('Erreur : ' + e.message + '. Tes séries sont gardées.', '#c0392b');
+    if (btn) { btn.disabled = false; btn.textContent = txt; }
+  } finally { _slEnvoi = false; }
 }
 
 async function slOuvrirHisto() {
@@ -367,8 +401,17 @@ function slVoirTout() { _slToutVoir = true; setPage('seance-libre'); }
 async function slRefaire(id) {
   const src = (_slHisto || []).find(x => String(x.id) === String(id)); if (!src) return;
   _slEditId = null;
-  if (_slEnCours() && !confirm('Tu as une séance en cours. La remplacer par celle-ci ?')) return;
+  if (_slEnvoi) return;
+  const cours = _slEnCours(), nb = _slNbOk(cours);
+  if (cours && !confirm(nb ? 'Tu as une séance en cours avec ' + _slPl(nb) + '. Elle sera rangée dans ton historique, puis celle-ci commence.' : 'Tu as une séance en cours, sans série validée. La remplacer par celle-ci ?')) return;
   const salle = await _salPourNouvelle(); if (salle === undefined) return;
+  _slEditId = null;
+  if (nb) {
+    _slEnvoi = true;
+    try { const { msg } = await _slFinaliser(cours); showToast(msg || '✅ Séance précédente rangée dans l\'historique', msg ? '#f0a500' : '#1D9E75'); }
+    catch (e) { showToast('Séance en cours non enregistrée (' + e.message + '). Elle est gardée, réessaie.', '#c0392b'); return; }
+    finally { _slEnvoi = false; }
+  }
   if (salle != null && _salActif()) await _hxCharger();
   _slEditId = null;
   const parExo = {};
@@ -389,7 +432,7 @@ async function slSupprimerHisto(id) {
   slOuvrirHisto();
 }
 function _slRenderHisto() {
-  const cours = _slEnCours(), histo = _slHisto || [];
+  const cours = _slEnCours(), nbCours = _slNbOk(cours), histo = _slHisto || [];
   const titre = x => `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px;">${x}</div>`;
   const refaire = _slARefaire().map(({ s, fois }) => {
     const nb = new Set((s.client_seances_libres_series || []).map(x => x.ordre_exo)).size;
@@ -425,6 +468,8 @@ function _slRenderHisto() {
       <button class="btn-secondary" onclick="slOuvrirProgression()" aria-label="Progression par exercice" style="width:auto;padding:8px 12px;">📈</button></div>
     ${_salAutorise() ? `<button onclick="slOuvrirSalles()" style="width:100%;margin-bottom:8px;background:none;border:none;color:#378ADD;font-size:13px;cursor:pointer;text-align:right;">🏋️ Mes salles${_salActif() ? ' (' + _salListe().length + ')' : ''}</button>` : ''}
     <button class="btn-primary" onclick="slCreer()" style="width:100%;">${cours ? '▶️ Reprendre ma séance en cours' + (_slGarde(cours) ? ' · ' + esc(_slNomFinal(cours)) : '') : '➕ Créer une séance'}</button>
+    ${cours ? `<div style="font-size:12px;color:var(--muted);text-align:center;margin-top:6px;">${cours.date === _slIso() ? 'Commencée aujourd\'hui' : 'Commencée le ' + _slJJMM(cours.date)} · ${nbCours ? _slPl(nbCours) + ', rien n\'est perdu' : 'aucune série validée'}</div>` : ''}
+    ${nbCours ? `<button class="btn-secondary" id="slFinBtn" onclick="slTerminer()" style="width:100%;margin-top:8px;">✅ La terminer et garder ${nbCours > 1 ? 'mes ' + nbCours + ' séries' : 'ma série'}</button>` : ''}
     ${_slErreur ? `<div class="card" style="padding:12px;margin-top:12px;font-size:13px;">Impossible de charger tes séances. Vérifie ta connexion.<button class="btn-secondary" onclick="slOuvrirHisto()" style="margin-top:8px;width:100%;">Réessayer</button></div>` : ''}
     ${_slHisto === null ? '<div class="spinner" style="margin:30px auto;"></div>' : `
       ${refaire ? titre('Mes séances enregistrées') + refaire : ''}
