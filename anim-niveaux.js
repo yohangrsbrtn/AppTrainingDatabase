@@ -33,7 +33,56 @@ function _nvaStyle() {
   @keyframes nvaUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   @keyframes nvaPart{0%{transform:translate(0,0) rotate(0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(.3);opacity:0}}
   @keyframes nvaToast{0%{opacity:0;transform:translate(-50%,-24px) scale(.92)}10%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
-  @keyframes nvaFlash{0%{filter:brightness(1)}40%{filter:brightness(2.2) drop-shadow(0 0 10px var(--c))}100%{filter:brightness(1)}}`;
+  @keyframes nvaFlash{0%{filter:brightness(1)}40%{filter:brightness(2.2) drop-shadow(0 0 10px var(--c))}100%{filter:brightness(1)}}
+  /* Fin de séance et carte de série : aplats, sans lueur ni dégradé, clair ou sombre selon le thème */
+  .nva-fin,.nva-serie{--f:#12141c;--k:#1f2330;--l:#323849;--t:#f5f6fb;--m:#a3abbe;--v:#2fb457;--vb:#1f8a40;color:var(--t);font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;box-sizing:border-box}
+  html[data-theme="light"] .nva-fin,html[data-theme="light"] .nva-serie{--f:#fafaff;--k:#eff0fa;--l:#d6d8ea;--t:#0c0f1c;--m:#646a82;--v:#2fb457;--vb:#1f8a40}
+  .nva-fin{position:fixed;inset:0;z-index:100001;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--f);overflow:hidden;padding:calc(env(safe-area-inset-top) + 58px) 18px calc(env(safe-area-inset-bottom) + 20px);animation:nvaFade .25s ease both;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  .nva-fin.out{animation:nvaFadeOut .28s ease both}
+  .nva-fin .segs{position:absolute;left:18px;right:18px;top:calc(env(safe-area-inset-top) + 14px);display:flex;gap:5px;z-index:2}
+  .nva-fin .segs>i{flex:1;height:6px;border-radius:3px;background:var(--l);transition:background .3s}
+  .nva-fin .passer{position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 24px);background:none;border:0;color:var(--m);font:600 15px inherit;font-family:inherit;padding:12px;z-index:2}
+  .nva-fin .scene{width:100%;display:flex;justify-content:center;min-height:0;position:relative;z-index:1}
+  .nva-fin.recap{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 24px)} .nva-fin.recap .scene{flex:1} .nva-fin.recap .segs{display:none}
+  .nva-carte{width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;animation:nvaGlisse .34s cubic-bezier(.2,1.1,.4,1) both}
+  .nva-carte .ex{font-size:26px;font-weight:800;line-height:1.18;max-width:340px}
+  .nva-carte .det{font-size:15px;font-weight:500;color:var(--m);margin-top:7px}
+  .nva-carte .ecu{width:min(48vw,190px);margin:26px 0 16px;animation:nvaPop .5s cubic-bezier(.2,1.4,.4,1) .06s both}
+  .nva-carte .ecu.pop{animation:nvaPalier .6s cubic-bezier(.2,1.4,.4,1) both}
+  .nva-carte .rg{font-size:30px;font-weight:800}
+  .nva-carte .msg{min-height:22px;margin-top:3px;font-size:16px;font-weight:700;color:var(--m)}
+  .nva-piste{height:20px;background:var(--l);border-radius:10px;overflow:hidden}
+  .nva-piste>i{display:block;position:relative;height:100%;width:0;min-width:22px;border-radius:10px;background:var(--c)}
+  .nva-piste>i::after{content:'';position:absolute;left:8px;right:8px;top:22%;height:22%;border-radius:4px;background:rgba(255,255,255,.38)}
+  .nva-carte .nva-piste{width:min(80vw,330px);margin-top:16px}
+  .nva-carte .sous{width:min(80vw,330px);display:flex;justify-content:space-between;font-size:13.5px;font-weight:600;color:var(--m);margin-top:8px}
+  .nva-puce{margin-top:18px;padding:9px 16px;border-radius:12px;background:#ffc93c;color:#3a2a00;font-size:15px;font-weight:800;animation:nvaPop .45s cubic-bezier(.2,1.4,.4,1) .5s both}
+  .nva-chiffres{display:flex;gap:10px;margin-top:28px} .nva-chiffres div{background:var(--k);border-radius:16px;padding:14px 16px;min-width:74px} .nva-chiffres b{display:block;font-size:26px;font-weight:800} .nva-chiffres span{font-size:13px;color:var(--m)}
+  .nva-bilan{width:100%;max-width:440px;display:flex;flex-direction:column;animation:nvaGlisse .34s ease both}
+  .nva-bilan h2{font-size:28px;font-weight:800;margin:0;text-align:center} .nva-bilan .res{font-size:15px;font-weight:600;color:var(--m);margin-top:5px;text-align:center;text-wrap:balance} .nva-bilan .note{font-size:13.5px;color:var(--m);margin-top:6px;text-align:center}
+  .nva-bilan .liste{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:18px 0 14px;min-height:0}
+  .nva-bilan .grp{font-size:15px;font-weight:700;color:var(--m);margin:18px 2px 8px}
+  .nva-bilan .lg{display:flex;align-items:stretch;min-height:86px;margin-bottom:10px;background:var(--k);border-radius:18px;overflow:hidden;animation:nvaUp .32s ease both}
+  .nva-bilan .lg .tx{flex:1;min-width:0;padding:12px 4px 12px 14px;display:flex;flex-direction:column;justify-content:center} .nva-bilan .lg .nm{font-size:16px;font-weight:700;line-height:1.2} .nva-bilan .lg .nva-piste{height:13px;margin:8px 0 6px} .nva-bilan .lg .pl{font-size:13px;font-weight:600;color:var(--m)}
+  .nva-bilan .lg .mini{width:58px;flex-shrink:0;align-self:center;margin:0 12px 0 8px}
+  .nva-bilan .ok{background:var(--v);color:#fff;border:0;border-bottom:5px solid var(--vb);border-radius:18px;padding:16px;font-size:18px;font-weight:800;font-family:inherit;flex-shrink:0} .nva-bilan .ok:active{border-bottom-width:1px;margin-top:4px}
+  .nva-serie{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);max-width:440px;margin:0 auto;z-index:99998;display:flex;align-items:center;gap:13px;padding:12px 14px;background:var(--k);border-radius:18px;box-shadow:0 6px 20px rgba(0,0,0,.28);animation:nvaEntre .4s cubic-bezier(.2,1.3,.4,1) both}
+  .nva-serie.out{animation:nvaSort .3s ease both}
+  .nva-serie .mini{width:50px;flex-shrink:0} .nva-serie .mini.pop{animation:nvaPalier .6s ease both}
+  .nva-serie .corps{flex:1;min-width:0} .nva-serie .l1{display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:700} .nva-serie .l1 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .nva-serie .l1 .rg{flex-shrink:0}
+  .nva-serie .nva-piste{height:12px;margin:7px 0 6px} .nva-serie .l2{font-size:13px;font-weight:600;color:var(--m)}
+  .nva-eclat{position:fixed;width:0;height:0;z-index:99997;pointer-events:none}
+  .nva-eclat>b{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;border:4px solid #2fb457;box-sizing:border-box;animation:nvaAnneau .5s ease-out both}
+  .nva-eclat>i,.nva-conf{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:2px;background:var(--pc);animation:nvaPart .75s cubic-bezier(.1,.7,.3,1) both}
+  .nva-conf{left:50%;top:44%;width:11px;height:11px;border-radius:3px;pointer-events:none;animation-duration:1.15s}
+  .nva-tape{animation:nvaTape .4s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes nvaGlisse{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
+  @keyframes nvaPalier{0%{transform:scale(.4) rotate(-14deg)}55%{transform:scale(1.22) rotate(4deg)}100%{transform:none}}
+  @keyframes nvaEntre{from{opacity:0;transform:translateY(-70px)}to{opacity:1;transform:none}}
+  @keyframes nvaSort{to{opacity:0;transform:translateY(-40px)}}
+  @keyframes nvaAnneau{from{transform:scale(.6);opacity:1}to{transform:scale(2.2);opacity:0}}
+  @keyframes nvaTape{0%{transform:scale(.7)}55%{transform:scale(1.28)}100%{transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){.nva-fin,.nva-fin *,.nva-serie,.nva-tape{animation-duration:.01s!important;animation-delay:0s!important}}`;
   document.head.appendChild(st);
 }
 
@@ -136,6 +185,136 @@ function nvAnimRecap(opts) {
   nvHaptic('succes');
 }
 
+// ═══ Niveaux par exercice : fin de séance et validation d'une série ═══════════════════════════════════
+const _nvaCalme = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// Écusson en aplats : deux moitiés, bandeau du rang, 1 à 3 chevrons pour le sous-niveau
+function nvBadgePlat(niv) {
+  const col = nvCouleur(niv), n = nvSous(niv), sh = 'M60 6 L110 24 V70 C110 102 87 125 60 135 C33 125 10 102 10 70 V24 Z';
+  const chev = [0, 1, 2].slice(0, n).map(i => { const y = 62 - (n - 1) * 8 + i * 16; return `<path d="M38 ${y + 9} L60 ${y - 5} L82 ${y + 9}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`; }).join('');
+  return `<svg viewBox="0 0 120 140" style="width:100%;display:block;"><path d="${sh}" fill="${col}"/><path d="${sh}" fill="#000" fill-opacity=".34"/><path d="M60 16 L101 31 V70 C101 96 82 116 60 125 C38 116 19 96 19 70 V31 Z" fill="${col}"/><path d="M60 16 L101 31 V70 C101 96 82 116 60 125 Z" fill="#000" fill-opacity=".13"/>${chev}
+    <text x="60" y="103" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" style="font-family:ui-rounded,-apple-system,system-ui,sans-serif;paint-order:stroke;stroke:rgba(0,0,0,.3);stroke-width:2.5px;">${nvRang(niv)}</text></svg>`;
+}
+const _nvaKg = n => String(Math.round(n * 10) / 10).replace('.', ',');
+const _nvaPerf = x => !(x.reps > 0) ? '' : x.charge > 0 ? `${_nvaKg(x.charge)} kg × ${x.reps}` : `${x.reps} reps`;
+const _nvaPct = niv => Math.round(nvFracPalier(niv) * 100);
+// Remplit `piste` de `de` à `vers` en franchissant les paliers un par un ; surPalier(niv) à chaque passage. attendre(fn, ms) = minuterie annulable.
+function _nvaRemplir(piste, de, vers, surPalier, attendre) {
+  const f = piste.firstElementChild, aller = (pct, ms) => { f.style.transition = ms ? `width ${ms}ms cubic-bezier(.3,.7,.3,1)` : 'none'; f.style.width = pct + '%'; if (!ms) void f.offsetWidth; };
+  let p = Math.max(nvPalier(de), nvPalier(vers) - 3); const but = nvPalier(vers); // beaucoup de paliers d'un coup : on montre les 3 derniers
+  aller(p === nvPalier(de) ? _nvaPct(de) : 0, 0);
+  const suite = () => {
+    if (p >= but) { aller(_nvaPct(vers), 500); return; }
+    aller(100, 380);
+    attendre(() => { p++; aller(0, 0); surPalier(p === but ? vers : p / 3 + 0.001); attendre(suite, 260); }, 400);
+  };
+  attendre(suite, 60);
+}
+
+// Fin de séance. o : { nom, series, volume, xp, note, exos: nvExosSeance(), muscles: [{zone,de,vers}], fini }
+// Intro → un écran par exercice (toucher = suivant, « Passer » = bilan) → bilan. Ajouté hors du body : setPage() peut le remplacer.
+function nvAnimSeance(o) {
+  _nvaStyle(); document.querySelectorAll('.nva-fin,.nva-serie,.nva-eclat').forEach(x => x.remove());
+  const exos = o.exos || [], ov = document.createElement('div'); ov.className = 'nva-fin'; ov.style.setProperty('--c', '#2fb457');
+  ov.innerHTML = `<div class="segs">${exos.map(() => '<i></i>').join('')}</div><button class="passer">Passer</button><div class="scene"></div>`;
+  document.documentElement.appendChild(ov);
+  const scene = ov.querySelector('.scene'), segs = ov.querySelectorAll('.segs>i');
+  let min = [], etape = -1, clos = false;
+  const attendre = (f, ms) => { min.push(setTimeout(() => { if (!clos) f(); }, ms)); };
+  const net = () => { min.forEach(clearTimeout); min = []; ov.querySelectorAll('.nva-conf').forEach(x => x.remove()); };
+  const fete = (col, gros) => {
+    if (_nvaCalme()) return;
+    const n = gros ? 46 : 22, cols = [col, '#ffc93c', '#ffffff', '#4f9dff'];
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.random() * .4, d = (gros ? 150 : 105) + Math.random() * 90, c = document.createElement('i'); c.className = 'nva-conf'; c.style.cssText = `--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--rot:${Math.random() * 540 - 270}deg;--pc:${cols[i % 4]};`; ov.insertBefore(c, scene); }
+  };
+  const xp = o.xp > 0 && !(typeof modeSimplifieActif === 'function' && modeSimplifieActif()) ? o.xp : 0;
+
+  function intro() {
+    ov.style.setProperty('--c', '#2fb457');
+    scene.innerHTML = `<div class="nva-carte"><div style="font-size:64px;animation:nvaPop .6s cubic-bezier(.2,1.4,.4,1) both;">🏆</div><div class="ex" style="font-size:28px;margin-top:10px;">Séance terminée</div>${o.nom ? `<div class="det">${_nvEsc(o.nom)}</div>` : ''}
+      <div class="nva-chiffres"><div><b>${exos.length}</b><span>exercice${exos.length > 1 ? 's' : ''}</span></div><div><b data-n="${o.series || 0}">0</b><span>série${o.series > 1 ? 's' : ''}</span></div>${o.volume > 0 ? `<div><b data-n="${Math.round(o.volume)}">0</b><span>kg soulevés</span></div>` : ''}</div></div>`;
+    fete('#2fb457', false); nvHaptic('succes');
+    scene.querySelectorAll('[data-n]').forEach(b => { const n = +b.dataset.n; for (let k = 1; k <= 18; k++) attendre(() => { b.textContent = Math.round(n * (1 - Math.pow(1 - k / 18, 3))).toLocaleString('fr-FR'); }, 250 + k * 40); });
+    attendre(suivant, 1900);
+  }
+  function carte(x) {
+    const det = [x.nb ? `${x.faites}/${x.nb} séries` : `${x.faites} série${x.faites > 1 ? 's' : ''}`, _nvaPerf(x)].filter(Boolean).join(' · ');
+    if (x.vers == null) { // pas de charge ou exercice équivalent : fait, mais sans niveau
+      ov.style.setProperty('--c', '#2fb457');
+      scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div style="font-size:74px;margin:24px 0 8px;animation:nvaPop .5s cubic-bezier(.2,1.4,.4,1) both;">✅</div><div class="rg" style="font-size:22px;">Exercice fait</div></div>`;
+      nvHaptic('tick'); attendre(suivant, 1300); return;
+    }
+    const monte = !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), rang = monte && Math.floor(x.vers) > Math.floor(x.de), dep = x.nouveau ? x.vers : x.de;
+    ov.style.setProperty('--c', nvCouleur(dep));
+    scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div class="ecu">${nvBadgePlat(dep)}</div><div class="rg">${nvRangComplet(dep)}</div><div class="msg"></div>
+      <div class="nva-piste"><i></i></div><div class="sous"><span>${x.vers >= 9 ? 'Rang maximum' : 'Vers ' + nvRangComplet(Math.min(9, (nvPalier(x.vers) + 1) / 3 + 0.001))}</span><b class="pc">${_nvaPct(dep)} %</b></div>
+      ${x.record ? `<div class="nva-puce">🏅 Record battu${x.pct >= 1 ? ' : +' + Math.round(x.pct) + ' %' : ''}</div>` : x.nouveau ? '' : `<div class="det" style="margin-top:14px;">Record à battre : ${_nvaPerf(x.meilleure)}</div>`}</div>`;
+    const msg = scene.querySelector('.msg'), ecu = scene.querySelector('.ecu'), rg = scene.querySelector('.rg'), piste = scene.querySelector('.nva-piste'), pc = scene.querySelector('.pc');
+    if (x.nouveau) { msg.textContent = 'Premier niveau débloqué'; attendre(() => { fete(nvCouleur(x.vers), false); nvHaptic('succes'); }, 150); }
+    else nvHaptic('tick');
+    attendre(() => {
+      _nvaRemplir(piste, dep, x.vers, niv => {
+        const fin = nvPalier(niv) === nvPalier(x.vers), c = nvCouleur(niv);
+        ov.style.setProperty('--c', c); ecu.innerHTML = nvBadgePlat(niv); ecu.classList.remove('pop'); void ecu.offsetWidth; ecu.classList.add('pop'); rg.textContent = nvRangComplet(niv);
+        if (fin) { msg.textContent = rang ? 'Nouveau rang !' : 'Niveau supérieur !'; fete(c, rang); }
+        nvHaptic(fin && rang ? 'fort' : 'succes');
+      }, attendre);
+      attendre(() => { pc.textContent = _nvaPct(x.vers) + ' %'; }, monte ? 900 : 350);
+    }, 420);
+    const sauts = monte ? Math.min(3, nvPalier(x.vers) - nvPalier(x.de)) : 0;
+    attendre(suivant, monte ? 2300 + sauts * 660 : x.nouveau ? 2000 : x.record ? 2000 : 1600);
+  }
+  function bilan() {
+    net(); etape = exos.length; segs.forEach(s => { s.style.background = 'var(--v)'; }); ov.style.setProperty('--c', '#2fb457');
+    const p = ov.querySelector('.passer'); if (p) p.remove();
+    const montes = exos.filter(x => x.vers != null && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de)).length, neufs = exos.filter(x => x.nouveau).length, recs = exos.filter(x => x.record).length;
+    const res = [montes && `${montes} niveau${montes > 1 ? 'x' : ''} passé${montes > 1 ? 's' : ''}`, neufs && `${neufs} exercice${neufs > 1 ? 's' : ''} débloqué${neufs > 1 ? 's' : ''}`, recs && `${recs} record${recs > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+    const ligne = (nom, vers, plus, i) => `<div class="lg" style="--c:${vers == null ? 'var(--v)' : nvCouleur(vers)};animation-delay:${Math.min(i, 10) * 0.06}s;"><div class="tx"><div class="nm">${nom}</div>${vers == null ? '' : `<div class="nva-piste"><i style="width:${_nvaPct(vers)}%"></i></div>`}<div class="pl">${plus}</div></div><div class="mini" style="text-align:center;font-size:30px;">${vers == null ? '✅' : nvBadgePlat(vers)}</div></div>`;
+    const plus = x => x.vers == null ? _nvaPerf(x) : nvRangComplet(x.vers) + (x.nouveau ? ' débloqué' : nvPalier(x.vers) > nvPalier(x.de) ? ', avant ' + nvRangComplet(x.de) : x.record ? ', record battu' : '');
+    const mus = (o.muscles || []).map((m, i) => ligne(NV_ZONE_NOM[m.zone] || m.zone, m.vers, nvRangComplet(m.vers) + (nvPalier(m.vers) > nvPalier(m.de) ? ', avant ' + nvRangComplet(m.de) : ', en progrès'), exos.length + i)).join('');
+    ov.classList.add('recap');
+    scene.innerHTML = `<div class="nva-bilan"><div><h2>Ta progression</h2>${res || xp ? `<div class="res">${[xp && `+${xp} XP`, res].filter(Boolean).join(' · ')}</div>` : ''}${o.note ? `<div class="note">${_nvEsc(o.note)}</div>` : ''}</div>
+      <div class="liste">${exos.map((x, i) => ligne(_nvEsc(x.nom), x.vers, plus(x), i)).join('')}${mus ? `<div class="grp">Muscles</div>${mus}` : ''}</div><button class="ok">Continuer</button></div>`;
+    scene.querySelector('.ok').onclick = fermer;
+    nvHaptic('succes');
+  }
+  function suivant() {
+    if (clos || etape >= exos.length) return;
+    net(); etape++;
+    segs.forEach((s, i) => { s.style.background = i <= etape ? 'var(--v)' : 'var(--l)'; });
+    if (etape >= exos.length) bilan(); else carte(exos[etape]);
+  }
+  function fermer() { if (clos) return; clos = true; min.forEach(clearTimeout); ov.classList.add('out'); setTimeout(() => ov.remove(), 280); if (o.fini) o.fini(); }
+  ov.addEventListener('click', e => { if (e.target.closest('.passer')) { bilan(); return; } if (e.target.closest('.ok') || etape >= exos.length) return; suivant(); });
+  if (_nvaCalme()) bilan(); else intro();
+  return ov;
+}
+
+// Carte en haut de l'écran après ✓. x : une ligne de nvExosSeance() + { complet }
+let _nvaSerieT = [];
+function nvAnimSerie(x) {
+  _nvaStyle(); _nvaSerieT.forEach(clearTimeout); _nvaSerieT = []; document.querySelectorAll('.nva-serie').forEach(e => e.remove());
+  const attendre = (f, ms) => { _nvaSerieT.push(setTimeout(f, ms)); }, niv = x.vers != null, dep = x.nouveau ? x.vers : x.de;
+  const monte = niv && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), t = document.createElement('div'); t.className = 'nva-serie'; t.style.setProperty('--c', niv ? nvCouleur(dep) : '#34c759');
+  const etat = [x.complet ? '✅ Exercice terminé' : `Série ${x.faites}/${x.nb}`, x.nouveau ? 'niveau débloqué' : x.record ? '🏅 record : ' + _nvaPerf(x) : niv && !x.complet ? 'record : ' + _nvaPerf(x.meilleure) : _nvaPerf(x)].filter(Boolean).join(' · ');
+  t.innerHTML = `<div class="mini" style="text-align:center;font-size:30px;">${niv ? nvBadgePlat(dep) : '✅'}</div><div class="corps"><div class="l1"><span>${_nvEsc(x.nom)}</span><span class="rg">${niv ? nvRangComplet(dep) : ''}</span></div>
+    <div class="nva-piste"><i style="${niv ? '' : `width:${Math.round(x.faites / Math.max(1, x.nb) * 100)}%`}"></i></div><div class="l2">${etat}</div></div>`;
+  document.documentElement.appendChild(t); t.onclick = () => t.remove();
+  if (niv) attendre(() => _nvaRemplir(t.querySelector('.nva-piste'), dep, x.vers, n => {
+    const m = t.querySelector('.mini'); t.style.setProperty('--c', nvCouleur(n)); m.innerHTML = nvBadgePlat(n); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); t.querySelector('.rg').textContent = nvRangComplet(n); nvHaptic('succes');
+  }, attendre), 300);
+  attendre(() => { t.classList.add('out'); attendre(() => t.remove(), 300); }, monte ? 4200 : 2800);
+}
+// Éclat autour du bouton ✓ (plus gros quand l'exercice est complet)
+function nvAnimCoche(bouton, complet) {
+  if (!bouton || _nvaCalme()) return;
+  _nvaStyle();
+  const r = bouton.getBoundingClientRect(), h = document.createElement('div'), n = complet ? 22 : 9, cols = ['#34c759', '#ffffff', '#ffd76a'];
+  h.className = 'nva-eclat'; h.style.left = r.left + r.width / 2 + 'px'; h.style.top = r.top + r.height / 2 + 'px'; h.innerHTML = '<b></b>';
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.random() * .4, d = (complet ? 60 : 30) + Math.random() * (complet ? 60 : 18), p = document.createElement('i'); p.style.cssText = `--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--rot:0deg;--pc:${cols[i % 3]};`; h.appendChild(p); }
+  document.documentElement.appendChild(h); setTimeout(() => h.remove(), 900);
+  bouton.classList.remove('nva-tape'); void bouton.offsetWidth; bouton.classList.add('nva-tape');
+}
+
 // ── Labo : rejouer toutes les animations (page Progression, compte yohanp) ──
 let _nvLab = { zone: 'quadris', rang: 3, sous: 2 };
 function nvLabOuvrir() {
@@ -158,6 +337,8 @@ function nvLabOuvrir() {
       ${btn('barre1', '⚡ Barre : franchit un palier', 'La barre se remplit, flashe, passe au palier suivant')}
       ${btn('barre2', '🚀 Barre : franchit un rang', 'Passage d\'un rang complet pendant le remplissage')}
       ${btn('record', '🏅 Nouveau record', 'Bannière de record sur un exercice')}
+      ${btn('seance', '🎬 Fin de séance, exercice par exercice', 'Séance d\'exemple : premier niveau, palier, rang, record')}
+      ${btn('serie', '✓ Série validée', 'La carte qui apparaît pendant la séance')}
       ${btn('recap', '📋 Récap de fin de séance', 'Tous les déblocages de la séance, en cascade')}
       ${btn('h1', '📳 Haptique : tick léger', 'Le plus discret')}
       ${btn('h2', '📳 Haptique : succès', 'Double tap')}
@@ -180,6 +361,8 @@ function nvLabOuvrir() {
       case 'barre1': nvAnimBarre(host, n, n + 0.34); break;
       case 'barre2': nvAnimBarre(host, Math.floor(n) + 0.75, Math.floor(n) + 1.25); break;
       case 'record': nvAnimRecord({ exo: 'Squat', charge: 140, reps: 5, detail: 'Ancien : 135 kg × 5' }); break;
+      case 'seance': nvAnimSeance({ nom: 'Exemple', series: 12, volume: 6480, xp: 10, exos: [{ nom: 'Tirage assis à la poulie', faites: 3, nb: 3, charge: 60, reps: 10, nouveau: true, de: 2, vers: 2 }, { nom: 'Développé couché machine', faites: 3, nb: 3, charge: 80, reps: 8, de: n, vers: n + 0.4, record: true, pct: 6, meilleure: { charge: 80, reps: 8 } }, { nom: 'Leg extension', faites: 3, nb: 3, charge: 70, reps: 12, de: 3.5, vers: 3.5, meilleure: { charge: 75, reps: 12 } }, { nom: 'Leg presse', faites: 3, nb: 3, charge: 200, reps: 10, de: 3.85, vers: 4.1, record: true, pct: 9, meilleure: { charge: 200, reps: 10 } }] }); break;
+      case 'serie': nvAnimCoche(a, true); nvAnimSerie({ nom: 'Développé couché machine', faites: 2, nb: 3, charge: 80, reps: 8, de: n, vers: n + 0.4, record: true, meilleure: { charge: 80, reps: 8 } }); break;
       case 'recap': nvAnimRecap({ muscles: [{ zone: z, de: n, vers: n + 0.34 }, { zone: 'pecs', de: 3.6, vers: 3.72 }, { zone: 'lats', de: 2.9, vers: 3.12 }], records: [{ exo: 'Squat', charge: 140, reps: 5 }, { exo: 'Développé couché barre', charge: 100, reps: 6 }] }); break;
       case 'h1': nvHaptic('tick'); break; case 'h2': nvHaptic('succes'); break; case 'h3': nvHaptic('fort'); break;
     }

@@ -173,6 +173,37 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
   NV_ZONES_VERROU.forEach(z => { if (!zones[z]) verrous[z] = true; });
   return { exos, zones, verrous, poids };
 }
+// Niveau d'UN exercice (affiché en séance et en fin de séance ; n'entre pas dans le calcul des muscles) :
+//  • exercice étalon : son rang absolu ; • sinon : progression contre soi-même. Première semaine = Bronze I, puis paliers de plus en plus durs :
+//  +15 % de 1RM estimé = Argent, +35 % Or, +60 % Platine, +90 % Diamant, +130 % Champion, +180 % Titan, +250 % Olympien.
+const NV_SEUILS_EXO = [1, 1.15, 1.35, 1.6, 1.9, 2.3, 2.8, 3.5];
+function nvNiveauExo(e) {
+  if (!e || !e.sets || !e.sets.length) return null;
+  if (e.etalon && e.niv != null) return e.niv;
+  // Départ = première semaine d'entraînement. Les séances perso sont rangées après les programmes : si elles ont commencé avant, ce sont elles.
+  let ordre = e.sets[0].ordre;
+  const libre = e.sets.find(s => s.ordre >= 1e8);
+  if (libre && ordre < 1e8 && libre.t && libre.t < Math.min(...e.sets.filter(s => s.ordre < 1e8).map(s => s.t || Date.now()))) ordre = libre.ordre;
+  const depart = Math.max(...e.sets.filter(s => s.ordre === ordre).map(s => s.e1rm));
+  return depart > 0 ? nvNiveauDepuisRatio(Math.max(1, e.best / depart), NV_SEUILS_EXO) : null;
+}
+// Exercices d'une séance entre deux calculs. liste : [{ nom, exId, faites, nb, sets: [{charge,reps,rir}] }], dans l'ordre de la séance.
+// Rend { nom, faites, nb, charge, reps } + { de, vers, nouveau, record, pct, meilleure } quand l'exercice a un niveau.
+function nvExosSeance(donnees, avant, apres, liste) {
+  const e1 = s => (parseFloat(s.charge) || 0) * (1 + Math.min(30, (parseFloat(s.reps) || 0) + (parseFloat(s.rir) || 0)) / 30);
+  return liste.map(x => {
+    const top = (x.sets || []).filter(s => parseFloat(s.reps) > 0).sort((a, b) => e1(b) - e1(a) || b.reps - a.reps)[0];
+    const r = { nom: x.nom, faites: x.faites, nb: x.nb, charge: top ? parseFloat(top.charge) || 0 : 0, reps: top ? +top.reps : 0 };
+    if (x.sansNiveau) return r;
+    const lib = donnees.exercices.find(l => l.id === x.exId) || donnees.exercices.find(l => l.nom.toLowerCase() === (x.nom || '').toLowerCase());
+    const avantDe = e => avant.exos.find(a => a.cle === e.cle);
+    const e = lib && apres.exos.find(a => { if (a.nom !== lib.nom) return false; const p = avantDe(a); return !p || a.sets.length > p.sets.length; });
+    const vers = nvNiveauExo(e); if (vers == null) return r;
+    const a = avantDe(e), de = a ? nvNiveauExo(a) : null, m = e.sets.reduce((k, s) => s.e1rm > k.e1rm ? s : k, e.sets[0]);
+    return Object.assign(r, { nouveau: de == null, de: de == null ? vers : de, vers: de == null ? vers : Math.max(de, vers), record: !!a && e.best > a.best * 1.005,
+      pct: a ? (e.best / a.best - 1) * 100 : 0, meilleure: { charge: Math.round(m.charge * 10) / 10, reps: m.reps } });
+  });
+}
 const nvZoneProgresse = (res, avant, id) => { if (!avant) return false; const a = avant && avant.zones[id], n = res.zones[id]; return !!(n && (!a || n.niv > a.niv + 0.05)); };
 function nvValeurRegion(res, reg) {
   const n = reg.zones.map(z => { const d = res.zones[z]; return d ? Math.max(0, Math.min(1, (d.niv - 1) / 8)) : 0; }); // 1 = niveau « Olympien »

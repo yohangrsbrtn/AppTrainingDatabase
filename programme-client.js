@@ -1183,11 +1183,13 @@ async function pcValiderSeance() {
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
     const clientId = getClient();
+    const recap = _pcAnimExos() ? await _pcRecapSeance() : null; // comptes de test : l'animation joue à chaque fin de séance, même déjà comptée
     const { id, jours } = await _supaBilanNonEnvoye(clientId);
     const idx = _jourIdxAujourdhui();
     const jourAuj = jours[idx] || {};
     if (jourAuj.seance_validee) {
-      showToast('Tu as déjà validé une séance aujourd\'hui. Reviens demain !', '#f0a500');
+      if (recap) nvAnimSeance(Object.assign(recap, { note: 'Une séance est déjà comptée aujourd\'hui : pas d\'XP en plus.' }));
+      else showToast('Tu as déjà validé une séance aujourd\'hui. Reviens demain !', '#f0a500');
       if (btn) { btn.disabled = false; btn.textContent = _pcLibelleFin(); }
       return;
     }
@@ -1197,11 +1199,12 @@ async function pcValiderSeance() {
       // Bilan de la semaine déjà envoyé au coach — verrouillé (voir _supaPatchJoursBilan). Les
       // séries loggées restent bien enregistrées (client_programme_logs, table séparée), seul
       // le décompte "séance validée"/l'XP de la journée ne peut plus être crédité pour cette semaine.
-      showToast('Bilan de la semaine déjà envoyé — séance non comptée dans le suivi hebdo.', '#f0a500');
+      if (recap) nvAnimSeance(Object.assign(recap, { note: 'Bilan de la semaine déjà envoyé : séance non comptée dans le suivi hebdo.' }));
+      else showToast('Bilan de la semaine déjà envoyé — séance non comptée dans le suivi hebdo.', '#f0a500');
       return;
     }
     const xpGagne = await _supaIncrementerXpTotal(clientId, XP_SEANCE_VALIDEE);
-    _pcFlashSeanceValidee(xpGagne);
+    if (recap) nvAnimSeance(Object.assign(recap, { xp: xpGagne })); else _pcFlashSeanceValidee(xpGagne);
     if (typeof rafraichirProgressionEtDeblocages === 'function') rafraichirProgressionEtDeblocages();
   } catch(e) {
     showToast('Erreur : ' + e.message, '#c0392b');
@@ -1785,12 +1788,15 @@ async function pcValiderSerie(exId, s) {
   } else if (!(parseFloat(log.charge) > 0) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
   local(true);
   if (_pcValideActif()) sauver('valide', true);
+  const info = _pcAnimExos() ? _pcInfoSerie(exId, sem) : null;
+  if (info) nvAnimCoche(row && row.querySelector('.set-ok'), info.faites >= info.nb);
+  if (info && (equiv || !(parseFloat(log.charge) > 0))) { nvAnimSerie(Object.assign(nvExosSeance(null, null, null, [Object.assign(info, { sets: [log], sansNiveau: true })])[0], { complet: info.faites >= info.nb })); return; }
   if (equiv || !(parseFloat(log.charge) > 0)) { _pcToastNv('✓ Série validée'); return; } // les équivalents n'alimentent pas les niveaux
   const d = await _pcNvCharger(); if (!d) return;
   const calc = () => nvCalculer(d, null, d.poids, d.sexe);
   _pcNvPoser(id, sem, s, null); const avant = calc();
   _pcNvPoser(id, sem, s, log); const apres = calc();
-  _pcNvAnnoncer(avant, apres);
+  _pcNvAnnoncer(avant, apres, info && Object.assign(info, { sets: [log] }));
 }
 let _pcSansKg = null;
 function _pcIndiceSerie(exId, sem, s) {
@@ -1856,6 +1862,48 @@ function _pcFenetreFin(b) {
   });
 }
 
+// ── Niveaux par exercice (comptes de test) ──
+const _pcAnimExos = () => _pcSuitValidation() && typeof nvAnimSeance === 'function' && typeof nvExosSeance === 'function';
+// Exercice auquel appartient la série : nom, séries faites (prévu ou équivalent) et prévues
+function _pcInfoSerie(exId, sem) {
+  exId = String(exId);
+  const equiv = exId[0] === 'e', id = parseInt(equiv ? exId.slice(1) : exId);
+  const ex = _pcAllSeances().flatMap(x => x.client_programme_exercices || []).find(e => equiv ? _pcEquivalents[e.id] && _pcEquivalents[e.id].id === id : e.id === id);
+  if (!ex) return null;
+  const eq = _pcEquivalents[ex.id], nb = parseInt(ex.series) || 3; let faites = 0;
+  for (let s = 1; s <= nb; s++) if (_pcSerieValidee(ex.id, sem, s) || (eq && _pcSerieValidee('e' + eq.id, sem, s))) faites++;
+  return { nom: equiv ? eq.nom : ex.nom, exId: ex.exercice_id, faites, nb, sansNiveau: equiv };
+}
+// Bilan de la séance ouverte : niveaux de chaque exercice sans, puis avec les séries de cette semaine. null si rien à montrer.
+async function _pcRecapSeance() {
+  const seance = _pcAllSeances().find(x => x.id === _pcSeanceId), sem = _pcSemaine; if (!seance) return null;
+  const compte = l => l && l.valide !== false && parseFloat(l.reps) > 0, liste = [], logs = {};
+  let series = 0, volume = 0;
+  (seance.client_programme_exercices || []).forEach(ex => {
+    const nb = parseInt(ex.series) || 3, eq = _pcEquivalents[ex.id], prevu = [], autre = [];
+    for (let s = 1; s <= nb; s++) { const a = _pcLogs[ex.id + '|' + sem + '|' + s], b = eq && _pcEquivLogs[eq.id + '|' + sem + '|' + s]; if (compte(a)) prevu.push(a); if (compte(b)) autre.push(b); }
+    logs[ex.id] = prevu;
+    [[prevu, ex.nom, false], [autre, eq && eq.nom, true]].forEach(([sets, nom, sansNiveau]) => {
+      if (!sets.length) return;
+      series += sets.length; volume += sets.reduce((n, l) => n + (parseFloat(l.charge) || 0) * parseFloat(l.reps), 0);
+      liste.push({ nom, exId: ex.exercice_id, faites: sets.length, nb: prevu.length && autre.length ? 0 : nb, sets, sansNiveau });
+    });
+  });
+  if (!liste.length) return null;
+  const base = { nom: seance.titre, series, volume, exos: liste.map(x => nvExosSeance(null, null, null, [Object.assign({}, x, { sansNiveau: true })])[0]), muscles: [] };
+  try {
+    const d = await Promise.race([_pcNvCharger(), new Promise(r => setTimeout(() => r(null), 6000))]); if (!d) return base; // réseau absent : bilan sans niveaux
+    const calc = avec => {
+      const lp = Object.assign({}, d.logsParExo);
+      Object.keys(logs).forEach(id => { lp[id] = (d.logsParExo[id] || []).filter(l => l.semaine !== sem).concat(avec ? logs[id].map(l => Object.assign({}, l, { semaine: sem })) : []); });
+      return nvCalculer(Object.assign({}, d, { logsParExo: lp }), null, d.poids, d.sexe);
+    };
+    const av = calc(false), ap = calc(true);
+    return Object.assign(base, { exos: nvExosSeance(d, av, ap, liste), muscles: _pcMusclesProgres(av, ap) });
+  } catch (e) { return base; }
+}
+const _pcMusclesProgres = (av, ap) => Object.keys(ap.zones).filter(z => ap.zones[z].niv > (av.zones[z] ? av.zones[z].niv : 0) + 0.01).map(z => ({ zone: z, de: av.zones[z] ? av.zones[z].niv : 1, vers: ap.zones[z].niv }));
+
 // Nouveaux records (meilleur 1RM estimé battu sur un exercice déjà pratiqué) entre deux calculs de niveaux.
 function _nvRecords(avant, apres) {
   const r = [];
@@ -1867,7 +1915,12 @@ function _nvRecords(avant, apres) {
   return r;
 }
 // Annonce XP / montée de rang par muscle entre deux calculs de niveaux (partagé avec la séance libre).
-function _pcNvAnnoncer(avant, apres) {
+// serie (comptes de test) : { nom, exId, faites, nb, sets } → carte du niveau de l'exercice à la place des messages par muscle.
+function _pcNvAnnoncer(avant, apres, serie) {
+  if (serie && _pcNvData && _pcAnimExos()) {
+    nvAnimSerie(Object.assign(nvExosSeance(_pcNvData, avant, apres, [serie])[0], { complet: serie.faites >= serie.nb }));
+    return;
+  }
   const lignes = [];
   Object.keys(apres.zones).forEach(z => {
     const n = apres.zones[z].niv, a = avant.zones[z] ? avant.zones[z].niv : 0;

@@ -181,7 +181,10 @@ function slValiderSerie(i, j) {
   if (!s.ok && (!(s.charge > 0) || !(s.reps > 0))) { showToast('Renseigne les reps et les kg avant de valider.', '#f0a500'); return; }
   s.ok = !s.ok; if (s.ok) d.fin = Date.now(); // heure de la dernière série validée = vraie fin si « Terminer » est oublié
   _slSave(d); setPage('seance-libre');
-  if (s.ok && !_slEditId) _slNiveaux(d, i, j);
+  if (s.ok && !_slEditId) {
+    if (typeof _pcAnimExos === 'function' && _pcAnimExos()) nvAnimCoche(document.querySelector(`[onclick="slValiderSerie(${i},${j})"]`), d.exos[i].series.every(x => x.ok));
+    _slNiveaux(d, i, j);
+  }
 }
 // XP par muscle : compare les niveaux avec / sans cette série (séries déjà validées de la séance incluses)
 async function _slNiveaux(d, i, j) {
@@ -190,7 +193,7 @@ async function _slNiveaux(d, i, j) {
   const sets = (sans) => { const r = []; d.exos.forEach((ex, a) => ex.series.forEach((x, b) => { if (x.ok && !(sans && a === i && b === j)) r.push({ exercice_id: ex.exId, exercice_nom: ex.nom, charge: x.charge, reps: x.reps, rir: x.rir, date: d.date, salle_id: d.salle == null ? null : d.salle }); })); return r; };
   nv.libresLive = sets(true); const avant = nvCalculer(nv, null, nv.poids, nv.sexe);
   nv.libresLive = sets(false); const apres = nvCalculer(nv, null, nv.poids, nv.sexe);
-  nv.libresLive = []; _pcNvAnnoncer(avant, apres);
+  nv.libresLive = []; const ex = d.exos[i]; _pcNvAnnoncer(avant, apres, { nom: ex.nom, exId: ex.exId, faites: ex.series.filter(x => x.ok).length, nb: ex.series.length, sets: [ex.series[j]] });
 }
 async function slAjouterExo() {
   if (typeof _pcChargerExercicesLib === 'function') await _pcChargerExercicesLib();
@@ -346,7 +349,7 @@ async function slTerminer() {
   const btn = document.getElementById('slFinBtn'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
     // Récap : niveaux avant / après cette séance (calculé avant l'écriture en base)
-    let recap = null;
+    let recap = null, anim = null;
     try {
       const nv = await _pcNvCharger();
       if (nv) {
@@ -356,11 +359,16 @@ async function slTerminer() {
         const muscles = Object.keys(ap.zones).filter(z => ap.zones[z].niv > (av.zones[z] ? av.zones[z].niv : 0) + 0.01).map(z => ({ zone: z, de: av.zones[z] ? av.zones[z].niv : 1, vers: ap.zones[z].niv }));
         const records = _nvRecords(av, ap);
         if (muscles.length || records.length) recap = { muscles, records };
+        if (typeof _pcAnimExos === 'function' && _pcAnimExos()) {
+          const liste = d.exos.map(ex => { const sets = ex.series.filter(x => x.ok); return { nom: ex.nom, exId: ex.exId, faites: sets.length, nb: ex.series.length, sets }; }).filter(x => x.faites);
+          anim = { nom: _slSansNom(d.nom) ? '' : d.nom, series: live.length, volume: live.reduce((n, x) => n + (parseFloat(x.charge) || 0) * (parseFloat(x.reps) || 0), 0), exos: nvExosSeance(nv, av, ap, liste), muscles };
+        }
       }
     } catch (e) {}
     const { xp, msg } = await _slFinaliser(d);
     _slHisto = null;
     await slOuvrirHisto(); // le flash est ajouté APRÈS le changement de page (setPage remplace tout le body)
+    if (anim) { nvAnimSeance(Object.assign(anim, { xp, note: msg })); return; }
     if (msg) showToast(msg, '#f0a500'); else if (typeof _pcFlashSeanceValidee === 'function') _pcFlashSeanceValidee(xp);
     if (recap && typeof nvAnimRecap === 'function') setTimeout(() => nvAnimRecap(recap), msg ? 300 : 2600);
   } catch (e) {
