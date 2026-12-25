@@ -396,6 +396,9 @@ html[data-theme="light"] body:has(.sp-home) { background:#fafaff; }
 .sp-home .sp-br-n span { font-size:14px !important; color:var(--m) !important; }
 .sp-home .sp-br svg polyline { stroke-width:2.5; }
 .sp-home .sp-br-b { font-size:17px !important; font-weight:800 !important; color:var(--t) !important; }
+.nv-pastille { position:absolute; left:50%; bottom:-7px; transform:translateX(-50%); min-width:26px; padding:1px 7px; box-sizing:border-box; border-radius:99px; border:1.5px solid; text-align:center; font-weight:800; line-height:1.3; color:#fff; }
+.nv-p-debutant { background:#59617a; border-color:#c9d0e0; } .nv-p-bronze { background:#7c3f12; border-color:#ffc48a; } .nv-p-argent { background:#5c6880; border-color:#fff; } .nv-p-or { background:#8f5a00; border-color:#fff0a0; }
+.nv-p-platine { background:#3a3a96; border-color:#c4c4ff; } .nv-p-diamant { background:#006a88; border-color:#8cecff; } .nv-p-legendaire { background:#5f12a8; border-color:#ffc4f4; }
 .sp-home .sp-br-x { font-size:13.5px !important; font-weight:600; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
 .sp-home .sp-br-st { font-size:14px !important; font-weight:800 !important; }
 /* Une couleur par brique : titre, icône, donnée principale (pas de liseré) */
@@ -460,7 +463,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="api.js?v=32"></script>
 <script src="auth-jwt.js?v=2"></script>
-<script src="niveaux.js?v=28"></script>
+<script src="niveaux.js?v=29"></script>
 <script src="anim-niveaux.js?v=4"></script>
 <script src="bilan.js?v=41"></script>
 <script src="diete.js?v=40"></script>
@@ -1462,11 +1465,11 @@ function renderTop5Home(liste) {
     const titreBadge = tDef ? `<span style="display:inline-flex;align-items:center;gap:3px;background:linear-gradient(90deg,${tDef.c2}cc,${tDef.c1}99);border:1px solid ${tDef.c1}55;border-radius:5px;padding:1px 6px 1px 4px;font-size:9px;font-weight:700;color:#f0f2ff;margin-left:6px;vertical-align:middle;">${tDef.icon} ${tDef.nom}</span>` : '';
     return `<div class="sp-top${isMe ? ' moi' : ''}" style="display:flex;align-items:center;gap:10px;padding:${i===0?'10px':'8px'} 12px;border-radius:10px;margin-bottom:5px;background:${bg};border:${border};">
       <div style="min-width:22px;display:flex;align-items:center;justify-content:center;font-size:16px;">${i < 3 ? _rangMedailleSvg(i+1, 26) : (i+1)+'.'}</div>
-      <div style="flex-shrink:0;">${_avatarAvecBadge(c.photo_url, initiales, tier, badgeSz, Math.round(badgeSz*0.5), 't5'+i)}
+      <div style="flex-shrink:0;">${_avatarAvecBadge(c.photo_url, initiales, tier, badgeSz, Math.round(badgeSz*0.5), 't5'+i, c.niveau)}
       </div>
       <div style="flex:1;min-width:0;">
         <div class="sp-top-n" style="font-size:${i===0?'14':'13'}px;font-weight:700;color:${namec};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(nom)}${secondaire ? ` <span style="font-size:9px;font-weight:400;color:#8892a4;">(${esc(secondaire)})</span>` : ''}${isMe?' <span style="font-size:9px;opacity:0.7;">(toi)</span>':''}${titreBadge}</div>
-        <div class="sp-br-x" style="font-size:11px;color:#8892a4;margin-top:1px;">Niv. ${c.niveau} · ${(c.xpTotal||0).toLocaleString('fr')} XP</div>
+        <div class="sp-br-x" style="font-size:11px;color:#8892a4;margin-top:1px;">${_nvPastille() ? '' : `Niv. ${c.niveau} · `}${(c.xpTotal||0).toLocaleString('fr')} XP</div>
       </div>
     </div>`;
   }).join('');
@@ -1551,19 +1554,19 @@ function renderCarteHeader() {
       </div>
       <div style="display:flex;align-items:center;gap:14px;">
         <div ${simplifie ? '' : 'onclick="loadProgression()"'} style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding-right:118px;cursor:${simplifie ? 'default' : 'pointer'};" ${simplifie ? '' : `ontouchstart="this.style.opacity='.75'" ontouchend="this.style.opacity='1'"`}>
-          ${simplifie ? '' : _avatarAvecBadge(profilData.photo_url, initialesHm, tier, sz, Math.round(sz*0.5), 'hm')}
+          ${simplifie ? '' : _avatarAvecBadge(profilData.photo_url, initialesHm, tier, sz, Math.round(sz*0.5), 'hm', niveau)}
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="sp-hd-n" style="font-size:18px;font-weight:700;color:#f0f2ff;">${esc(nomAffichePrenom)}</span>
             </div>
             ${nomSecondaire ? `<div style="font-size:11px;color:#8892a4;margin-top:-2px;">${esc(nomSecondaire)}</div>` : ''}
-            ${simplifie ? '' : `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;"><span class="sp-hd-x" style="font-size:14px;color:#8892a4;white-space:nowrap;">${xpTotal ? xpTotal.toLocaleString('fr') + ' XP' : '—'}</span>${titreHtml}</div>`}
+            ${simplifie ? '' : `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;"><span class="sp-hd-x" style="font-size:14px;color:#8892a4;white-space:nowrap;">${_nvPastille() ? '' : xpTotal ? xpTotal.toLocaleString('fr') + ' XP' : '—'}</span>${titreHtml}</div>`}
           </div>
         </div>
       </div>
       ${simplifie ? '' : `<div style="margin-top:10px;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
-          <span class="sp-hd-x" style="font-size:12px;color:#8892a4;white-space:nowrap;">Niv. ${niveau}</span>
+          <span class="sp-hd-x" style="font-size:12px;color:#8892a4;white-space:nowrap;">${_nvPastille() ? (xpTotal ? xpTotal.toLocaleString('fr') + ' XP' : '—') : 'Niv. ' + niveau}</span>
           <span class="sp-hd-x" style="font-size:12px;color:${tc.c1};font-weight:600;white-space:nowrap;">${p.niveauMaxAtteint ? '👑 Niveau max' : xpManquant.toLocaleString('fr') + ' XP → Niv. ' + (niveau+1)}</span>
         </div>
         <div class="sp-bar" style="height:8px;background:#1e2235;border-radius:4px;overflow:hidden;margin-top:6px;">
@@ -1718,10 +1721,10 @@ function renderClassement() {
     return `
     <div class="list-item">
       <div class="list-icon" style="display:flex;align-items:center;justify-content:center;font-size:18px;min-width:22px;">${i < 3 ? _rangMedailleSvg(i+1, 28) : (i+1)+'.'}</div>
-      <div style="flex-shrink:0;">${_avatarAvecBadge(c.photo_url, initiales.toUpperCase() || '?', tier, 48, 24, 'cl'+i)}</div>
+      <div style="flex-shrink:0;">${_avatarAvecBadge(c.photo_url, initiales.toUpperCase() || '?', tier, 48, 24, 'cl'+i, c.niveau)}</div>
       <div class="list-text">
         <div class="list-title" style="${isMe ? 'color:var(--accent);' : ''}">${esc(principal)}${secondaire ? ` <span style="font-size:10px;font-weight:400;color:var(--muted);">(${esc(secondaire)})</span>` : ''}${isMe ? ' <span style="font-size:9px;opacity:0.7;">(toi)</span>' : ''}${titreBadge}</div>
-        <div class="list-sub">Niv. ${c.niveau} · ${(c.xpTotal||0).toLocaleString('fr')} XP</div>
+        <div class="list-sub">${_nvPastille() ? '' : `Niv. ${c.niveau} · `}${(c.xpTotal||0).toLocaleString('fr')} XP</div>
       </div>
     </div>`;
   }).join('');
@@ -2357,11 +2360,15 @@ function _avatarCircleHtml(photoUrl, initiales, size) {
 // petit macaron en bas à droite — inverse de l'ancien affichage (badge en grand, rien
 // pour la photo). Utilisé partout où un joueur est identifié : en-tête accueil, top 10,
 // page Classement.
-function _avatarAvecBadge(photoUrl, initiales, tier, size, badgeSize, idPrefix) {
+// niveau (facultatif) : pastille du niveau au bas de la photo ; le badge passe alors en haut à droite.
+function _nvPastille() { return typeof _pcAnimExos === 'function' && _pcAnimExos(); } // comptes test
+function _avatarAvecBadge(photoUrl, initiales, tier, size, badgeSize, idPrefix, niveau) {
   const badgeSvg = typeof getBadgeSVG === 'function' ? getBadgeSVG(tier, badgeSize, idPrefix) : '';
   return `<div style="position:relative;flex-shrink:0;width:${size}px;height:${size}px;">
     ${_avatarCircleHtml(photoUrl, initiales, size)}
-    <div style="position:absolute;bottom:-3px;right:-3px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));">${badgeSvg}</div>
+    ${niveau != null && _nvPastille()
+      ? `<div style="position:absolute;top:-6px;right:-8px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));">${badgeSvg}</div><div class="nv-pastille nv-p-${tier}" style="font-size:${size >= 60 ? 14 : 12}px;">${niveau}</div>`
+      : `<div style="position:absolute;bottom:-3px;right:-3px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));">${badgeSvg}</div>`}
   </div>`;
 }
 
