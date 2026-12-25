@@ -329,7 +329,7 @@ html:not([data-theme="light"]) .sp-chr button.on { color:#12141c !important; }
 .sp-home { background:var(--f) !important; }
 body:has(> * .sp-home), body:has(> .sp-home) { background:#12141c; }
 html[data-theme="light"] body:has(.sp-home) { background:#fafaff; }
-.sp-home .sp-br, .sp-home #carteHeaderHome, .sp-home #carteJourneeHome, .sp-home #top5Home { background:var(--k) !important; border:0 !important; border-radius:20px !important; box-shadow:none !important; padding:16px !important; }
+.sp-home .sp-br, .sp-home #carteJourneeHome, .sp-home #top5Home { background:var(--k) !important; border:0 !important; border-radius:20px !important; box-shadow:none !important; padding:16px !important; }
 .sp-home .sp-br:active { background:var(--l) !important; }
 .sp-home .sp-br-t { font-size:14px !important; font-weight:700; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
 .sp-home .sp-br-n { font-size:30px !important; font-weight:800 !important; line-height:1.1; color:var(--t) !important; }
@@ -340,20 +340,25 @@ html[data-theme="light"] body:has(.sp-home) { background:#fafaff; }
 .sp-home .sp-br-st { font-size:14px !important; font-weight:800 !important; }
 .sp-home .sp-bar { height:12px !important; border-radius:6px !important; background:var(--l) !important; }
 .sp-home .sp-bar > div { height:12px !important; border-radius:6px !important; }
-.sp-home #carteHeaderHome button { background:var(--l) !important; border:0 !important; border-radius:12px !important; }
-.sp-home .sp-hd-n { font-size:22px !important; font-weight:800 !important; color:var(--t) !important; }
-.sp-home .sp-hd-x { font-size:14px !important; font-weight:700 !important; color:var(--m) !important; }
+/* Cartes de niveau : on garde le fond et la bordure aux couleurs du palier */
+.sp-home #carteHeaderHome { border-radius:20px !important; padding:16px !important; }
+.sp-home #carteHeaderHome .sp-bar { background:rgba(0,0,0,.4) !important; }
+.sp-home #carteHeaderHome button { background:rgba(255,255,255,.13) !important; border:0 !important; border-radius:12px !important; }
+.sp-home .sp-hd-n { font-size:22px !important; font-weight:800 !important; color:#fff !important; }
+.sp-home .sp-hd-x { font-size:14px !important; font-weight:700 !important; color:#d5d9e6 !important; }
 .sp-home .sp-jr-l { font-size:13.5px !important; font-weight:600 !important; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
 .sp-home .sp-jr-t { font-size:20px !important; font-weight:800 !important; color:var(--t) !important; }
 .sp-home .sp-jr-i span { font-size:14px !important; font-weight:700 !important; }
 .sp-home .sp-jr-v { background:var(--v) !important; border-bottom:4px solid var(--vb); border-radius:14px !important; padding:12px 14px !important; font-size:15px !important; font-weight:800 !important; }
 .sp-home .sp-top-h { border:0 !important; padding-bottom:0 !important; }
 .sp-home .sp-top-t { font-size:18px !important; background:none !important; -webkit-text-fill-color:currentColor !important; color:var(--t); }
-.sp-home #top5Home .sp-top { background:var(--l) !important; border:0 !important; border-radius:14px !important; margin-bottom:8px !important; }
-.sp-home #top5Home .sp-top.moi { background:var(--ok) !important; }
-.sp-home .sp-top-n { font-size:16px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp-home #top5Home .sp-top { border-radius:14px !important; margin-bottom:8px !important; }
+.sp-home #top5Home .sp-top.moi { box-shadow:0 0 0 2px var(--v); }
+.sp-home .sp-top-n { font-size:16px !important; font-weight:800 !important; }
 .sp-home .sp-top-n > span:not([style*="gradient"]) { color:var(--m) !important; font-size:12px !important; }
-.sp-home .sp-top.moi .sp-br-x { color:var(--t) !important; }
+.sp-home .sp-top .sp-br-x { color:var(--m) !important; }
+.sp-home #top5Home .sp-top[data-th-sombre] { --m:#c6cbda; }
+.sp-home #carteHeaderHome button svg { filter:brightness(1.7); }
 /* Barre du bas */
 #app:has(> .sp) .navbar, .sp-home .navbar { background:#1f2330; border-top:0; font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif; }
 #app:has(> .sp) .nav-label, .sp-home .nav-label { font-size:10px; font-weight:700; }
@@ -366,7 +371,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 .sp .sp-tab .sp-tab-r { font-size:11.5px !important; }
 .sp .sp-tab .sp-tab-e { font-size:13.5px !important; }
 .sp-fen .sp-note-t { font-size:14px !important; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
-.sp-home #top5Home .sp-top { --text:var(--t); --muted:var(--m); color:var(--t); }
+.sp-home #top5Home .sp-top { color:#e8eaf0; }
 @media (min-width: 431px) {
   html[data-theme="light"] { background:#d9dde6; }
   html[data-theme="light"] body { box-shadow:0 0 0 1px rgba(20,28,55,.08), 0 20px 50px rgba(30,40,70,.18); }
@@ -2253,7 +2258,20 @@ function _rangMedailleSvg(rang, size) {
 }
 // Cercle avatar : photo si renseignée, sinon initiales sur fond dégradé (même dégradé
 // que la carte profil des Paramètres, pour rester cohérent visuellement).
+function _photoRatee(img) {
+  const n = +(img.dataset.essai || 0) + 1, url = img.src.split('?')[0];
+  img.style.visibility = 'hidden';
+  if (n > 3) { img.remove(); return; }
+  img.dataset.essai = n;
+  img.onload = () => { img.style.visibility = ''; };
+  setTimeout(() => { img.src = url + '?r=' + n; }, n * 1200);
+}
 function _avatarCircleHtml(photoUrl, initiales, size) {
+  // Comptes test : initiales dessous, photo par-dessus. Une photo qui échoue est retentée,
+  // puis retirée : on voit les initiales, jamais un rond vide.
+  if (photoUrl && typeof _pcAnimExos === 'function' && _pcAnimExos()) {
+    return `<div style="position:relative;width:${size}px;height:${size}px;flex-shrink:0;">${_avatarCircleHtml('', initiales, size)}<img src="${esc(photoUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;" onerror="_photoRatee(this)"></div>`;
+  }
   if (photoUrl) {
     return `<img src="${esc(photoUrl)}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;flex-shrink:0;background:#1e2235;" onerror="this.style.display='none';">`;
   }
