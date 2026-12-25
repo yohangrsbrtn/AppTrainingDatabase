@@ -330,9 +330,18 @@ async function _slFinaliser(d) {
   _hxInvalider(); if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
   return compte;
 }
+// Même avertissement que dans les programmes du coach s'il reste des séries non validées
+async function _slConfirmerFin(d) {
+  if (typeof _pcSuitValidation !== 'function' || !_pcSuitValidation()) return true;
+  if (document.getElementById('pcFinOverlay')) return false;
+  const exos = d.exos.map(ex => ({ nom: ex.nom, ok: ex.series.filter(s => s.ok).length, nb: ex.series.length }));
+  const manque = exos.filter(e => e.ok < e.nb), total = exos.reduce((n, e) => n + e.nb, 0);
+  return !manque.length || _pcFenetreFin({ exos: manque, faites: _slNbOk(d), total, note: 'Les séries non validées ne seront pas enregistrées.' });
+}
 let _slEnvoi = false; // un seul enregistrement à la fois (double appui)
 async function slTerminer() {
   const d = _slEnCours(); if (!d || _slEnvoi || !_slNbOk(d)) return;
+  if (!(await _slConfirmerFin(d)) || _slEnvoi) return;
   _slEnvoi = true;
   const btn = document.getElementById('slFinBtn'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {

@@ -1832,14 +1832,14 @@ async function _pcConfirmerFin() {
 }
 function _pcFenetreFin(b) {
   return new Promise(resolve => {
-    const sansCompter = _pcValideActif() ? b.restantes.filter(r => r.log.valide === false || b.faites).length : 0;
+    const sansCompter = b.restantes && _pcValideActif() ? b.restantes.filter(r => r.log.valide === false || b.faites).length : 0;
     const overlay = document.createElement('div');
     overlay.id = 'pcFinOverlay';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;';
     overlay.innerHTML = `
       <div style="background:#151a28;border-radius:18px;width:100%;max-width:420px;max-height:80vh;display:flex;flex-direction:column;padding:18px;box-sizing:border-box;">
         <div style="font-size:16px;font-weight:700;color:#fff;">⚠️ Toutes les séries n'ont pas été validées</div>
-        <div style="font-size:13px;color:#8892a4;margin-top:6px;">${b.faites} série${b.faites > 1 ? 's' : ''} validée${b.faites > 1 ? 's' : ''} sur ${b.total}.${sansCompter ? ` ${sansCompter > 1 ? sansCompter + ' séries remplies mais pas validées ne compteront pas' : '1 série remplie mais pas validée ne comptera pas'} dans ta progression.` : ''}</div>
+        <div style="font-size:13px;color:#8892a4;margin-top:6px;">${b.faites} série${b.faites > 1 ? 's' : ''} validée${b.faites > 1 ? 's' : ''} sur ${b.total}.${b.note ? ' ' + b.note : ''}${sansCompter ? ` ${sansCompter > 1 ? sansCompter + ' séries remplies mais pas validées ne compteront pas' : '1 série remplie mais pas validée ne comptera pas'} dans ta progression.` : ''}</div>
         <div style="overflow-y:auto;margin:12px 0;">${b.exos.map(e => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #1e2235;font-size:14px;color:#e8eaf0;"><span>${esc(e.nom)}</span><span style="color:#f0a500;white-space:nowrap;">${e.ok}/${e.nb}</span></div>`).join('')}</div>
         <div style="font-size:14px;color:#e8eaf0;margin-bottom:12px;">Tu veux quand même terminer ta séance ?</div>
         <div style="display:flex;gap:8px;">
