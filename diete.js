@@ -485,9 +485,13 @@ function _parseDieteRef(ref) {
 
 // ── Render ────────────────────────────────────────────────────────────
 
+// Style « aplats » (comptes de test) : classes vides pour les autres clients.
+function _dSp()    { return typeof _spCl === 'function' ? _spCl() : ''; }
+function _dSpFen() { return typeof _spFen === 'function' ? _spFen() : ''; }
+
 function renderDietePage() {
   if (S.page === 'diete-loading') {
-    return `<div id="app">${renderHeader('Ma Diète','',false)}<div class="page">${renderSpinner()}</div>${renderNavBar('diete')}</div>`;
+    return `<div id="app">${renderHeader('Ma Diète','',false)}<div class="page${_dSp()}">${renderSpinner()}</div>${renderNavBar('diete')}</div>`;
   }
   if (_dSubPage === 'detail' && _dDetail) return renderDieteDetail();
   if (_dSubPage === 'menus') return renderDieteMenus();
@@ -498,10 +502,10 @@ function renderDietePage() {
 
 function renderDieteTabs(actif) {
   const tabs = [['list','Diètes'], ['menus','Mes menus'], ['journal','Mon journal']];
-  return `<div style="padding:0 16px 8px;"><button onclick="ouvrirEnvoiAlimentCoach()" style="width:100%;padding:9px;border-radius:10px;border:1px dashed #a78bfa88;background:transparent;color:#a78bfa;font-size:13px;font-weight:600;cursor:pointer;">📷 Scanner un aliment pour mon coach</button></div>
-  <div style="display:flex;gap:6px;padding:0 16px 12px;">
+  return `<div class="sp-dt0${_dSp()}" style="padding:0 16px 8px;"><button class="sp-act" onclick="ouvrirEnvoiAlimentCoach()" style="width:100%;padding:9px;border-radius:10px;border:1px dashed #a78bfa88;background:transparent;color:#a78bfa;font-size:13px;font-weight:600;cursor:pointer;">📷 Scanner un aliment pour mon coach</button></div>
+  <div class="sp-dt${_dSp()}" style="display:flex;gap:6px;padding:0 16px 12px;">
     ${tabs.map(([key,label]) => `
-      <button onclick="switchDieteTab('${key}')" style="flex:1;padding:9px 4px;border-radius:10px;border:1px solid ${actif===key?'#a78bfa':'var(--border)'};background:${actif===key?'#a78bfa22':'transparent'};color:${actif===key?'#a78bfa':'var(--muted)'};font-size:12px;font-weight:700;cursor:pointer;">${label}</button>`).join('')}
+      <button class="${actif===key?'on':''}" onclick="switchDieteTab('${key}')" style="flex:1;padding:9px 4px;border-radius:10px;border:1px solid ${actif===key?'#a78bfa':'var(--border)'};background:${actif===key?'#a78bfa22':'transparent'};color:${actif===key?'#a78bfa':'var(--muted)'};font-size:12px;font-weight:700;cursor:pointer;">${label}</button>`).join('')}
   </div>`;
 }
 
@@ -522,7 +526,7 @@ function renderDieteList() {
   return `<div id="app">
     ${renderHeader('Ma Diète', '', false)}
     ${renderDieteTabs('list')}
-    <div class="page">${body}</div>
+    <div class="page${_dSp()}">${body}</div>
     ${renderNavBar('diete')}
   </div>`;
 }
@@ -588,20 +592,20 @@ function renderDieteDetail() {
 
     repasHtml += `<div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${r.commentaire?'2px':'10px'};gap:8px;">
-        <div style="font-size:15px;font-weight:600;">${esc(r.nom)}</div>
+        <div class="sp-n" style="font-size:15px;font-weight:600;">${esc(r.nom)}</div>
       </div>
-      ${r.commentaire ? `<div id="dCommentaire_${idx}" style="font-size:12.5px;color:var(--accent);background:rgba(79,110,247,.12);border-radius:10px;padding:6px 10px;margin-bottom:10px;white-space:pre-wrap;">💬 ${esc(r.commentaire)}</div>` : ''}`;
+      ${r.commentaire ? `<div id="dCommentaire_${idx}" class="sp-com" style="font-size:12.5px;color:var(--accent);background:rgba(79,110,247,.12);border-radius:10px;padding:6px 10px;margin-bottom:10px;white-space:pre-wrap;">💬 ${esc(r.commentaire)}</div>` : ''}`;
 
     if (hasOpts) {
       // Même pattern que le sélecteur exercice/équivalent côté programme (flèches colorées +
       // libellé) — bien plus visible qu'un simple compteur "1/2" (demande coach, 2026-08-24).
       // Bleu = repas prévu (option 0), violet = équivalence(s) — cohérent avec ≡ déjà utilisé.
       repasHtml += `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <button id="dEquivPrev_${idx}" onclick="dRepasSliderAller(${idx},-1)" style="width:30px;height:30px;border-radius:50%;background:#378ADD22;border:1px solid #378ADD55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
+        <button class="sp-fl" id="dEquivPrev_${idx}" onclick="dRepasSliderAller(${idx},-1)" style="width:30px;height:30px;border-radius:50%;background:#378ADD22;border:1px solid #378ADD55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#378ADD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <div id="dDots_${idx}" style="flex:1;text-align:center;font-size:11.5px;font-weight:700;color:#378ADD;">${esc(r.nom)}</div>
-        <button id="dEquivNext_${idx}" onclick="dRepasSliderAller(${idx},1)" style="width:30px;height:30px;border-radius:50%;background:#a78bfa22;border:1px solid #a78bfa55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
+        <div class="sp-eq" id="dDots_${idx}" style="flex:1;text-align:center;font-size:11.5px;font-weight:700;color:#378ADD;">${esc(r.nom)}</div>
+        <button class="sp-fl" id="dEquivNext_${idx}" onclick="dRepasSliderAller(${idx},1)" style="width:30px;height:30px;border-radius:50%;background:#a78bfa22;border:1px solid #a78bfa55;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>`;
@@ -655,21 +659,21 @@ function renderDieteDetail() {
 
   return `<div id="app">
     ${renderHeader(esc(_dNom), 'Ma Diète', false)}
-    <div id="dStickyMacros" style="position:sticky;top:0;z-index:90;background:var(--bg);padding:10px 16px;box-shadow:0 8px 12px -6px rgba(0,0,0,.4);">
-      <div class="card" style="display:flex;justify-content:space-around;text-align:center;padding:14px 8px;margin-bottom:0;">
+    <div id="dStickyMacros" class="sp-stk${_dSp()}" style="position:sticky;top:0;z-index:90;background:var(--bg);padding:10px 16px;box-shadow:0 8px 12px -6px rgba(0,0,0,.4);">
+      <div class="card sp-mac sp-big" style="display:flex;justify-content:space-around;text-align:center;padding:14px 8px;margin-bottom:0;">
         <div><div style="font-size:20px;font-weight:700;" id="dTotKcal">${Math.round(t0.cals)}</div><div class="macro-label">KCAL</div></div>
         <div><div style="font-size:20px;font-weight:700;color:#378ADD;" id="dTotProt">${Math.round(t0.prot)}</div><div class="macro-label">PROT</div></div>
         <div><div style="font-size:20px;font-weight:700;color:var(--green);" id="dTotGlu">${Math.round(t0.glu)}</div><div class="macro-label">GLU</div></div>
         <div><div style="font-size:20px;font-weight:700;color:#D85A30;" id="dTotLip">${Math.round(t0.lip)}</div><div class="macro-label">LIP</div></div>
       </div>
     </div>
-    <div class="page">
+    <div class="page${_dSp()}">
       <button class="btn-secondary" onclick="_dSubPage='list';setPage('diete')" style="margin-bottom:12px;">← Retour</button>
-      ${data.commentaire ? `<div class="card" style="background:rgba(79,110,247,.12);margin-bottom:12px;"><div style="font-size:13px;color:var(--accent);white-space:pre-wrap;">💬 ${esc(data.commentaire)}</div></div>` : ''}
+      ${data.commentaire ? `<div class="card sp-com" style="background:rgba(79,110,247,.12);margin-bottom:12px;"><div style="font-size:13px;color:var(--accent);white-space:pre-wrap;">💬 ${esc(data.commentaire)}</div></div>` : ''}
       ${repasHtml}
     </div>
     ${renderNavBar('diete')}
-    <div id="dEditOverlay" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:1000;"></div>
+    <div id="dEditOverlay" class="${_dSpFen()}" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:1000;"></div>
   </div>`;
 }
 
@@ -688,10 +692,10 @@ function rendreCorpsRepas(r, ri, vi) {
     const canEdit = editable && a.kcalPG != null;
     const rapide = r.journalSlot != null; // carte du journal : un tap sur l'aliment ouvre la modification de quantité
     return `<div ${editable ? `id="dAlim_${ri}_${vi}_${ai}"` : ''}
-      style="padding:7px 0;border-bottom:1px solid var(--border);${canEdit || rapide ? 'cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(167,139,250,.25);' : ''}"
+      class="sp-al" style="padding:7px 0;border-bottom:1px solid var(--border);${canEdit || rapide ? 'cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(167,139,250,.25);' : ''}"
       ${canEdit ? `onclick="ouvrirEditAliment(${ri},${vi},${ai})"` : rapide ? `onclick="event.stopPropagation();ouvrirQuantiteRapide(${r.journalSlot},${ai})"` : ''}>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <div style="font-size:13px;flex:1;line-height:1.3;">${esc(a.nom)}${a.modifie ? `<span style="font-size:8px;font-weight:700;color:#f59e0b;background:#f59e0b18;border:1px solid #f59e0b44;border-radius:3px;padding:1px 4px;margin-left:5px;vertical-align:middle;">modifié</span>` : ''}</div>
+        <div style="font-size:13px;flex:1;line-height:1.3;">${esc(a.nom)}${a.modifie ? `<span class="sp-mod" style="font-size:8px;font-weight:700;color:#f59e0b;background:#f59e0b18;border:1px solid #f59e0b44;border-radius:3px;padding:1px 4px;margin-left:5px;vertical-align:middle;">modifié</span>` : ''}</div>
         <div class="d-alim-qte" style="font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap;">${qte}${a.unite==='unite'?' u.':a.unite==='portion'?' portion':(a.unite?' '+a.unite:'g')}</div>
       </div>
       <div style="display:flex;gap:8px;margin-top:3px;align-items:center;">
@@ -706,7 +710,7 @@ function rendreCorpsRepas(r, ri, vi) {
 
   const totId = editable ? `id="dRepasTot_${ri}_${vi}"` : '';
   return `${aliments}
-    <div ${totId} style="display:flex;justify-content:space-around;text-align:center;margin-top:10px;padding-top:10px;border-top:1px solid #378ADD;">
+    <div ${totId} class="sp-mac" style="display:flex;justify-content:space-around;text-align:center;margin-top:10px;padding-top:10px;border-top:1px solid #378ADD;">
       <div><span class="d-rtot" style="font-size:14px;font-weight:600;">${Math.round(sCals)}</span><div class="macro-label">KCAL</div></div>
       <div><span class="d-rtot" style="font-size:14px;font-weight:600;color:#378ADD;">${Math.round(sProt)}</span><div class="macro-label">PROT</div></div>
       <div><span class="d-rtot" style="font-size:14px;font-weight:600;color:var(--green);">${Math.round(sGlu)}</span><div class="macro-label">GLU</div></div>
@@ -741,25 +745,25 @@ function _dEditModalHtml(a) {
   const glu  = ((a.gluPG  || 0) * qte).toFixed(1);
   const lip  = ((a.lipPG  || 0) * qte).toFixed(1);
   return `<div style="background:#1a1d29;border-top:2px solid #a78bfa;padding:20px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));">
-    <div style="font-size:13px;font-weight:700;color:#a78bfa;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px;">${esc(a.nom)}</div>
+    <div class="sp-h1" style="font-size:13px;font-weight:700;color:#a78bfa;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px;">${esc(a.nom)}</div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
       <label style="font-size:13px;color:var(--muted);white-space:nowrap;">Quantité</label>
-      <div style="flex:1;display:flex;align-items:baseline;justify-content:center;background:#2d3142;border:1px solid #444;border-radius:10px;padding:14px 12px;">
+      <div class="sp-qte" style="flex:1;display:flex;align-items:baseline;justify-content:center;background:#2d3142;border:1px solid #444;border-radius:10px;padding:14px 12px;">
         <input id="dEditQte" type="number" inputmode="decimal" value="${qte}" step="5" min="0"
           style="width:80px;background:transparent;border:none;color:#fff;font-size:24px;font-weight:700;text-align:right;padding:0;"
           oninput="dLiveUpdateAliment(this.value)">
         <span style="font-size:18px;font-weight:600;color:var(--muted);margin-left:2px;">g</span>
       </div>
     </div>
-    <div id="dEditMacros" style="display:flex;justify-content:space-around;text-align:center;background:#2d3142;border-radius:10px;padding:12px;margin-bottom:16px;">
+    <div id="dEditMacros" class="sp-mac" style="display:flex;justify-content:space-around;text-align:center;background:#2d3142;border-radius:10px;padding:12px;margin-bottom:16px;">
       <div><div style="font-size:18px;font-weight:700;">${cals}</div><div style="font-size:10px;color:var(--muted);">KCAL</div></div>
       <div><div style="font-size:18px;font-weight:700;color:#378ADD;">${prot}</div><div style="font-size:10px;color:var(--muted);">PROT</div></div>
       <div><div style="font-size:18px;font-weight:700;color:var(--green);">${glu}</div><div style="font-size:10px;color:var(--muted);">GLU</div></div>
       <div><div style="font-size:18px;font-weight:700;color:#D85A30;">${lip}</div><div style="font-size:10px;color:var(--muted);">LIP</div></div>
     </div>
     <div style="display:flex;gap:10px;">
-      <button onclick="dFermerEditModal()" style="flex:1;padding:13px;background:#2d3142;color:white;border:none;border-radius:8px;font-size:15px;cursor:pointer;">Annuler</button>
-      <button onclick="dConfirmEditAliment()" style="flex:2;padding:13px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);color:white;border:none;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;">✓ Valider</button>
+      <button class="sp-act" onclick="dFermerEditModal()" style="flex:1;padding:13px;background:#2d3142;color:white;border:none;border-radius:8px;font-size:15px;cursor:pointer;">Annuler</button>
+      <button class="sp-go" onclick="dConfirmEditAliment()" style="flex:2;padding:13px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);color:white;border:none;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;">✓ Valider</button>
     </div>
   </div>`;
 }
@@ -832,9 +836,9 @@ function renderDieteErreurChargement(tab) {
   return `<div id="app">
     ${renderHeader('Ma Diète', '', false)}
     ${renderDieteTabs(tab)}
-    <div class="page">
+    <div class="page${_dSp()}">
       <div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Erreur de chargement. Vérifie ta connexion.</div></div>
-      <button onclick="_guardAction(() => switchDieteTab('${tab}'), this)" style="width:100%;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Réessayer</button>
+      <button class="sp-go" onclick="_guardAction(() => switchDieteTab('${tab}'), this)" style="width:100%;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Réessayer</button>
     </div>
     ${renderNavBar('diete')}
   </div>`;
@@ -848,14 +852,14 @@ function renderDieteMenus() {
     const s = _sommeAliments(m.aliments);
     return `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-        <div style="font-size:15px;font-weight:700;">${esc(m.nom)}</div>
+        <div class="sp-n" style="font-size:15px;font-weight:700;">${esc(m.nom)}</div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
-          <button onclick="ouvrirModificationMenu('${m.menuId}')" style="background:transparent;border:none;color:#8892a4;font-size:20px;cursor:pointer;line-height:1;padding:4px 8px;">✎</button>
-          <button onclick="_guardAction(() => supprimerMenuClient('${m.menuId}'), this)" style="background:transparent;border:none;color:#8892a4;font-size:24px;cursor:pointer;line-height:1;padding:4px 10px;">✕</button>
+          <button class="sp-ico" onclick="ouvrirModificationMenu('${m.menuId}')" style="background:transparent;border:none;color:#8892a4;font-size:20px;cursor:pointer;line-height:1;padding:4px 8px;">✎</button>
+          <button class="sp-ico" onclick="_guardAction(() => supprimerMenuClient('${m.menuId}'), this)" style="background:transparent;border:none;color:#8892a4;font-size:24px;cursor:pointer;line-height:1;padding:4px 10px;">✕</button>
         </div>
       </div>
       <div style="font-size:12px;color:var(--muted);margin:4px 0 10px;">${m.aliments.length} aliment${m.aliments.length>1?'s':''}</div>
-      <div style="display:flex;justify-content:space-around;text-align:center;padding-top:10px;border-top:1px solid var(--border);">
+      <div class="sp-mac" style="display:flex;justify-content:space-around;text-align:center;padding-top:10px;border-top:1px solid var(--border);">
         <div><span style="font-size:14px;font-weight:600;">${Math.round(s.cals)}</span><div class="macro-label">KCAL</div></div>
         <div><span style="font-size:14px;font-weight:600;color:#378ADD;">${Math.round(s.prot)}</span><div class="macro-label">PROT</div></div>
         <div><span style="font-size:14px;font-weight:600;color:var(--green);">${Math.round(s.glu)}</span><div class="macro-label">GLU</div></div>
@@ -867,9 +871,9 @@ function renderDieteMenus() {
   return `<div id="app">
     ${renderHeader('Ma Diète', '', false)}
     ${renderDieteTabs('menus')}
-    <div class="page">
+    <div class="page${_dSp()}">
       ${menus.length ? cards : '<div class="empty"><div class="empty-icon">🍽️</div><div class="empty-text">Aucun menu créé pour l\'instant.</div></div>'}
-      <button onclick="ouvrirCreationMenu()" style="width:100%;margin-top:${menus.length?'4px':'0'};padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">+ Créer un menu</button>
+      <button class="sp-go" onclick="ouvrirCreationMenu()" style="width:100%;margin-top:${menus.length?'4px':'0'};padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">+ Créer un menu</button>
     </div>
     ${renderNavBar('diete')}
   </div>`;
@@ -938,7 +942,7 @@ function _renderComparaisonCible() {
   if (!_cibleActive(c)) return '';
   const s = _sommeAliments(_dMenuDraft.aliments);
   const val = (actuel, cible) => cible != null ? `${Math.round(actuel)}/${Math.round(cible)}` : `${Math.round(actuel)}`;
-  return `<div style="font-size:12px;color:var(--muted);padding:10px;background:#0f1117;border-radius:10px;text-align:center;">
+  return `<div class="sp-cib" style="font-size:12px;color:var(--muted);padding:10px;background:#0f1117;border-radius:10px;text-align:center;">
     Cible du repas : ${val(s.cals,c.cals)} kcal · ${val(s.prot,c.prot)}P · ${val(s.glu,c.glu)}G · ${val(s.lip,c.lip)}L
   </div>`;
 }
@@ -948,33 +952,33 @@ function renderDieteMenuCreation() {
   const enEdition = !!d.menuIdEdition;
   const s = _sommeAliments(d.aliments);
   const lignes = d.aliments.map((a, i) => `
-    <div onclick="ouvrirModifQuantiteDraft(${i})" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;">
+    <div class="sp-al" onclick="ouvrirModifQuantiteDraft(${i})" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;">
       <div style="min-width:0;">
         <div style="font-size:14px;">${esc(a.nom)}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:1px;">${a.quantite}g · ${Math.round(a.kcal)} kcal</div>
       </div>
-      <button onclick="event.stopPropagation();retirerAlimentDraft(${i})" style="background:transparent;border:none;color:#8892a4;font-size:16px;padding:4px 8px;cursor:pointer;line-height:1;">✕</button>
+      <button class="sp-ico" onclick="event.stopPropagation();retirerAlimentDraft(${i})" style="background:transparent;border:none;color:#8892a4;font-size:16px;padding:4px 8px;cursor:pointer;line-height:1;">✕</button>
     </div>`).join('');
 
   return `<div id="app">
     ${renderHeader(enEdition ? 'Modifier le menu' : 'Nouveau menu', '', false)}
-    <div class="page">
+    <div class="page${_dSp()}">
       <button class="btn-secondary" onclick="annulerCreationMenu()" style="margin-bottom:12px;">← Annuler</button>
       <div class="card">
-        <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">NOM DU MENU</div>
-        <input id="dMenuNom" type="text" value="${esc(d.nom)}" placeholder="ex: Mon petit-déj maison" oninput="_dMenuDraft.nom=this.value"
+        <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">NOM DU MENU</div>
+        <input class="sp-txt" id="dMenuNom" type="text" value="${esc(d.nom)}" placeholder="ex: Mon petit-déj maison" oninput="_dMenuDraft.nom=this.value"
           style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;margin-bottom:14px;">
         ${_renderCibleAffichage()}
         ${d.aliments.length ? lignes : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:8px 0;">Aucun aliment ajouté. Tape sur un aliment ajouté pour changer sa quantité.</div>'}
-        ${d.aliments.length ? `<div style="display:flex;justify-content:space-around;text-align:center;margin-top:10px;padding-top:10px;border-top:1px solid #a78bfa;">
+        ${d.aliments.length ? `<div class="sp-mac" style="display:flex;justify-content:space-around;text-align:center;margin-top:10px;padding-top:10px;border-top:1px solid #a78bfa;">
           <div><span style="font-size:14px;font-weight:600;">${Math.round(s.cals)}</span><div class="macro-label">KCAL</div></div>
           <div><span style="font-size:14px;font-weight:600;color:#378ADD;">${Math.round(s.prot)}</span><div class="macro-label">PROT</div></div>
           <div><span style="font-size:14px;font-weight:600;color:var(--green);">${Math.round(s.glu)}</span><div class="macro-label">GLU</div></div>
           <div><span style="font-size:14px;font-weight:600;color:#D85A30;">${Math.round(s.lip)}</span><div class="macro-label">LIP</div></div>
         </div>` : ''}
-        <button onclick="ouvrirAjoutAliment()" style="width:100%;margin-top:${d.aliments.length?'12px':'8px'};padding:12px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:14px;font-weight:700;cursor:pointer;">+ Ajouter un aliment</button>
+        <button class="sp-act" onclick="ouvrirAjoutAliment()" style="width:100%;margin-top:${d.aliments.length?'12px':'8px'};padding:12px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:14px;font-weight:700;cursor:pointer;">+ Ajouter un aliment</button>
       </div>
-      <button onclick="_guardAction(confirmerCreationMenu, this)" style="width:100%;margin-top:12px;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${enEdition ? 'Enregistrer les modifications' : 'Enregistrer le menu'}</button>
+      <button class="sp-go" onclick="_guardAction(confirmerCreationMenu, this)" style="width:100%;margin-top:12px;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${enEdition ? 'Enregistrer les modifications' : 'Enregistrer le menu'}</button>
     </div>
     ${renderNavBar('diete')}
   </div>`;
@@ -1022,10 +1026,10 @@ function renderDieteJournal() {
   return `<div id="app">
     ${renderHeader('Ma Diète', '', false)}
     ${renderDieteTabs('journal')}
-    <div class="page">
+    <div class="page${_dSp()}">
       <div class="card" style="display:flex;gap:8px;align-items:center;">
-        <input id="dJournalDatePicker" type="date" value="${isoDate(new Date())}" style="flex:1;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
-        <button onclick="ouvrirJourJournalDepuisPicker()" style="padding:10px 16px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;">Ouvrir</button>
+        <input class="sp-txt" id="dJournalDatePicker" type="date" value="${isoDate(new Date())}" style="flex:1;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
+        <button class="sp-go" onclick="ouvrirJourJournalDepuisPicker()" style="padding:10px 16px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;">Ouvrir</button>
       </div>
       ${jours.length ? rows : '<div class="empty"><div class="empty-icon">📓</div><div class="empty-text">Aucun jour enregistré.</div></div>'}
     </div>
@@ -1149,18 +1153,18 @@ function renderDieteJournalJour() {
 
   return `<div id="app">
     ${renderHeader(date, 'Mon journal', false)}
-    <div id="dStickyMacros" style="position:sticky;top:0;z-index:90;background:var(--bg);padding:10px 16px;box-shadow:0 8px 12px -6px rgba(0,0,0,.4);">
+    <div id="dStickyMacros" class="sp-stk${_dSp()}" style="position:sticky;top:0;z-index:90;background:var(--bg);padding:10px 16px;box-shadow:0 8px 12px -6px rgba(0,0,0,.4);">
       <div class="card" style="text-align:center;padding:14px 8px;margin-bottom:0;">
-        <div style="display:flex;justify-content:space-around;">
+        <div class="sp-mac sp-big" style="display:flex;justify-content:space-around;">
           <div><div style="font-size:20px;font-weight:700;">${Math.round(total.cals)}</div><div class="macro-label">KCAL</div></div>
           <div><div style="font-size:20px;font-weight:700;color:#378ADD;">${Math.round(total.prot)}</div><div class="macro-label">PROT</div></div>
           <div><div style="font-size:20px;font-weight:700;color:var(--green);">${Math.round(total.glu)}</div><div class="macro-label">GLU</div></div>
           <div><div style="font-size:20px;font-weight:700;color:#D85A30;">${Math.round(total.lip)}</div><div class="macro-label">LIP</div></div>
         </div>
-        ${cible ? `<div style="font-size:11px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">Cible (${esc(cible.nom)}) : ${Math.round(totalCible.cals)} kcal · ${Math.round(totalCible.prot)}P · ${Math.round(totalCible.glu)}G · ${Math.round(totalCible.lip)}L</div>` : ''}
+        ${cible ? `<div class="sp-cib" style="font-size:11px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">Cible (${esc(cible.nom)}) : ${Math.round(totalCible.cals)} kcal · ${Math.round(totalCible.prot)}P · ${Math.round(totalCible.glu)}G · ${Math.round(totalCible.lip)}L</div>` : ''}
       </div>
     </div>
-    <div class="page">
+    <div class="page${_dSp()}">
       <button class="btn-secondary" onclick="fermerJourJournal()" style="margin-bottom:12px;">← Retour</button>
       ${renderDieteCibleSelecteur(cible)}
       ${cards}
@@ -1181,17 +1185,17 @@ function renderDieteCibleSelecteur(cible) {
     return `<div class="card">
       <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">Quelle diète cible pour ce jour ?</div>
       ${rows || '<div style="font-size:13px;color:var(--muted);">Aucune diète trouvée.</div>'}
-      <button onclick="_dJournalCibleEtape=null;setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Annuler</button>
+      <button class="sp-ann" onclick="_dJournalCibleEtape=null;setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Annuler</button>
     </div>`;
   }
   return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
     <div style="min-width:0;">
-      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600;">Diète cible</div>
-      <div style="font-size:14px;font-weight:700;margin-top:2px;">${cible ? esc(cible.nom) : 'Aucune sélectionnée'}</div>
+      <div class="sp-lab" style="font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:600;">Diète cible</div>
+      <div class="sp-n" style="font-size:14px;font-weight:700;margin-top:2px;">${cible ? esc(cible.nom) : 'Aucune sélectionnée'}</div>
     </div>
     <div style="display:flex;gap:6px;flex-shrink:0;">
-      <button onclick="_dJournalCibleEtape='choix';setPage('diete')" style="padding:8px 14px;background:#2d3142;border:none;border-radius:8px;color:#a78bfa;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">${cible ? 'Changer' : 'Choisir'}</button>
-      ${cible ? `<button onclick="_guardAction(retirerDieteCible, this)" style="background:transparent;border:none;color:#8892a4;font-size:16px;cursor:pointer;line-height:1;">✕</button>` : ''}
+      <button class="sp-act" onclick="_dJournalCibleEtape='choix';setPage('diete')" style="padding:8px 14px;background:#2d3142;border:none;border-radius:8px;color:#a78bfa;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">${cible ? 'Changer' : 'Choisir'}</button>
+      ${cible ? `<button class="sp-ico" onclick="_guardAction(retirerDieteCible, this)" style="background:transparent;border:none;color:#8892a4;font-size:16px;cursor:pointer;line-height:1;">✕</button>` : ''}
     </div>
   </div>`;
 }
@@ -1222,12 +1226,12 @@ async function retirerDieteCible() {
 function renderRepasSlotCard(slotNum, slotReel, repasCible) {
   const cibleLigne = repasCible ? (() => {
     const sc = _sommeAliments(repasCible.aliments);
-    return `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Cible : ${Math.round(sc.cals)} kcal · ${Math.round(sc.prot)}P · ${Math.round(sc.glu)}G · ${Math.round(sc.lip)}L</div>`;
+    return `<div class="sp-cib" style="font-size:11px;color:var(--muted);margin-top:4px;">Cible : ${Math.round(sc.cals)} kcal · ${Math.round(sc.prot)}P · ${Math.round(sc.glu)}G · ${Math.round(sc.lip)}L</div>`;
   })() : '';
 
   if (_dJournalSlotEnEdition === slotNum && _dJournalAjoutEtape) {
     return `<div class="card">
-      <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px;">Repas ${slotNum}</div>
+      <div class="sp-lab" style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px;">Repas ${slotNum}</div>
       ${cibleLigne}
       <div style="margin-top:10px;">${renderJournalChoixSource()}</div>
     </div>`;
@@ -1239,21 +1243,21 @@ function renderRepasSlotCard(slotNum, slotReel, repasCible) {
     return `<div class="card"${modifiable ? ` onclick="ouvrirModificationSlotJournal(${slotNum})" style="cursor:pointer;"` : ''}>
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
         <div>
-          <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;">Repas ${slotNum}${modifiable ? ' · appuyer pour modifier' : ''}</div>
-          <div style="font-size:15px;font-weight:700;margin-top:2px;">${esc(slotReel.label)}</div>
+          <div class="sp-lab" style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;">Repas ${slotNum}${modifiable ? ' · appuyer pour modifier' : ''}</div>
+          <div class="sp-n" style="font-size:15px;font-weight:700;margin-top:2px;">${esc(slotReel.label)}</div>
           ${cibleLigne}
         </div>
-        <button onclick="event.stopPropagation();_guardAction(() => supprimerSlotJournalClient(${slotReel.ligne}), this)" style="background:transparent;border:none;color:#8892a4;font-size:16px;cursor:pointer;line-height:1;">✕</button>
+        <button class="sp-ico" onclick="event.stopPropagation();_guardAction(() => supprimerSlotJournalClient(${slotReel.ligne}), this)" style="background:transparent;border:none;color:#8892a4;font-size:16px;cursor:pointer;line-height:1;">✕</button>
       </div>
       ${rendreCorpsRepas({ aliments, journalSlot: slotNum })}
-      <button onclick="event.stopPropagation();ouvrirAjoutExtraJournal(${slotNum})" style="width:100%;margin-top:10px;padding:10px;background:#161b2e;border:1px dashed #a78bfa66;border-radius:10px;color:#a78bfa;font-size:13px;font-weight:700;cursor:pointer;">+ Ajouter des aliments à ce repas</button>
+      <button class="sp-act" onclick="event.stopPropagation();ouvrirAjoutExtraJournal(${slotNum})" style="width:100%;margin-top:10px;padding:10px;background:#161b2e;border:1px dashed #a78bfa66;border-radius:10px;color:#a78bfa;font-size:13px;font-weight:700;cursor:pointer;">+ Ajouter des aliments à ce repas</button>
     </div>`;
   }
 
   return `<div class="card">
-    <div style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;">Repas ${slotNum}</div>
+    <div class="sp-lab" style="font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;">Repas ${slotNum}</div>
     ${cibleLigne}
-    <button onclick="_dJournalSlotEnEdition=${slotNum};_dJournalAjoutEtape='choix';setPage('diete')" style="width:100%;margin-top:10px;padding:12px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:14px;font-weight:700;cursor:pointer;">+ Choisir ce repas</button>
+    <button class="sp-act" onclick="_dJournalSlotEnEdition=${slotNum};_dJournalAjoutEtape='choix';setPage('diete')" style="width:100%;margin-top:10px;padding:12px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:14px;font-weight:700;cursor:pointer;">+ Choisir ce repas</button>
   </div>`;
 }
 
@@ -1268,10 +1272,10 @@ function annulerChoixSlotJournal() {
 function renderJournalChoixSource() {
   if (_dJournalAjoutEtape === 'choix') {
     return `
-      <button onclick="_dJournalAjoutEtape='coach-dietes';setPage('diete')" style="width:100%;padding:12px;background:#161b2e;border:none;border-radius:10px;color:#e8eaf0;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;">📋 Un repas de ma diète</button>
-      <button onclick="_dJournalAjoutEtape='menu';setPage('diete')" style="width:100%;padding:12px;background:#161b2e;border:none;border-radius:10px;color:#e8eaf0;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;">🍽️ Un de mes menus</button>
-      <button onclick="ouvrirComposeJournal()" style="width:100%;padding:12px;background:#161b2e;border:none;border-radius:10px;color:#e8eaf0;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;">🥗 Composer avec des aliments</button>
-      <button onclick="annulerChoixSlotJournal()" style="width:100%;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Annuler</button>`;
+      <button class="sp-act" onclick="_dJournalAjoutEtape='coach-dietes';setPage('diete')" style="width:100%;padding:12px;background:#161b2e;border:none;border-radius:10px;color:#e8eaf0;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;">📋 Un repas de ma diète</button>
+      <button class="sp-act" onclick="_dJournalAjoutEtape='menu';setPage('diete')" style="width:100%;padding:12px;background:#161b2e;border:none;border-radius:10px;color:#e8eaf0;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;">🍽️ Un de mes menus</button>
+      <button class="sp-act" onclick="ouvrirComposeJournal()" style="width:100%;padding:12px;background:#161b2e;border:none;border-radius:10px;color:#e8eaf0;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;">🥗 Composer avec des aliments</button>
+      <button class="sp-ann" onclick="annulerChoixSlotJournal()" style="width:100%;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Annuler</button>`;
   }
   if (_dJournalAjoutEtape === 'coach-dietes') {
     const rows = (_dDietes||[]).map(d => {
@@ -1285,14 +1289,14 @@ function renderJournalChoixSource() {
       <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">Depuis quelle diète ?</div>
       ${_dJournalDerniereErreur ? `<div style="font-size:12px;color:#e05c5c;background:#e05c5c1a;border:1px solid #e05c5c55;border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ ${esc(_dJournalDerniereErreur)}</div>` : ''}
       ${rows || '<div style="font-size:13px;color:var(--muted);">Aucune diète trouvée.</div>'}
-      <button onclick="_dJournalAjoutEtape=_dJournalAppendMode?'compose':'choix';setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">‹ Retour</button>`;
+      <button class="sp-ann" onclick="_dJournalAjoutEtape=_dJournalAppendMode?'compose':'choix';setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">‹ Retour</button>`;
   }
   if (_dJournalAjoutEtape === 'coach-repas') {
     const dc = _dJournalDieteChoisie;
     const repasList = (dc && dc.repas) || [];
     const rows = repasList.map((r, idx) => {
       const equivRows = (r.equivalences || []).map((eq, eIdx) => `
-        <div class="diete-item" style="margin-left:18px;margin-top:-2px;border-color:#6d3fd655;" onclick="_guardAction(() => ajouterSlotCoach(${idx},${eIdx + 1}), this)">
+        <div class="diete-item sp-equ" style="margin-left:18px;margin-top:-2px;border-color:#6d3fd655;" onclick="_guardAction(() => ajouterSlotCoach(${idx},${eIdx + 1}), this)">
           <div class="diete-bar" style="background:linear-gradient(180deg,#a78bfa,#6d3fd6);"></div>
           <span style="padding-left:8px;font-size:13px;font-weight:600;color:#c9b8fa;">≡ ${esc(eq.nom)}</span>
           <div class="diete-arrow" style="background:#a78bfa22;border-color:#a78bfa66;color:#a78bfa;">›</div>
@@ -1304,7 +1308,7 @@ function renderJournalChoixSource() {
     return `
       <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">${esc(dc ? dc.nom : '')} — quel repas ?</div>
       ${rows || '<div style="font-size:13px;color:var(--muted);">Aucun repas trouvé.</div>'}
-      <button onclick="_dJournalAjoutEtape='coach-dietes';setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">‹ Retour</button>`;
+      <button class="sp-ann" onclick="_dJournalAjoutEtape='coach-dietes';setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">‹ Retour</button>`;
   }
   if (_dJournalAjoutEtape === 'menu') {
     const rows = _menusSauves().map(m => `
@@ -1314,7 +1318,7 @@ function renderJournalChoixSource() {
     return `
       <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">Quel menu ?</div>
       ${rows || '<div style="font-size:13px;color:var(--muted);">Aucun menu créé. Va dans "Mes menus" pour en créer un.</div>'}
-      <button onclick="_dJournalAjoutEtape=_dJournalAppendMode?'compose':'choix';setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">‹ Retour</button>`;
+      <button class="sp-ann" onclick="_dJournalAjoutEtape=_dJournalAppendMode?'compose':'choix';setPage('diete')" style="width:100%;margin-top:10px;padding:10px;background:transparent;border:none;color:#8892a4;font-size:13px;cursor:pointer;">‹ Retour</button>`;
   }
   return '';
 }
@@ -1413,40 +1417,40 @@ function renderJournalCompose() {
   const enEdition = !!(d.menuIdEdition || d._remplaceSlot);
   const s = _sommeAliments(d.aliments);
   const lignes = d.aliments.map((a, i) => `
-    <div onclick="ouvrirModifQuantiteDraft(${i})" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;">
+    <div class="sp-al" onclick="ouvrirModifQuantiteDraft(${i})" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;">
       <div style="min-width:0;">
         <div style="font-size:14px;">${esc(a.nom)}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:1px;">${a.quantite}g · ${Math.round(a.kcal)} kcal</div>
       </div>
-      <button onclick="event.stopPropagation();retirerAlimentDraft(${i})" style="background:transparent;border:none;color:#8892a4;font-size:16px;padding:4px 8px;cursor:pointer;line-height:1;">✕</button>
+      <button class="sp-ico" onclick="event.stopPropagation();retirerAlimentDraft(${i})" style="background:transparent;border:none;color:#8892a4;font-size:16px;padding:4px 8px;cursor:pointer;line-height:1;">✕</button>
     </div>`).join('');
 
   return `<div id="app">
     ${renderHeader(enEdition ? 'Modifier le repas' : 'Composer un repas', _dJournalDateOuverte, false)}
-    <div class="page">
+    <div class="page${_dSp()}">
       <button class="btn-secondary" onclick="annulerComposeJournal()" style="margin-bottom:12px;">← Annuler</button>
       <div class="card">
-        <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">NOM DU REPAS (optionnel)</div>
-        <input id="dComposeNom" type="text" value="${esc(d.nom)}" placeholder="ex: Repas libre" oninput="_dMenuDraft.nom=this.value"
+        <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">NOM DU REPAS (optionnel)</div>
+        <input class="sp-txt" id="dComposeNom" type="text" value="${esc(d.nom)}" placeholder="ex: Repas libre" oninput="_dMenuDraft.nom=this.value"
           style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;margin-bottom:14px;">
         ${_renderCibleAffichage()}
         ${d.aliments.length ? lignes : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:8px 0;">Aucun aliment ajouté. Tape sur un aliment ajouté pour changer sa quantité.</div>'}
-        ${d.aliments.length ? `<div style="display:flex;justify-content:space-around;text-align:center;margin-top:10px;padding-top:10px;border-top:1px solid #a78bfa;">
+        ${d.aliments.length ? `<div class="sp-mac" style="display:flex;justify-content:space-around;text-align:center;margin-top:10px;padding-top:10px;border-top:1px solid #a78bfa;">
           <div><span style="font-size:14px;font-weight:600;">${Math.round(s.cals)}</span><div class="macro-label">KCAL</div></div>
           <div><span style="font-size:14px;font-weight:600;color:#378ADD;">${Math.round(s.prot)}</span><div class="macro-label">PROT</div></div>
           <div><span style="font-size:14px;font-weight:600;color:var(--green);">${Math.round(s.glu)}</span><div class="macro-label">GLU</div></div>
           <div><span style="font-size:14px;font-weight:600;color:#D85A30;">${Math.round(s.lip)}</span><div class="macro-label">LIP</div></div>
         </div>` : ''}
-        <div style="margin-top:${d.aliments.length?'12px':'8px'};font-size:11px;color:#8892a4;margin-bottom:6px;">AJOUTER AU REPAS</div>
-        <button onclick="_dJournalAppendMode=true;_dJournalAjoutEtape='coach-dietes';setPage('diete')" style="width:100%;padding:11px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:13.5px;font-weight:700;cursor:pointer;margin-bottom:6px;">📋 Un repas de ma diète</button>
-        <button onclick="_dJournalAppendMode=true;_dJournalAjoutEtape='menu';setPage('diete')" style="width:100%;padding:11px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:13.5px;font-weight:700;cursor:pointer;margin-bottom:6px;">🍽️ Un de mes menus</button>
-        <button onclick="ouvrirAjoutAliment()" style="width:100%;padding:11px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:13.5px;font-weight:700;cursor:pointer;">🥗 Un aliment</button>
+        <div class="sp-lab" style="margin-top:${d.aliments.length?'12px':'8px'};font-size:11px;color:#8892a4;margin-bottom:6px;">AJOUTER AU REPAS</div>
+        <button class="sp-act" onclick="_dJournalAppendMode=true;_dJournalAjoutEtape='coach-dietes';setPage('diete')" style="width:100%;padding:11px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:13.5px;font-weight:700;cursor:pointer;margin-bottom:6px;">📋 Un repas de ma diète</button>
+        <button class="sp-act" onclick="_dJournalAppendMode=true;_dJournalAjoutEtape='menu';setPage('diete')" style="width:100%;padding:11px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:13.5px;font-weight:700;cursor:pointer;margin-bottom:6px;">🍽️ Un de mes menus</button>
+        <button class="sp-act" onclick="ouvrirAjoutAliment()" style="width:100%;padding:11px;background:#2d3142;border:none;border-radius:10px;color:#a78bfa;font-size:13.5px;font-weight:700;cursor:pointer;">🥗 Un aliment</button>
       </div>
       ${(!d.menuIdEdition || ((_dMenus||[]).find(mm => mm.menuId === d.menuIdEdition) || {}).temp) ? `<label style="display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13.5px;color:#e8eaf0;cursor:pointer;">
         <input type="checkbox" id="dComposeSauver" ${d.sauver ? 'checked' : ''} onchange="_dMenuDraft.sauver=this.checked" style="width:20px;height:20px;accent-color:#a78bfa;">
         <span>💾 Enregistrer ce repas dans « Mes menus »</span>
       </label>` : ''}
-      <button onclick="_guardAction(confirmerComposeJournal, this)" style="width:100%;margin-top:12px;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${enEdition ? 'Enregistrer les modifications' : 'Ajouter au journal'}</button>
+      <button class="sp-go" onclick="_guardAction(confirmerComposeJournal, this)" style="width:100%;margin-top:12px;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${enEdition ? 'Enregistrer les modifications' : 'Ajouter au journal'}</button>
     </div>
     ${renderNavBar('diete')}
   </div>`;
@@ -1621,11 +1625,11 @@ function onRechercheAlimentInput(val) {
 
 function _renderLigneAliment(a) {
   const badge = a.source === 'coach'
-    ? '<span style="font-size:9px;font-weight:700;color:#378ADD;background:#378ADD18;border:1px solid #378ADD44;border-radius:4px;padding:1px 5px;">🧑‍🍳 base</span>'
+    ? '<span class="sp-bdg" style="font-size:9px;font-weight:700;color:#378ADD;background:#378ADD18;border:1px solid #378ADD44;border-radius:4px;padding:1px 5px;">🧑‍🍳 base</span>'
     : a.source === 'ciqual'
-    ? '<span style="font-size:9px;font-weight:700;color:#1D9E75;background:#1D9E7518;border:1px solid #1D9E7544;border-radius:4px;padding:1px 5px;">🇫🇷 CIQUAL</span>'
-    : `<span style="font-size:9px;font-weight:700;color:#a78bfa;background:#a78bfa18;border:1px solid #a78bfa44;border-radius:4px;padding:1px 5px;">👥 communauté${a.valide ? '' : ' · non validé'}</span>`;
-  return `<div onclick="selectionnerAliment('${a.nom.replace(/'/g,"\\'")}','${a.source}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;">
+    ? '<span class="sp-bdg" style="font-size:9px;font-weight:700;color:#1D9E75;background:#1D9E7518;border:1px solid #1D9E7544;border-radius:4px;padding:1px 5px;">🇫🇷 CIQUAL</span>'
+    : `<span class="sp-bdg" style="font-size:9px;font-weight:700;color:#a78bfa;background:#a78bfa18;border:1px solid #a78bfa44;border-radius:4px;padding:1px 5px;">👥 communauté${a.valide ? '' : ' · non validé'}</span>`;
+  return `<div class="sp-al" onclick="selectionnerAliment('${a.nom.replace(/'/g,"\\'")}','${a.source}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;">
     <div style="min-width:0;">
       <div style="font-size:14px;">${esc(a.nom)}</div>
       <div style="margin-top:3px;">${badge}</div>
@@ -1644,7 +1648,7 @@ function _renderAlimentsRecents() {
     .map(r => _tousLesAliments().find(a => a.nom === r.aliment_nom && a.source === r.aliment_source))
     .filter(Boolean);
   if (!recents.length) return '<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px 0;">Tape le nom d\'un aliment…</div>';
-  return `<div style="font-size:10px;font-weight:600;color:#8892a4;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Récemment utilisés</div>${recents.map(_renderLigneAliment).join('')}`;
+  return `<div class="sp-lab" style="font-size:10px;font-weight:600;color:#8892a4;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Récemment utilisés</div>${recents.map(_renderLigneAliment).join('')}`;
 }
 
 function renderResultatsAliments(query) {
@@ -1652,7 +1656,7 @@ function renderResultatsAliments(query) {
   if (!q) return _renderAlimentsRecents();
   const results = _rechercherAlimentsLocal(q);
   const rowsHtml = results.map(_renderLigneAliment).join('');
-  const creerBtn = `<button onclick="_dCreationPrefill=null;_dCreationOffInfo=null;_dCreationCodeBarre=null;ouvrirCreationAliment('${q.replace(/'/g,"\\'")}')" style="width:100%;margin-top:10px;padding:10px;background:#2d3142;border:none;border-radius:8px;color:#a78bfa;font-size:13px;font-weight:600;cursor:pointer;">+ Créer "${esc(q)}" comme nouvel aliment</button>`;
+  const creerBtn = `<button class="sp-act" onclick="_dCreationPrefill=null;_dCreationOffInfo=null;_dCreationCodeBarre=null;ouvrirCreationAliment('${q.replace(/'/g,"\\'")}')" style="width:100%;margin-top:10px;padding:10px;background:#2d3142;border:none;border-radius:8px;color:#a78bfa;font-size:13px;font-weight:600;cursor:pointer;">+ Créer "${esc(q)}" comme nouvel aliment</button>`;
   if (results.length === 0) {
     return `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px 0;">Aucun résultat.</div>${creerBtn}`;
   }
@@ -1706,27 +1710,27 @@ function renderModalAjoutQuantite() {
   _dQteMode = 'g'; setTimeout(_dQteMajUi, 0);
   const aDetail = a.sucres !== null; // base coach = pas de détail sucres/fibres/AGS
   return `
-    <div style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">${enEdition ? 'Modifier' : 'Ajouter'}</div>
-    <div style="font-size:18px;font-weight:700;color:#f0f2ff;margin-bottom:16px;">${esc(a.nom)}</div>
+    <div class="sp-lab" style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">${enEdition ? 'Modifier' : 'Ajouter'}</div>
+    <div class="sp-h1" style="font-size:18px;font-weight:700;color:#f0f2ff;margin-bottom:16px;">${esc(a.nom)}</div>
     <div style="margin-bottom:16px;">
       ${a.portionG ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
         <button id="dQteModeG" onclick="_dQteChoisirMode('g')" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2d3142;font-size:13px;font-weight:600;cursor:pointer;"></button>
         <button id="dQteModeP" onclick="_dQteChoisirMode('p')" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2d3142;font-size:13px;font-weight:600;cursor:pointer;"></button></div>` : ''}
-      <div id="dQteLabel" style="font-size:11px;color:#8892a4;margin-bottom:6px;">QUANTITÉ (g)</div>
+      <div id="dQteLabel" class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">QUANTITÉ (g)</div>
       <input id="dAjoutQte" type="text" inputmode="decimal" placeholder="ex: 100" value="${qteInitiale}" oninput="_majPreviewAjout()"
         style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
     </div>
     <div id="dQteEquiv" style="font-size:12px;color:#a8b0c8;text-align:right;margin:-10px 0 8px;min-height:14px;"></div>
-    <div id="dAjoutPreview" style="display:flex;justify-content:space-around;text-align:center;padding:12px 0;background:#0f1117;border-radius:10px;">
+    <div id="dAjoutPreview" class="sp-mac" style="display:flex;justify-content:space-around;text-align:center;padding:12px 0;background:#0f1117;border-radius:10px;">
       <div><span style="font-size:14px;font-weight:600;">0</span><div class="macro-label">KCAL</div></div>
       <div><span style="font-size:14px;font-weight:600;color:#378ADD;">0</span><div class="macro-label">PROT</div></div>
       <div><span style="font-size:14px;font-weight:600;color:var(--green);">0</span><div class="macro-label">GLU</div></div>
       <div><span style="font-size:14px;font-weight:600;color:#D85A30;">0</span><div class="macro-label">LIP</div></div>
     </div>
     <div id="dAjoutPreviewDetail" style="font-size:11px;color:var(--muted);text-align:center;margin:8px 0 20px;">${aDetail ? 'dont sucres <span id="dPrevSucres">0</span>g · fibres <span id="dPrevFibres">0</span>g · dont AGS <span id="dPrevAgs">0</span>g' : ''}</div>
-    <button onclick="_guardAction(confirmerAjoutAliment, this)" style="width:100%;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${enEdition ? 'Enregistrer' : 'Ajouter'}</button>
-    ${enEdition ? `<button onclick="_guardAction(supprimerAlimentDraftDepuisModal, this)" style="width:100%;margin-top:8px;padding:12px;background:transparent;border:none;color:#e05252;font-size:14px;cursor:pointer;">Supprimer cet aliment</button>` : ''}
-    <button onclick="_dQuickEdit=false;_dAjoutEtape='recherche';_dModifIndex=null;_afficherModalAjout(false);" style="width:100%;margin-top:8px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">‹ Retour</button>`;
+    <button class="sp-go" onclick="_guardAction(confirmerAjoutAliment, this)" style="width:100%;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${enEdition ? 'Enregistrer' : 'Ajouter'}</button>
+    ${enEdition ? `<button class="sp-ann" onclick="_guardAction(supprimerAlimentDraftDepuisModal, this)" style="width:100%;margin-top:8px;padding:12px;background:transparent;border:none;color:#e05252;font-size:14px;cursor:pointer;">Supprimer cet aliment</button>` : ''}
+    <button class="sp-act" onclick="_dQuickEdit=false;_dAjoutEtape='recherche';_dModifIndex=null;_afficherModalAjout(false);" style="width:100%;margin-top:8px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">‹ Retour</button>`;
 }
 
 // Mode de saisie de la quantité : 'g' (grammes) ou 'p' (portions, converties en grammes via a.portionG — le stockage reste en grammes).
@@ -1752,6 +1756,7 @@ function _dQteMajUi() {
   if (bg && bp) {
     bg.textContent = 'Grammes'; bp.textContent = nom.charAt(0).toUpperCase() + nom.slice(1) + 's (≈ ' + a.portionG + ' g)';
     const on = 'background:#6d3fd6;color:#fff;', off = 'background:#0f1117;color:#8892a4;';
+    bg.className = _dQteMode === 'g' ? 'on' : ''; bp.className = _dQteMode === 'p' ? 'on' : '';
     bg.style.cssText += ';' + (_dQteMode === 'g' ? on : off); bp.style.cssText += ';' + (_dQteMode === 'p' ? on : off);
   }
   if (lab) lab.textContent = _dQteMode === 'p' ? 'NOMBRE DE ' + nom.toUpperCase() + 'S' : 'QUANTITÉ (g)';
@@ -1842,14 +1847,14 @@ function _chargerLibScan() {
 
 function renderModalAjoutScan() {
   return `
-    <div style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Scanner un code-barres</div>
+    <div class="sp-lab" style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Scanner un code-barres</div>
     <div id="dScanViewport" style="width:100%;border-radius:12px;overflow:hidden;background:#000;min-height:260px;"></div>
     <div id="dScanElapsed" style="font-size:12px;color:var(--muted);text-align:center;margin:12px 0;display:flex;align-items:center;justify-content:center;gap:6px;"><span class="spin" style="width:12px;height:12px;border-width:2px;"></span> Recherche en cours…</div>
     <div style="display:flex;gap:8px;margin-bottom:12px;">
       <input id="dScanManuelInput" type="text" inputmode="numeric" placeholder="Ou saisis le code-barres…" onkeydown="if(event.key==='Enter')_rechercherCodeBarreManuel();" style="flex:1;padding:11px 12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
-      <button onclick="_rechercherCodeBarreManuel()" style="padding:0 16px;background:#2d3142;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">Rechercher</button>
+      <button class="sp-act" onclick="_rechercherCodeBarreManuel()" style="padding:0 16px;background:#2d3142;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">Rechercher</button>
     </div>
-    <button onclick="_dAjoutEtape='recherche';_afficherModalAjout(false);" style="width:100%;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">Annuler</button>`;
+    <button class="sp-act" onclick="_dAjoutEtape='recherche';_afficherModalAjout(false);" style="width:100%;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">Annuler</button>`;
 }
 
 async function _demarrerScan() {
@@ -2030,28 +2035,28 @@ function renderModalAjoutCreation() {
   const pf = _dCreationPrefill || {};
   const v = n => (pf[n] != null ? pf[n] : '');
   return `
-    <div style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Nouvel aliment</div>
+    <div class="sp-lab" style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Nouvel aliment</div>
     <div style="font-size:13px;color:#8892a4;margin-bottom:16px;line-height:1.5;">L'aliment est <b>envoyé à ton coach</b> pour être intégré à la base. En attendant, il est utilisable par tous, marqué "non validé".${_dCreationCodeBarre ? ' Champs préremplis depuis Open Food Facts, à vérifier avant de valider.' : ''}</div>
     <div style="margin-bottom:12px;">
-      <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">NOM</div>
+      <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">NOM</div>
       <input id="dCreaNom" type="text" value="${esc(_dCreationNomPrerempli)}" placeholder="ex: Yaourt grec"
         style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
     </div>
     ${_dCreationCodeBarre && _dCreationOffInfo ? `<div style="font-size:11.5px;color:#a8b0c8;background:#161b2e;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.45;">Fiche Open Food Facts${_dCreationOffInfo.marque ? ' · ' + esc(_dCreationOffInfo.marque) : ''}${_dCreationOffInfo.maj ? ' · modifiée le ' + new Date(_dCreationOffInfo.maj * 1000).toLocaleDateString('fr-FR') : ''}. Ces données sont saisies par des contributeurs et les recettes changent : <b>compare avec l'étiquette du produit</b> avant de valider.</div>` : ''}
-    <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">POUR 100g</div>
+    <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">POUR 100g</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">Kcal</div><input id="dCreaKcal" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('kcal100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">Protéines (g)</div><input id="dCreaProt" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('prot100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">Glucides (g)</div><input id="dCreaGlu" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('glu100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">dont Sucres (g)</div><input id="dCreaSucres" type="text" inputmode="decimal" placeholder="0" value="${v('sucres100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">Lipides (g)</div><input id="dCreaLip" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('lip100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">dont AGS (g)</div><input id="dCreaAgs" type="text" inputmode="decimal" placeholder="0" value="${v('ags100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
-      <div style="grid-column:1 / -1;"><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">Fibres (g)</div><input id="dCreaFibres" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('fibres100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">Kcal</div><input id="dCreaKcal" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('kcal100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">Protéines (g)</div><input id="dCreaProt" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('prot100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">Glucides (g)</div><input id="dCreaGlu" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('glu100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">dont Sucres (g)</div><input id="dCreaSucres" type="text" inputmode="decimal" placeholder="0" value="${v('sucres100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">Lipides (g)</div><input id="dCreaLip" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('lip100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">dont AGS (g)</div><input id="dCreaAgs" type="text" inputmode="decimal" placeholder="0" value="${v('ags100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div style="grid-column:1 / -1;"><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">Fibres (g)</div><input id="dCreaFibres" oninput="_majCoherenceCrea()" type="text" inputmode="decimal" placeholder="0" value="${v('fibres100')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
     </div>
-    <div style="font-size:11px;color:#8892a4;margin:4px 0 6px;">PORTION (optionnel)</div>
+    <div class="sp-lab" style="font-size:11px;color:#8892a4;margin:4px 0 6px;">PORTION (optionnel)</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px;">
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">Nom (ex: tranche)</div><input id="dCreaPortionNom" type="text" placeholder="tranche" value="${esc(pf.portionNom || '')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
-      <div><div style="font-size:10px;color:#8892a4;margin-bottom:4px;">1 portion ≈ (g)</div><input id="dCreaPortionG" type="text" inputmode="decimal" placeholder="30" value="${v('portionG')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">Nom (ex: tranche)</div><input id="dCreaPortionNom" type="text" placeholder="tranche" value="${esc(pf.portionNom || '')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
+      <div><div class="sp-lab" style="font-size:10px;color:#8892a4;margin-bottom:4px;">1 portion ≈ (g)</div><input id="dCreaPortionG" type="text" inputmode="decimal" placeholder="30" value="${v('portionG')}" style="width:100%;padding:10px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:8px;font-size:16px;box-sizing:border-box;"></div>
     </div>
     <div style="font-size:11px;color:#555e7a;margin-bottom:10px;">Pèse une portion : valeur approximative. Tu pourras ensuite saisir des portions au lieu des grammes.</div>
     <div id="dCreaCoherence" style="display:none;font-size:12px;color:#e8a33d;background:#e8a33d1a;border:1px solid #e8a33d55;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.45;"></div>
@@ -2060,8 +2065,8 @@ function renderModalAjoutCreation() {
     <label style="display:flex;gap:10px;align-items:flex-start;background:#e8a33d1a;border:1px solid #e8a33d55;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:#e8d3a8;line-height:1.45;cursor:pointer;">
       <input id="dCreaVerif" type="checkbox" onchange="document.getElementById('dCreaBtn').style.opacity=this.checked?1:.45" style="width:20px;height:20px;flex-shrink:0;margin-top:1px;">
       <span><b>Vérification des macros</b> — j'ai comparé calories, protéines, glucides et lipides avec l'étiquette du produit.</span></label>
-    <button id="dCreaBtn" onclick="_guardAction(confirmerCreationAliment, this)" style="width:100%;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;opacity:.45;">Envoyer au coach et ajouter</button>
-    <button onclick="_dCreationPrefill=null;_dCreationOffInfo=null;_dCreationCodeBarre=null;_dAjoutEtape='recherche';_afficherModalAjout(false);" style="width:100%;margin-top:8px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">‹ Retour</button>`;
+    <button class="sp-go" id="dCreaBtn" onclick="_guardAction(confirmerCreationAliment, this)" style="width:100%;padding:14px;background:linear-gradient(135deg,#a78bfa,#6d3fd6);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;opacity:.45;">Envoyer au coach et ajouter</button>
+    <button class="sp-act" onclick="_dCreationPrefill=null;_dCreationOffInfo=null;_dCreationCodeBarre=null;_dAjoutEtape='recherche';_afficherModalAjout(false);" style="width:100%;margin-top:8px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">‹ Retour</button>`;
 }
 
 // Contrôle de cohérence kcal ↔ macros (Atwater : 4×prot + 4×glucides + 9×lipides + 2×fibres) — détecte une fiche mal
@@ -2147,6 +2152,7 @@ function _afficherModalAjout(loading) {
   if (existant) existant.remove();
   const modal = document.createElement('div');
   modal.id = 'modalAjoutAliment';
+  modal.className = _dSpFen();
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:flex-end;';
   let contenu;
   if (loading) {
@@ -2161,12 +2167,12 @@ function _afficherModalAjout(loading) {
     contenu = renderModalAjoutScan();
   } else {
     contenu = `
-      <div style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Ajouter un aliment</div>
+      <div class="sp-lab" style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Ajouter un aliment</div>
       <input id="dAjoutRecherche" type="text" placeholder="Chercher un aliment…" oninput="onRechercheAlimentInput(this.value)"
         style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;margin-bottom:4px;">
-      <button onclick="ouvrirScanCodeBarre()" style="width:100%;margin-bottom:12px;padding:10px;background:#2d3142;border:none;border-radius:8px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;">📷 Scanner un code-barres</button>
+      <button class="sp-act" onclick="ouvrirScanCodeBarre()" style="width:100%;margin-bottom:12px;padding:10px;background:#2d3142;border:none;border-radius:8px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;">📷 Scanner un code-barres</button>
       <div id="dAjoutResultats" style="height:38vh;overflow-y:auto;">${renderResultatsAliments('')}</div>
-      <button onclick="document.getElementById('modalAjoutAliment').remove();" style="width:100%;margin-top:12px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">Fermer</button>`;
+      <button class="sp-act" onclick="document.getElementById('modalAjoutAliment').remove();" style="width:100%;margin-top:12px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">Fermer</button>`;
   }
   modal.innerHTML = `<div class="sheet-body" style="background:#1a1f35;border-radius:20px 20px 0 0;padding:24px 20px calc(32px + env(safe-area-inset-bottom));width:100%;max-width:500px;margin:0 auto;box-sizing:border-box;max-height:85vh;overflow-y:auto;">
     <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:0 auto 20px;"></div>

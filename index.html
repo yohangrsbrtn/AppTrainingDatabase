@@ -297,6 +297,66 @@ html[data-theme="light"] .sp :is(.sp-tab-d,.sp-pct).up { color:#17722f !importan
 .sp .sp-svg polyline { stroke:var(--v); stroke-width:4; stroke-linejoin:round; stroke-linecap:round; }
 .sp .sp-svg circle { fill:var(--v); r:4.5px; }
 .sp .sp-svg text { fill:var(--m); font-size:12px; font-weight:600; }
+/* Diète : listes, repas, menus, journal et fenêtres d'aliment (P/G/L gardent chacun leur couleur) */
+:is(.sp,.sp-fen) { --mp:#6fb3ff; --mg:#4fd47a; --ml:#ff9d70; --mpf:#223a5c; --mgf:#1d4430; --mlf:#54301f; --mo:#c3b0ff; --mof:#352d57; }
+html[data-theme="light"] :is(.sp,.sp-fen) { --mp:#1f5fc4; --mg:#17722f; --ml:#ac4213; --mpf:#d5e4fb; --mgf:#cdeed6; --mlf:#fbdccd; --mo:#5b37b0; --mof:#e4dbfb; }
+.sp-stk.sp { box-shadow:none !important; padding:4px 16px 10px !important; background:var(--f) !important; }
+.sp-dt0.sp { padding:4px 16px 10px !important; }
+.sp-dt.sp { padding:0 16px 14px !important; }
+.sp-dt.sp button { background:var(--k) !important; border:0 !important; border-radius:14px !important; padding:12px 4px !important; font-size:14px !important; color:var(--m) !important; }
+.sp-dt.sp button.on { background:var(--vb) !important; color:#fff !important; }
+.sp .diete-item { background:var(--k) !important; border:0; border-radius:18px; padding:17px 16px 17px 20px; }
+.sp .diete-item span { font-weight:800 !important; }
+.sp .diete-item span:first-of-type { font-size:17px !important; }
+.sp .diete-item span + span { font-size:14px !important; font-weight:600 !important; }
+.sp .diete-bar { top:14px; bottom:14px; left:9px; width:6px; border-radius:3px; background:var(--v) !important; }
+.sp .diete-arrow { background:var(--mgf) !important; border:0; border-radius:10px; width:30px; height:30px; color:var(--mg) !important; font-weight:800; }
+.sp .card .diete-item { background:var(--l) !important; border-radius:14px; }
+.sp .sp-equ .diete-bar { background:var(--mo) !important; }
+.sp .sp-equ .diete-arrow { background:var(--mof) !important; color:var(--mo) !important; }
+.sp .sp-equ span { color:var(--t) !important; font-size:15px !important; }
+:is(.sp,.sp-fen) .macro-label, .sp-fen .sp-mac > div > div:last-child { font-size:12px !important; font-weight:700; text-transform:capitalize; color:var(--m) !important; }
+:is(.sp,.sp-fen) .sp-mac { gap:6px; border:0 !important; border-radius:14px !important; background:transparent !important; padding:0 !important; margin-top:12px; }
+:is(.sp,.sp-fen) .sp-mac > div { flex:1; min-width:0; border-radius:12px; padding:8px 2px; background:var(--l); }
+:is(.sp,.sp-fen) .sp-mac > div > :first-child { font-size:17px !important; font-weight:800 !important; color:var(--t) !important; }
+:is(.sp,.sp-fen) .sp-mac > div:nth-child(2) { background:var(--mpf); }
+:is(.sp,.sp-fen) .sp-mac > div:nth-child(3) { background:var(--mgf); }
+:is(.sp,.sp-fen) .sp-mac > div:nth-child(4) { background:var(--mlf); }
+:is(.sp,.sp-fen) .sp-mac > div:nth-child(2) > * { color:var(--mp) !important; }
+:is(.sp,.sp-fen) .sp-mac > div:nth-child(3) > * { color:var(--mg) !important; }
+:is(.sp,.sp-fen) .sp-mac > div:nth-child(4) > * { color:var(--ml) !important; }
+.sp .sp-big { margin:0 !important; }
+.sp .sp-big > div > :first-child { font-size:22px !important; }
+.sp-stk.sp .card { padding:0 !important; margin:0 !important; background:transparent !important; }
+:is(.sp,.sp-fen) .sp-al { border-bottom:2px solid var(--l) !important; padding:11px 0 !important; }
+.sp .sp-al:has(+ .sp-mac) { border-bottom:0 !important; }
+:is(.sp,.sp-fen) .sp-al > div:first-child > div:first-child { font-size:16px !important; font-weight:700; }
+:is(.sp,.sp-fen) .sp-al > div:first-child > div:nth-child(2):not(.d-alim-qte), .sp-fen .sp-al > div:nth-child(2) { font-size:13.5px !important; font-weight:600; color:var(--m) !important; }
+.sp .sp-al .d-alim-qte { font-size:15px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp .sp-al span[class^="d-alim"] { font-size:13.5px !important; font-weight:700 !important; }
+.sp .d-alim-cals { color:var(--m); }
+.sp .d-alim-prot { color:var(--mp) !important; }
+.sp .d-alim-glu { color:var(--mg) !important; }
+.sp .d-alim-lip { color:var(--ml) !important; }
+:is(.sp,.sp-fen) :is(.sp-mod,.sp-bdg) { font-size:12px !important; border:0 !important; border-radius:7px !important; padding:2px 7px !important; }
+.sp .sp-com { font-size:14.5px !important; font-weight:600; line-height:1.4; background:var(--mpf) !important; border-radius:14px !important; padding:11px 13px !important; color:var(--t) !important; }
+.sp .card .sp-com { margin-top:8px !important; }
+.sp-fen .sp-act[onclick^="ouvrirScanCodeBarre"] { margin-top:8px !important; }
+.sp-fen #dScanManuelInput { min-width:0; }
+.sp .sp-com > div { font-size:14.5px !important; color:var(--t) !important; }
+.sp .sp-cib { font-size:13.5px !important; font-weight:600; border:0 !important; color:var(--m) !important; }
+.sp .card .sp-cib[style*="border-radius"] { background:var(--l) !important; border-radius:14px !important; color:var(--t) !important; }
+.sp .sp-lab { font-size:14px !important; font-weight:700 !important; letter-spacing:0 !important; text-transform:lowercase !important; color:var(--m) !important; }
+.sp .sp-lab::first-letter { text-transform:uppercase; }
+.sp .sp-go { background:var(--v) !important; color:#fff !important; border:0 !important; border-bottom:5px solid var(--vb) !important; border-radius:18px !important; font-size:17px !important; font-weight:800 !important; }
+.sp .sp-act { background:var(--l) !important; border:0 !important; border-radius:14px !important; padding:13px 14px !important; font-size:15px !important; font-weight:700 !important; color:var(--t) !important; }
+.sp-dt0.sp .sp-act { background:var(--k) !important; color:var(--mo) !important; }
+.sp .sp-ico { min-width:40px; min-height:40px; font-size:19px !important; color:var(--m) !important; padding:0 !important; }
+.sp .sp-ann { font-size:15px !important; font-weight:700; color:var(--m) !important; }
+.sp-fen .sp-ann { background:transparent !important; color:var(--r) !important; }
+.sp .empty-text { font-size:16px; font-weight:600; color:var(--m); }
+.sp-fen .sp-qte { background:var(--l) !important; border:0 !important; border-radius:14px !important; }
+.sp-fen .sp-qte input { background:transparent !important; border-radius:0 !important; padding:0 !important; }
 /* Fenêtres et chrono (posés hors de la page) */
 .sp-fen, .sp-chr { --f:#12141c; --k:#1f2330; --l:#323849; --t:#f5f6fb; --m:#a3abbe; --v:#2fb457; --vb:#1f8a40; --ok:#1d4a31; --b:#6fb3ff; --r:#ff8a8a; --text:var(--t); --muted:var(--m); }
 html[data-theme="light"] :is(.sp-fen,.sp-chr) { --f:#fafaff; --k:#eff0fa; --l:#dfe1f0; --t:#0c0f1c; --m:#5c6279; --v:#2fb457; --vb:#1f8a40; --ok:#c4ecd0; --b:#1f5fc4; --r:#b52f2f; }
@@ -403,7 +463,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="niveaux.js?v=28"></script>
 <script src="anim-niveaux.js?v=4"></script>
 <script src="bilan.js?v=41"></script>
-<script src="diete.js?v=39"></script>
+<script src="diete.js?v=40"></script>
 <script src="mensurations.js?v=18"></script>
 <script src="recettes.js?v=4"></script>
 <script src="progression.js?v=20"></script>
