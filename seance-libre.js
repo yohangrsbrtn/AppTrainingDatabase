@@ -243,7 +243,7 @@ function slModifier(id) {
   const src = (_slHisto || []).find(x => String(x.id) === String(id)); if (!src) return;
   const parExo = {};
   (src.client_seances_libres_series || []).slice().sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => {
-    const e = (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, exId: x.exercice_id, com: '', series: [] });
+    const e = (parExo[x.ordre_exo] = parExo[x.ordre_exo] || Object.assign({ nom: x.exercice_nom, exId: x.exercice_id, com: '', series: [] }, _slAPlan(src) ? { pi: x.ordre_exo } : {}));
     _macPoser(e, x.machine_id);
     if (x.commentaire && !e.com) e.com = x.commentaire;
     e.series.push({ charge: x.charge, reps: x.reps, rir: x.rir, ok: true });
@@ -268,8 +268,10 @@ async function slEnregistrerModif() {
     });
     if (!rows.length) throw new Error('aucune série renseignée');
     _macRows(rows, d);
+    const src = (_slHisto || []).find(x => String(x.id) === String(sid)), mod = src && _slAPlan(src) ? _slPlanModifie(src, d.exos) : null;
+    if (mod) rows.forEach(x => { x.ordre_exo = mod.ordre[x.ordre_exo]; });
     const nom = _slNomFinal(d);
-    const r1 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(Object.assign({ nom, commentaire: d.com || null }, _salAutorise() && d.salle != null ? { salle_id: d.salle } : {})) });
+    const r1 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(Object.assign({ nom, commentaire: d.com || null }, mod ? { plan: mod.plan } : {}, _salAutorise() && d.salle != null ? { salle_id: d.salle } : {})) });
     if (!r1.ok) throw new Error('séance non mise à jour');
     // Nouvelles séries d'abord, puis suppression des anciennes : jamais de séance vide si le réseau coupe au milieu
     const r0 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series?seance_id=eq.${sid}&select=id`, { headers: supaHeaders() });
@@ -313,13 +315,29 @@ async function _slCompterJour(clientId, date) {
     return { xp: 0, msg: 'Séance enregistrée, mais bilan déjà envoyé : non comptée dans le suivi hebdo.' };
   } catch (e) { return { xp: 0, msg: 'Séance enregistrée, comptage du jour impossible.' }; }
 }
+// Séance prévue (tous les exercices, validés ou non) : « Refaire » repart d'elle, pas des seules séries validées.
+// Même ordre que ordre_exo : la place d'un exercice dans le plan = son ordre_exo en base.
+const _slPlan = exos => exos.map(ex => Object.assign({ nom: ex.nom, exId: ex.exId == null ? null : ex.exId, series: ex.series.map(s => ({ charge: s.charge == null ? null : s.charge, reps: s.reps == null ? null : s.reps })) }, ex.machine != null ? { machine: ex.machine } : {}));
+const _slAPlan = src => _salAutorise() && Array.isArray(src.plan) && src.plan.length > 0;
+// Séance passée modifiée : les exercices prévus mais jamais faits restent dans le plan, à leur place. Renvoie { plan, ordre } (ordre[i] = place de d.exos[i]).
+function _slPlanModifie(src, exos) {
+  const faits = {}; (src.client_seances_libres_series || []).forEach(x => { faits[x.ordre_exo] = (faits[x.ordre_exo] || 0) + 1; });
+  const items = exos.map((ex, i) => {
+    const e = _slPlan([ex])[0], av = ex.pi != null && src.plan[ex.pi];
+    if (av && ex.series.length === faits[ex.pi]) e.series = e.series.concat(av.series.slice(e.series.length)); // séries prévues non faites
+    return { i, pi: ex.pi, e };
+  });
+  src.plan.forEach((e, k) => { if (faits[k]) return; const o = items.findIndex(x => x.pi != null && x.pi > k); items.splice(o < 0 ? items.length : o, 0, { pi: k, e }); });
+  const ordre = {}; items.forEach((x, n) => { if (x.i != null) ordre[x.i] = n; });
+  return { plan: items.map(x => x.e), ordre };
+}
 // Range le brouillon dans l'historique (séries validées seulement). En cas d'échec : erreur, et le brouillon reste intact.
 async function _slFinaliser(d) {
   const clientId = getClient(), url = `${SUPABASE_URL}/rest/v1/client_seances_libres`;
   if (_slGarde(d) && _slSansNom(d.nom) && typeof _pcChargerExercicesLib === 'function') { try { await _pcChargerExercicesLib(); } catch (e) {} }
   const nom = _slNomFinal(d);
   const res = await fetch(url, { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation' }),
-    body: JSON.stringify(Object.assign({ client_id: clientId, nom, date: d.date, duree_min: _slDuree(d) }, d.com ? { commentaire: d.com } : {}, _salAutorise() && d.salle != null ? { salle_id: d.salle } : {})) });
+    body: JSON.stringify(Object.assign({ client_id: clientId, nom, date: d.date, duree_min: _slDuree(d) }, _salAutorise() ? { plan: _slPlan(d.exos) } : {}, d.com ? { commentaire: d.com } : {}, _salAutorise() && d.salle != null ? { salle_id: d.salle } : {})) });
   if (!res.ok) throw new Error('enregistrement impossible, réessaie');
   const sid = (await res.json())[0].id;
   const rows = [];
@@ -439,7 +457,8 @@ async function slRefaire(id) {
   if (salle != null && _salActif()) await _hxCharger();
   _slEditId = null;
   const parExo = {};
-  (src.client_seances_libres_series || []).slice().sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => {
+  if (_slAPlan(src)) src.plan.forEach((p, i) => { const e = parExo[i] = { nom: p.nom, exId: p.exId, series: p.series.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } })) }; _macPoser(e, p.machine); });
+  else (src.client_seances_libres_series || []).slice().sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => {
     const e = (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, exId: x.exercice_id, series: [] });
     _macPoser(e, x.machine_id);
     e.series.push({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } }); // grisé tant que non validé, RIR à noter le jour même
@@ -461,7 +480,7 @@ function _slRenderHisto() {
   const cours = _slEnCours(), nbCours = _slNbOk(cours), histo = _slHisto || [];
   const titre = x => `<div class="sp-h2" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px;">${x}</div>`;
   const refaire = _slARefaire().map(({ s, fois }) => {
-    const nb = new Set((s.client_seances_libres_series || []).map(x => x.ordre_exo)).size;
+    const nb = _slAPlan(s) ? s.plan.length : new Set((s.client_seances_libres_series || []).map(x => x.ordre_exo)).size;
     return `<div class="card" style="padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">
       <div style="flex:1;min-width:0;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
       <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${nb} exercice${nb > 1 ? 's' : ''} · faite ${fois} fois · dernière ${s.date.split('-').reverse().join('/')}</div></div>
