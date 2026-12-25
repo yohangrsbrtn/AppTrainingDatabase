@@ -120,7 +120,7 @@ function _slRenderSeance() {
       <div style="display:flex;align-items:center;gap:8px;"><div class="sp-nom" style="flex:1;font-size:14px;font-weight:600;">${i + 1}. ${esc(ex.nom)}</div>
         ${[[-1, '▲', 'Monter', i === 0], [1, '▼', 'Descendre', i === d.exos.length - 1]].map(([sens, ic, lib, off]) => `<button class="sp-ed" onclick="slDeplacerExo(${i},${sens})" aria-label="${lib} l'exercice" ${off ? 'disabled' : ''} style="background:#0f1117;border:1px solid var(--border);border-radius:8px;width:36px;height:32px;color:var(--text);font-size:12px;cursor:pointer;opacity:${off ? '.25' : '1'};">${ic}</button>`).join('')}
         <button class="sp-ed" onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">🗑</button></div>
-      ${_hxHtml(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle))}
+      ${_macLien(ex, i, d)}${_hxHtml(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle))}
       <div style="margin-top:6px;">${sets}</div>
       <textarea class="sp-txt" rows="1" placeholder="Commentaire…" onchange="slComExo(${i},this.value)" style="width:100%;margin-top:4px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(ex.com || '')}</textarea>
       <div style="display:flex;gap:8px;margin-top:4px;">
@@ -190,13 +190,14 @@ function slValiderSerie(i, j) {
 async function _slNiveaux(d, i, j) {
   if (typeof _pcNvCharger !== 'function') return;
   const nv = await _pcNvCharger(); if (!nv) return;
-  const sets = (sans) => { const r = []; d.exos.forEach((ex, a) => ex.series.forEach((x, b) => { if (x.ok && !(sans && a === i && b === j)) r.push({ exercice_id: ex.exId, exercice_nom: ex.nom, charge: x.charge, reps: x.reps, rir: x.rir, date: d.date, salle_id: d.salle == null ? null : d.salle }); })); return r; };
+  const sets = (sans) => { const r = []; d.exos.forEach((ex, a) => ex.series.forEach((x, b) => { if (x.ok && !(sans && a === i && b === j)) r.push({ exercice_id: ex.exId, exercice_nom: ex.nom, charge: x.charge, reps: x.reps, rir: x.rir, date: d.date, salle_id: d.salle == null ? null : d.salle, machine_id: ex.machine == null ? null : ex.machine }); })); return r; };
   nv.libresLive = sets(true); const avant = nvCalculer(nv, null, nv.poids, nv.sexe);
   nv.libresLive = sets(false); const apres = nvCalculer(nv, null, nv.poids, nv.sexe);
   nv.libresLive = []; const ex = d.exos[i]; _pcNvAnnoncer(avant, apres, { nom: ex.nom, exId: ex.exId, faites: ex.series.filter(x => x.ok).length, nb: ex.series.length, sets: [ex.series[j]] });
 }
 async function slAjouterExo() {
   if (typeof _pcChargerExercicesLib === 'function') await _pcChargerExercicesLib();
+  if (_salAutorise()) await _hxCharger(); // pour proposer la dernière machine utilisée
   const ov = document.createElement('div');
   ov.id = 'slPicker';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;display:flex;align-items:flex-end;';
@@ -223,9 +224,11 @@ function slChoisirExo(id) {
   document.getElementById('slPicker')?.remove();
   const d = _slDraft();
   // Pré-rempli avec la dernière fois (toutes sources) : on sait tout de suite où se situer — rien n'est validé tant qu'on ne coche pas ✓
-  const last = _hxDerniere(nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, { nom, exId: lib ? lib.id : null }, d.salle));
+  const ex = { nom, exId: lib ? lib.id : null };
+  _macPoser(ex, _macDerniere(d, ex)); // plusieurs machines pour cet exercice : la dernière utilisée dans cette salle
+  const last = _hxDerniere(nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle));
   const series = last ? last.sets.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } })) : [{ charge: null, reps: null, rir: null, ok: false }];
-  d.exos.push({ nom, exId: lib ? lib.id : null, series });
+  d.exos.push(Object.assign(ex, { series }));
   _slSave(d); setPage('seance-libre');
 }
 function slAbandonner() {
@@ -241,6 +244,7 @@ function slModifier(id) {
   const parExo = {};
   (src.client_seances_libres_series || []).slice().sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => {
     const e = (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, exId: x.exercice_id, com: '', series: [] });
+    _macPoser(e, x.machine_id);
     if (x.commentaire && !e.com) e.com = x.commentaire;
     e.series.push({ charge: x.charge, reps: x.reps, rir: x.rir, ok: true });
   });
@@ -263,6 +267,7 @@ async function slEnregistrerModif() {
       });
     });
     if (!rows.length) throw new Error('aucune série renseignée');
+    _macRows(rows, d);
     const nom = _slNomFinal(d);
     const r1 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(Object.assign({ nom, commentaire: d.com || null }, _salAutorise() && d.salle != null ? { salle_id: d.salle } : {})) });
     if (!r1.ok) throw new Error('séance non mise à jour');
@@ -319,6 +324,7 @@ async function _slFinaliser(d) {
   const sid = (await res.json())[0].id;
   const rows = [];
   d.exos.forEach((ex, i) => ex.series.forEach((s, j) => { if (s.ok) rows.push(Object.assign({ seance_id: sid, exercice_id: ex.exId, exercice_nom: ex.nom, ordre_exo: i, numero_serie: j + 1, charge: s.charge, reps: s.reps, rir: s.rir, valide: true, commentaire: (ex.com && !rows.some(r => r.ordre_exo === i)) ? ex.com : null })); }));
+  _macRows(rows, d);
   try {
     const r2 = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres_series`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(rows) });
     if (!r2.ok) throw new Error('séries non enregistrées — ' + (await r2.text()).slice(0, 160));
@@ -353,7 +359,7 @@ async function slTerminer() {
     try {
       const nv = await _pcNvCharger();
       if (nv) {
-        const live = []; d.exos.forEach(ex => ex.series.forEach(x => { if (x.ok) live.push({ exercice_id: ex.exId, exercice_nom: ex.nom, charge: x.charge, reps: x.reps, rir: x.rir, date: d.date, salle_id: d.salle == null ? null : d.salle }); }));
+        const live = []; d.exos.forEach(ex => ex.series.forEach(x => { if (x.ok) live.push({ exercice_id: ex.exId, exercice_nom: ex.nom, charge: x.charge, reps: x.reps, rir: x.rir, date: d.date, salle_id: d.salle == null ? null : d.salle, machine_id: ex.machine == null ? null : ex.machine }); }));
         nv.libresLive = []; const av = nvCalculer(nv, null, nv.poids, nv.sexe);
         nv.libresLive = live; const ap = nvCalculer(nv, null, nv.poids, nv.sexe); nv.libresLive = [];
         const muscles = Object.keys(ap.zones).filter(z => ap.zones[z].niv > (av.zones[z] ? av.zones[z].niv : 0) + 0.01).map(z => ({ zone: z, de: av.zones[z] ? av.zones[z].niv : 1, vers: ap.zones[z].niv }));
@@ -429,14 +435,17 @@ async function slRefaire(id) {
     catch (e) { showToast('Séance en cours non enregistrée (' + e.message + '). Elle est gardée, réessaie.', '#c0392b'); return; }
     finally { _slEnvoi = false; }
   }
+  const autreSalle = _salDe(src.salle_id) !== _salDe(salle);
   if (salle != null && _salActif()) await _hxCharger();
   _slEditId = null;
   const parExo = {};
   (src.client_seances_libres_series || []).slice().sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => {
     const e = (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, exId: x.exercice_id, series: [] });
+    _macPoser(e, x.machine_id);
     e.series.push({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } }); // grisé tant que non validé, RIR à noter le jour même
   });
   const d = Object.assign({ nom: _slSansNom(src.nom) ? '' : src.nom, date: _slIso(), debut: Date.now(), exos: Object.values(parExo) }, salle != null ? { salle } : {});
+  if (autreSalle) d.exos.forEach(ex => _macPoser(ex, _macDerniere(d, ex))); // autre salle : la dernière machine utilisée là-bas
   d.exos.forEach(ex => _salPreremplir(d, ex, true)); // machines : charges de cette salle (ou case vide), libres : celles de la séance refaite
   _slSave(d);
   _slSub = 'seance'; setPage('seance-libre'); window.scrollTo(0, 0);
@@ -465,8 +474,8 @@ function _slRenderHisto() {
     let detail = '';
     if (_slOuverte === String(s.id)) {
       const parExo = {};
-      ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, l: [] }).l.push(x));
-      detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div style="font-size:13px;font-weight:600;">${esc(e.nom)}</div><div style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
+      ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, mac: x.machine_id, l: [] }).l.push(x));
+      detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div style="font-size:13px;font-weight:600;">${esc(e.nom)}${_macTag(e.mac)}</div><div style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
         + (s.commentaire ? `<div style="margin-top:10px;font-size:12px;font-style:italic;">${esc(s.commentaire)}</div>` : '')
         + (s.ancienne || !_slSansNom(s.nom) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slGarderHisto(${s.id})" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
         + (s.ancienne ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">✏️ Modifier / ajouter des exercices</button>`)
@@ -504,7 +513,7 @@ let _hx = null, _hxPromise = null, _hxClient = null;
 // Écriture dans historique_charges (upsert par série, file d'attente par clé pour garder l'ordre des frappes)
 const _hcQueues = {};
 function _hcLigne(source, ref, nom, seanceNom, serie, log, date, salle) {
-  return Object.assign(salle != null && _salAutorise() ? { salle_id: +salle } : {}, { client_id: getClient(), date: date || _slIso(), exercice_nom: nom, seance_nom: seanceNom || null, numero_serie: serie,
+  return Object.assign(salle != null && _salAutorise() ? { salle_id: +salle } : {}, 'machine_id' in log ? { machine_id: log.machine_id } : {}, { client_id: getClient(), date: date || _slIso(), exercice_nom: nom, seance_nom: seanceNom || null, numero_serie: serie,
     charge: log.charge == null || log.charge === '' ? null : +log.charge, reps: log.reps == null || log.reps === '' ? null : +log.reps,
     rir: log.rir == null || log.rir === '' ? null : String(log.rir), source, source_ref: ref, updated_at: new Date().toISOString() });
 }
@@ -538,11 +547,14 @@ function _hxCharger() {
       // Paginé : Supabase plafonne à 1000 lignes par requête (certains clients en ont plusieurs milliers)
       const tout = [];
       // Comptes « plusieurs salles » : + salle de chaque série (repli sans, si la colonne n'existe pas encore)
-      let sel = 'date,exercice_nom,seance_nom,numero_serie,charge,reps,rir,source,source_ref' + (_salAutorise() ? ',salle_id' : '');
+      let sel = 'date,exercice_nom,seance_nom,numero_serie,charge,reps,rir,source,source_ref' + (_salAutorise() ? ',salle_id,machine_id' : '');
       if (_salAutorise()) await _salAssure();
       for (let off = 0; off < 100000; off += 1000) {
         let r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${cid}&reps=gt.0&select=${sel}&order=date.desc,id.desc&limit=1000&offset=${off}`, { headers: supaHeaders() });
-        if (!r.ok && off === 0 && sel.endsWith(',salle_id')) { sel = sel.replace(',salle_id', ''); r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${cid}&reps=gt.0&select=${sel}&order=date.desc,id.desc&limit=1000&offset=${off}`, { headers: supaHeaders() }); }
+        for (const col of [',machine_id', ',salle_id']) if (!r.ok && off === 0 && sel.endsWith(col)) {
+          sel = sel.slice(0, -col.length);
+          r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${cid}&reps=gt.0&select=${sel}&order=date.desc,id.desc&limit=1000&offset=${off}`, { headers: supaHeaders() });
+        }
         if (!r.ok) { if (off === 0) return null; break; }
         const page = await r.json();
         tout.push(...page);
@@ -562,7 +574,8 @@ function _hxCharger() {
       if (!(x.reps > 0) || !date) return;
       const k = _slNorm(nom); if (!k) return;
       const e = (exos[k] = exos[k] || { nom, sessions: {} });
-      const ss = (e.sessions[key] = e.sessions[key] || { key, date, src, seance: seanceNom, salle: x.salle_id == null ? null : +x.salle_id, sets: [] });
+      const mac = x.machine_id == null ? null : +x.machine_id, km = mac == null ? key : key + '#' + mac; // même séance sur deux machines = deux entrées
+      const ss = (e.sessions[km] = e.sessions[km] || { key, date, src, seance: seanceNom, salle: x.salle_id == null ? null : +x.salle_id, machine: mac, sets: [] });
       if (date > ss.date) ss.date = date;
       ss.sets.push({ n: x.numero_serie, charge: x.charge == null ? null : +x.charge, reps: +x.reps, rir: x.rir });
     };
@@ -601,6 +614,7 @@ function _hxDerniere(nom, opts) {
     if (opts.avant && ss.date > opts.avant) continue;
     if (opts.salle != null && _salDe(ss.salle) !== +opts.salle) continue;
     if (opts.saufSalle != null && _salDe(ss.salle) === +opts.saufSalle) continue;
+    if (!opts.toutesMachines && (ss.machine == null ? null : ss.machine) !== (opts.machine == null ? null : +opts.machine)) continue; // sans précision = machine habituelle
     return ss;
   }
   return null;
@@ -710,6 +724,7 @@ function _salDe(id) { return id == null ? _salPrincipale() : +id; }
 const _salLsKey = c => 'at_salles_' + c;
 async function _salCharger(force) {
   if (!_salAutorise()) return [];
+  await _macCharger(force);
   const client = getClient();
   if (!force && _salCache && _salCache.client === client && !_salCache.perime) return _salCache.liste;
   try {
@@ -747,6 +762,7 @@ function _salMachine(nom, exId) {
 // Filtre « Dernière fois » : par salle seulement pour une machine, et seulement à partir de 2 salles
 function _salOpts(opts, ex, salle) {
   if (salle == null && _salActif()) salle = _salPrincipale(); // pas de salle choisie = comptée en salle principale
+  if (ex.machine != null && _salAutorise()) opts = Object.assign({}, opts, { machine: +ex.machine });
   return (salle != null && _salActif() && _salMachine(ex.nom, ex.exId)) ? Object.assign({}, opts, { salle: +salle }) : opts;
 }
 // Fenêtre « Dans quelle salle ? » (principale en premier). Résout l'id choisi, ou null si annulé.
@@ -782,11 +798,12 @@ async function _salPourNouvelle() {
   return id == null ? undefined : id;
 }
 // Charges machine d'une séance : celles de la dernière fois dans cette salle, sinon case vide (repère de l'autre salle affiché)
-function _salPreremplir(d, ex, toutes) {
-  if (!_salMachine(ex.nom, ex.exId) || !_salActif() || d.salle == null) return;
-  const last = _hxDerniere(ex.nom, { avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null, salle: +d.salle });
+// changeMachine : on vient de changer de machine, même avec une seule salle
+function _salPreremplir(d, ex, toutes, changeMachine) {
+  if (!_salMachine(ex.nom, ex.exId) || (!changeMachine && (!_salActif() || d.salle == null))) return;
+  const last = _hxDerniere(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle));
   ex.series.forEach((s, j) => {
-    if (s.ok || !(toutes || (s.pre && s.pre.charge))) return;
+    if (s.ok || !(toutes || (s.pre && s.pre.charge) || s.charge == null || s.charge === '')) return; // case vide : rien de tapé à garder
     const h = last && (last.sets[j] || last.sets[last.sets.length - 1]);
     s.charge = h && h.charge != null ? h.charge : null;
     s.pre = Object.assign({}, s.pre || {}); if (s.charge == null) delete s.pre.charge; else s.pre.charge = true;
@@ -798,24 +815,26 @@ async function slChangerSalle() {
   if (_salInconnu()) { showToast('Impossible de lire tes salles (réseau ?). Réessaie dans un instant.', '#f0a500'); return; }
   const id = await _salDemander('Changer de salle'); if (id == null) return;
   const d = _slDraft(); if (!d) return;
+  const autreSalle = _salDe(d.salle) !== +id;
   d.salle = id;
   await _hxCharger();
+  if (autreSalle) d.exos.forEach(ex => _macPoser(ex, _macDerniere(d, ex)));
   d.exos.forEach(ex => _salPreremplir(d, ex, false));
   _slSave(d); setPage('seance-libre');
 }
 // Progression : à partir de 2 salles, une machine = une courbe par salle (séries sans salle = principale). Libres : communes.
 function _salProgParSalle(liste) {
-  if (!_salActif()) return liste;
-  const out = [];
+  if (!_salAutorise()) return liste;
+  const actif = _salActif(), out = [];
   liste.forEach(e => {
-    if (!_salMachine(e.nom)) { out.push(e); return; }
+    if (!_salMachine(e.nom) || (!actif && !e.sessions.some(ss => ss.machine != null))) { out.push(e); return; }
     const par = {};
-    e.sessions.forEach(ss => { const k = _salDe(ss.salle); (par[k] = par[k] || []).push(ss); });
-    Object.keys(par).forEach(k => { const ss = par[k]; out.push({ nom: e.nom, salle: +k, sessions: ss, last: ss[ss.length - 1].date }); });
+    e.sessions.forEach(ss => { const k = (actif ? _salDe(ss.salle) : '') + '|' + (ss.machine == null ? '' : ss.machine); (par[k] = par[k] || []).push(ss); });
+    Object.values(par).forEach(ss => out.push({ nom: e.nom, salle: actif ? _salDe(ss[0].salle) : null, machine: ss[0].machine, sessions: ss, last: ss[ss.length - 1].date }));
   });
   return out;
 }
-function _salTag(e) { return e && e.salle != null ? ` <span style="font-size:11.5px;font-weight:500;color:var(--muted);">· 📍 ${esc(_salNom(e.salle))}</span>` : ''; }
+function _salTag(e) { return !e ? '' : (e.salle != null ? ` <span style="font-size:11.5px;font-weight:500;color:var(--muted);">· 📍 ${esc(_salNom(e.salle))}</span>` : '') + _macTag(e.machine); }
 function _salBandeau(d) {
   if (_salAutorise() && d.salle == null && (_salActif() || _salInconnu())) return `<div class="card" style="padding:8px 10px;margin-bottom:8px;display:flex;align-items:center;gap:8px;font-size:13px;border-color:#f0a50066;">
     <div style="flex:1;">📍 <b style="color:#f0a500;">Salle non choisie</b> <span style="color:var(--muted);font-size:11.5px;">${_salInconnu() ? '· salles illisibles pour l\'instant (réseau)' : '· sinon comptée en salle principale'}</span></div>
@@ -827,12 +846,96 @@ function _salBandeau(d) {
 }
 // Repère quand la machine n'a jamais été faite dans cette salle : « À <autre salle> : 60 kg »
 function _salRepere(nom, opts) {
-  if (!opts || opts.salle == null) return '';
-  const autre = _hxDerniere(nom, Object.assign({}, opts, { salle: null, saufSalle: opts.salle }));
+  if (!opts || (opts.salle == null && opts.machine == null)) return '';
+  const iciAutre = opts.machine != null ? _hxDerniere(nom, Object.assign({}, opts, { toutesMachines: true })) : null; // même salle, autre machine
+  const autre = iciAutre || (opts.salle != null ? _hxDerniere(nom, Object.assign({}, opts, { salle: null, saufSalle: opts.salle, toutesMachines: true })) : null);
   if (!autre) return '';
   const top = Math.max(...autre.sets.map(x => x.charge || 0));
   return `<div class="sp-hx" style="font-size:11.5px;color:#8892a4;background:#8892a412;border:1px solid #8892a433;border-radius:8px;padding:5px 8px;margin-top:6px;">
-    Première fois ici · À ${esc(_salNom(_salDe(autre.salle)) || 'l\'autre salle')} : ${_slFmt(top)} kg</div>`;
+    ${iciAutre ? 'Première fois sur cette machine · ' + esc(_macNom(autre.machine)) : 'Première fois ici · À ' + esc(_salNom(_salDe(autre.salle)) || 'l\'autre salle')} : ${_slFmt(top)} kg</div>`;
+}
+
+// ── Plusieurs machines pour le même exercice (mêmes comptes que les salles, « Mes séances perso » seulement) ──
+// machine_id NULL = machine habituelle : rien à choisir tant qu'on n'ajoute pas d'autre machine. Une machine appartient à une salle.
+// Table client_machines : sql/2026-12-25_machines.sql
+let _macCache = null; // { client, liste: [{id,exercice_nom,salle_id,nom}], perime }
+async function _macCharger(force) {
+  const client = getClient(), cleLs = 'at_machines_' + client;
+  if (!force && _macCache && _macCache.client === client && !_macCache.perime) return;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/client_machines?client_id=eq.${encodeURIComponent(client)}&order=id.asc&select=id,exercice_nom,salle_id,nom`, { headers: supaHeaders() });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    _macCache = { client, liste: await r.json() };
+    try { localStorage.setItem(cleLs, JSON.stringify(_macCache.liste)); } catch (e) {}
+  } catch (e) {
+    let m = _macCache && _macCache.client === client ? _macCache.liste : null;
+    if (!m) { try { m = JSON.parse(localStorage.getItem(cleLs) || 'null'); } catch (x) {} }
+    _macCache = { client, liste: Array.isArray(m) ? m : [], perime: true }; // relue à la prochaine occasion
+  }
+}
+function _macToutes() { return _salAutorise() && _macCache && _macCache.client === getClient() ? _macCache.liste : []; }
+// Autres machines de cet exercice dans cette salle (sans la machine habituelle)
+function _macListe(nom, salle) { return _macToutes().filter(m => _slNorm(m.exercice_nom) === _slNorm(nom) && _salDe(m.salle_id) === _salDe(salle)); }
+function _macNom(id) { if (id == null) return 'Machine habituelle'; const m = _macToutes().find(x => +x.id === +id); return m ? m.nom : 'Autre machine'; }
+function _macTag(id) { return id == null || !_salAutorise() ? '' : ` <span style="font-size:11.5px;font-weight:500;color:var(--muted);">· ${esc(_macNom(id))}</span>`; }
+function _macPoser(ex, id) { if (id == null || !_salAutorise()) delete ex.machine; else ex.machine = +id; }
+// Dernière machine utilisée pour cet exercice dans la salle de la séance (null = habituelle)
+function _macDerniere(d, ex) {
+  if (!_salAutorise() || !_salMachine(ex.nom, ex.exId)) return null;
+  const last = _hxDerniere(ex.nom, Object.assign(_salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, { nom: ex.nom, exId: ex.exId }, d.salle), { toutesMachines: true }));
+  return last ? last.machine : null;
+}
+// Séries à enregistrer : + machine, seulement si la séance en utilise une autre que l'habituelle (mêmes colonnes sur toutes les lignes)
+function _macRows(rows, d) { if (d.exos.some(ex => ex.machine != null)) rows.forEach(r => { const m = d.exos[r.ordre_exo].machine; r.machine_id = m == null ? null : m; }); }
+// Petit lien gris sous le nom de l'exercice
+function _macLien(ex, i, d) {
+  if (!_salAutorise() || !_salMachine(ex.nom, ex.exId)) return '';
+  const plusieurs = ex.machine != null || _macListe(ex.nom, d.salle).length;
+  return `<button class="sl-mac" onclick="slChangerMachine(${i})" style="display:block;background:none;border:none;padding:4px 0;color:var(--muted);font-size:11.5px;cursor:pointer;text-align:left;">⇄ ${plusieurs ? esc(_macNom(ex.machine)) : 'Autre machine'}</button>`;
+}
+// Résout l'id choisi, null (habituelle), 'plus' (nouvelle) ou undefined (annulé)
+function _macDemander(ex, d) {
+  return new Promise(resolve => {
+    const nb = ex.series.filter(x => x.ok).length, cur = ex.machine == null ? '' : String(ex.machine);
+    const choix = [{ id: '', nom: 'Machine habituelle' }].concat(_macListe(ex.nom, d.salle));
+    const ov = document.createElement('div');
+    ov.id = 'macPicker';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;display:flex;align-items:flex-end;';
+    ov.innerHTML = `<div style="background:#151a28;border-radius:20px 20px 0 0;width:100%;max-width:520px;max-height:80vh;overflow-y:auto;margin:0 auto;padding:16px 20px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box;">
+      <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:4px;">Quelle machine ?</div>
+      <div style="font-size:12px;color:#8892a4;margin-bottom:12px;">${esc(ex.nom)} · chaque machine garde ses propres charges.${nb ? `<br>${nb > 1 ? 'Tes ' + nb + ' séries validées suivront' : 'Ta série validée suivra'} la machine choisie. Tu fais les deux aujourd'hui ? Ajoute plutôt l'exercice une deuxième fois.` : ''}</div>
+      ${choix.map(m => `<button data-mac="${m.id}" class="btn-secondary" style="width:100%;margin-bottom:8px;text-align:left;padding:12px;">${esc(m.nom)}${String(m.id) === cur ? ' <span style="color:#1D9E75;">✓</span>' : ''}</button>`).join('')}
+      <button data-mac="plus" class="btn-secondary" style="width:100%;margin-bottom:8px;text-align:left;padding:12px;">+ Autre machine</button>
+      <button data-mac="non" style="width:100%;padding:12px;background:#2d3142;border:none;border-radius:10px;color:#fff;font-size:14px;cursor:pointer;">Annuler</button></div>`;
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('[data-mac]');
+      if (!b && e.target !== ov) return;
+      const v = b ? b.dataset.mac : 'non';
+      ov.remove(); resolve(v === 'non' ? undefined : v === 'plus' ? 'plus' : v === '' ? null : +v);
+    });
+    document.body.appendChild(ov);
+  });
+}
+async function slChangerMachine(i) {
+  await _salAssure();
+  let d = _slDraft(), ex = d && d.exos[i]; if (!ex) return;
+  let id = await _macDemander(ex, d); if (id === undefined) return;
+  if (id === 'plus') {
+    const defaut = 'Machine ' + (_macListe(ex.nom, d.salle).length + 2);
+    const rep = prompt('Nom de la machine (facultatif, ex : Hammer, la rouge au fond)', defaut); if (rep === null) return;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/client_machines`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation' }), body: JSON.stringify({ client_id: getClient(), exercice_nom: ex.nom, salle_id: d.salle == null ? null : d.salle, nom: rep.trim() || defaut }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      id = (await r.json())[0].id;
+    } catch (e) { showToast('Machine non ajoutée (réseau ?). Rien n\'a changé, réessaie.', '#c0392b'); return; }
+    await _macCharger(true);
+  }
+  await _hxCharger();
+  const nom = ex.nom; d = _slDraft(); ex = d && d.exos[i]; if (!ex || ex.nom !== nom) return;
+  if ((ex.machine == null ? null : +ex.machine) === id) return;
+  _macPoser(ex, id);
+  _salPreremplir(d, ex, false, true); // séries validées ou tapées gardées
+  _slSave(d); setPage('seance-libre');
 }
 
 // ── Page « Mes salles » : créer, renommer, choisir la principale ──
