@@ -259,6 +259,114 @@ html[data-theme="light"] #app:has(> .sp), html[data-theme="light"] #app:has(> .s
 .sp .sp-alerte { font-size:14px !important; font-weight:600; border:0 !important; border-radius:14px !important; padding:12px 14px !important; }
 .sp .btn-primary { width:100%; background:var(--v); color:#fff; border:0; border-bottom:5px solid var(--vb); border-radius:18px; padding:16px; font-size:18px; font-weight:800; }
 .sp .btn-primary:active { opacity:1; border-bottom-width:1px; transform:translateY(4px); }
+/* Pages programme : choix de la séance, suivi des charges, séances perso, progression, salles */
+.sp .field-label { font-size:14px; font-weight:800; letter-spacing:0; text-transform:lowercase; color:var(--m); }
+.sp .field-label::first-letter { text-transform:uppercase; }
+.sp .btn-primary:disabled { background:var(--l); border-bottom-color:transparent; color:var(--m); }
+.sp .sp-prog { font-size:20px !important; font-weight:800 !important; color:var(--t) !important; padding:2px 0 0 !important; }
+.sp .sp-obj-v { font-size:26px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp .sp-obj-l { font-size:13px !important; font-weight:600; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
+.sp .sp-obj-c { font-size:14px !important; font-weight:600; color:var(--m) !important; border:0 !important; }
+.sp .sp-pil { background:var(--l) !important; border:0 !important; border-radius:14px !important; padding:11px 16px !important; font-size:15px !important; font-weight:700 !important; color:var(--t) !important; }
+.sp .sp-pil.on { background:var(--c) !important; color:#fff !important; }
+.sp .sp-tab { background:var(--k); border-radius:18px !important; }
+.sp .sp-tab-b span { font-size:18px !important; font-weight:800 !important; letter-spacing:0 !important; text-transform:none !important; color:var(--t) !important; }
+.sp .sp-tab-b div { width:12px !important; height:12px !important; }
+.sp .sp-tab :is(td,th) { border:0 !important; padding-top:10px !important; padding-bottom:10px !important; }
+.sp .sp-tab :is(td,th):first-child { background:var(--k) !important; padding-left:16px !important; }
+.sp .sp-tab th { font-size:13px !important; font-weight:700; color:var(--m) !important; }
+.sp .sp-tab td.sp-tab-s:first-child { background:var(--l) !important; }
+.sp .sp-tab-s span { font-size:15px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp .sp-tab-e { font-size:14px !important; font-weight:700 !important; }
+.sp .sp-tab-n { font-size:16px !important; font-weight:800 !important; }
+.sp .sp-tab-r { font-size:12px !important; font-weight:600; color:var(--m) !important; }
+.sp .sp-tab-d { font-size:14px !important; font-weight:800 !important; color:var(--m) !important; }
+.sp :is(.sp-tab-d,.sp-pct).up { color:#3ecb68 !important; }
+.sp :is(.sp-tab-d,.sp-pct).down { color:var(--r) !important; }
+html[data-theme="light"] .sp :is(.sp-tab-d,.sp-pct).up { color:#17722f !important; }
+.sp .sp-h1 { font-size:22px !important; font-weight:800 !important; line-height:1.2; }
+.sp .sp-h2 { font-size:18px !important; font-weight:800 !important; letter-spacing:0 !important; text-transform:none !important; color:var(--t) !important; margin:24px 0 10px !important; }
+.sp .sp-n { font-size:17px !important; font-weight:800 !important; line-height:1.25; }
+.sp .sp-d { font-size:13.5px !important; font-weight:600; color:var(--m) !important; }
+.sp .sp-e { font-size:14.5px !important; font-weight:700 !important; }
+.sp .sp-pct { font-size:15px !important; font-weight:800 !important; }
+.sp .sp-rec { font-size:22px !important; font-weight:800 !important; margin:4px 0; }
+.sp .sp-lien { color:var(--b) !important; font-size:15px !important; font-weight:700; }
+.sp .sp-rech { background:var(--k) !important; border:0 !important; border-radius:14px !important; padding:13px 14px !important; font-weight:600; color:var(--t) !important; }
+.sp .sp-rech::placeholder { color:var(--m); opacity:1; }
+.sp .sp-svg polyline { stroke:var(--v); stroke-width:4; stroke-linejoin:round; stroke-linecap:round; }
+.sp .sp-svg circle { fill:var(--v); r:4.5px; }
+.sp .sp-svg text { fill:var(--m); font-size:12px; font-weight:600; }
+/* Fenêtres et chrono (posés hors de la page) */
+.sp-fen, .sp-chr { --f:#12141c; --k:#1f2330; --l:#323849; --t:#f5f6fb; --m:#a3abbe; --v:#2fb457; --vb:#1f8a40; --ok:#1d4a31; --b:#6fb3ff; --r:#ff8a8a; --text:var(--t); --muted:var(--m); }
+html[data-theme="light"] :is(.sp-fen,.sp-chr) { --f:#fafaff; --k:#eff0fa; --l:#dfe1f0; --t:#0c0f1c; --m:#5c6279; --v:#2fb457; --vb:#1f8a40; --ok:#c4ecd0; --b:#1f5fc4; --r:#b52f2f; }
+.sp-fen, .sp-fen :is(button,input,textarea), .sp-chr, .sp-chr button, .sp-chr-on, .sp-toast { font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif !important; }
+.sp-fen { color:var(--t); }
+.sp-fen > div { background:var(--k) !important; box-shadow:none !important; }
+.sp-fen > div > div:not([class]):not([id]) { font-weight:600; }
+.sp-fen .sheet-handle { background:var(--l) !important; }
+.sp-fen :is(input,textarea) { background:var(--l) !important; border:0 !important; border-radius:14px !important; padding:13px 14px !important; font-weight:600; color:var(--t) !important; }
+.sp-fen :is(input,textarea)::placeholder { color:var(--m); opacity:1; }
+.sp-fen button, .sp-chr button { background:var(--l) !important; border:0 !important; border-radius:14px !important; color:var(--t) !important; font-weight:700 !important; }
+.sp-fen button { font-size:15px !important; }
+.sp-fen button.on { background:var(--v) !important; color:#fff !important; }
+.sp-fen :is(.sp-go,.btn-primary), .sp-chr .sp-go { background:var(--v) !important; color:#fff !important; border-bottom:5px solid var(--vb) !important; border-radius:18px !important; font-size:17px !important; font-weight:800 !important; }
+.sp-fen .sp-li { font-size:16px !important; font-weight:700; color:var(--t) !important; border-bottom:2px solid var(--l) !important; padding:13px 4px !important; }
+.sp-fen .sp-li span { font-size:13px !important; font-weight:600; color:var(--m) !important; }
+.sp-fen .sp-lib { color:var(--b) !important; }
+.sp-fen .sp-tab-e { font-size:16px !important; font-weight:700; color:var(--t) !important; }
+.sp-fen .sp-h1 { font-size:24px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp-fen .sp-lab { font-size:14px !important; font-weight:700 !important; letter-spacing:0 !important; color:var(--m) !important; text-transform:lowercase !important; }
+.sp-fen .sp-lab::first-letter { text-transform:uppercase; }
+.sp-chr { background:var(--k) !important; border:0 !important; border-radius:24px 24px 0 0; color:var(--t) !important; padding-bottom:calc(24px + env(safe-area-inset-bottom)) !important; }
+.sp-chr .sp-t { font-size:16px !important; font-weight:800; letter-spacing:0 !important; text-transform:none !important; color:var(--t) !important; }
+.sp-chr .sp-chr-t { font-size:46px !important; font-weight:800 !important; }
+.sp-chr button.on { background:var(--b) !important; color:#fff !important; }
+html:not([data-theme="light"]) .sp-chr button.on { color:#12141c !important; }
+.sp-chr-on { border:0 !important; border-radius:24px 24px 0 0; }
+.sp-toast { background:#1f2330 !important; border:0 !important; border-radius:16px !important; font-weight:700; color:#f5f6fb !important; }
+/* Accueil */
+.sp-home { background:var(--f) !important; }
+body:has(> * .sp-home), body:has(> .sp-home) { background:#12141c; }
+html[data-theme="light"] body:has(.sp-home) { background:#fafaff; }
+.sp-home .sp-br, .sp-home #carteHeaderHome, .sp-home #carteJourneeHome, .sp-home #top5Home { background:var(--k) !important; border:0 !important; border-radius:20px !important; box-shadow:none !important; padding:16px !important; }
+.sp-home .sp-br:active { background:var(--l) !important; }
+.sp-home .sp-br-t { font-size:14px !important; font-weight:700; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
+.sp-home .sp-br-n { font-size:30px !important; font-weight:800 !important; line-height:1.1; color:var(--t) !important; }
+.sp-home .sp-br-n span { font-size:14px !important; color:var(--m) !important; }
+.sp-home .sp-br svg polyline { stroke-width:2.5; }
+.sp-home .sp-br-b { font-size:17px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp-home .sp-br-x { font-size:13.5px !important; font-weight:600; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
+.sp-home .sp-br-st { font-size:14px !important; font-weight:800 !important; }
+.sp-home .sp-bar { height:12px !important; border-radius:6px !important; background:var(--l) !important; }
+.sp-home .sp-bar > div { height:12px !important; border-radius:6px !important; }
+.sp-home #carteHeaderHome button { background:var(--l) !important; border:0 !important; border-radius:12px !important; }
+.sp-home .sp-hd-n { font-size:22px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp-home .sp-hd-x { font-size:14px !important; font-weight:700 !important; color:var(--m) !important; }
+.sp-home .sp-jr-l { font-size:13.5px !important; font-weight:600 !important; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
+.sp-home .sp-jr-t { font-size:20px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp-home .sp-jr-i span { font-size:14px !important; font-weight:700 !important; }
+.sp-home .sp-jr-v { background:var(--v) !important; border-bottom:4px solid var(--vb); border-radius:14px !important; padding:12px 14px !important; font-size:15px !important; font-weight:800 !important; }
+.sp-home .sp-top-h { border:0 !important; padding-bottom:0 !important; }
+.sp-home .sp-top-t { font-size:18px !important; background:none !important; -webkit-text-fill-color:currentColor !important; color:var(--t); }
+.sp-home #top5Home .sp-top { background:var(--l) !important; border:0 !important; border-radius:14px !important; margin-bottom:8px !important; }
+.sp-home #top5Home .sp-top.moi { background:var(--ok) !important; }
+.sp-home .sp-top-n { font-size:16px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp-home .sp-top-n > span:not([style*="gradient"]) { color:var(--m) !important; font-size:12px !important; }
+.sp-home .sp-top.moi .sp-br-x { color:var(--t) !important; }
+/* Barre du bas */
+#app:has(> .sp) .navbar, .sp-home .navbar { background:#1f2330; border-top:0; font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif; }
+#app:has(> .sp) .nav-label, .sp-home .nav-label { font-size:10px; font-weight:700; }
+html[data-theme="light"] :is(#app:has(> .sp),.sp-home) .navbar { background:#eff0fa; }
+.sp .btn-secondary { gap:7px; }
+.sp .t-select { -webkit-appearance:none; appearance:none; padding-right:34px; background-repeat:no-repeat; background-position:right 14px center; background-size:12px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%238b93a8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.sp .card .t-select { background-color:var(--l); }
+body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab { display:none !important; }
+.sp .sp-tab :is(td,th):not(:first-child) { padding-left:7px !important; padding-right:7px !important; }
+.sp .sp-tab .sp-tab-r { font-size:11.5px !important; }
+.sp .sp-tab .sp-tab-e { font-size:13.5px !important; }
+.sp-fen .sp-note-t { font-size:14px !important; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
+.sp-home #top5Home .sp-top { --text:var(--t); --muted:var(--m); color:var(--t); }
 @media (min-width: 431px) {
   html[data-theme="light"] { background:#d9dde6; }
   html[data-theme="light"] body { box-shadow:0 0 0 1px rgba(20,28,55,.08), 0 20px 50px rgba(30,40,70,.18); }
@@ -281,8 +389,8 @@ html[data-theme="light"] #app:has(> .sp), html[data-theme="light"] #app:has(> .s
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=56"></script>
-<script src="seance-libre.js?v=22"></script>
+<script src="programme-client.js?v=57"></script>
+<script src="seance-libre.js?v=23"></script>
 <script src="roadmap.js?v=6"></script>
 <script src="chat.js?v=23"></script>
 <script>
@@ -905,7 +1013,7 @@ function renderHomeSupabaseV2() {
     S.data.prog.nom = (S.data.profil.prenom || '') + ' ' + (S.data.profil.nom || '');
   }
   const d = _homeV2Data || {};
-  return `<div id="app" style="background:#0f1117;min-height:100dvh;padding:16px 16px calc(80px + env(safe-area-inset-bottom));max-width:500px;margin:0 auto;padding-top:calc(16px + env(safe-area-inset-top));">
+  return `<div id="app" class="${typeof _spCl === 'function' && _spCl() ? 'sp sp-home' : ''}" style="background:#0f1117;min-height:100dvh;padding:16px 16px calc(80px + env(safe-area-inset-bottom));max-width:500px;margin:0 auto;padding-top:calc(16px + env(safe-area-inset-top));">
 
     ${renderCarteHeader()}
 
@@ -939,10 +1047,10 @@ function _homeV2ActiviteHtml(d) {
     p.cardio_consigne ? p.cardio_consigne : null,
   ].filter(Boolean);
   return `
-    <div onclick="goTo('training')" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #4f8ef7;-webkit-tap-highlight-color:transparent;min-height:112px;box-sizing:border-box;">
-      <div style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Activité physique</div>
-      ${blocLabel ? `<div style="font-size:13px;font-weight:700;color:#4f8ef7;margin-bottom:6px;">Bloc ${esc(blocLabel)}</div>` : (prog ? '<div style="margin-bottom:6px;"></div>' : '')}
-      ${lignes.length ? lignes.map(l=>`<div style="font-size:12px;color:#c8d0e0;margin-top:2px;">${esc(String(l))}</div>`).join('') : `<div style="font-size:12px;color:#555e7a;">${prog ? 'Rien de réglé' : 'Aucun programme actif'}</div>`}
+    <div onclick="goTo('training')" class="sp-br" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #4f8ef7;-webkit-tap-highlight-color:transparent;min-height:112px;box-sizing:border-box;">
+      <div class="sp-br-t" style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Activité physique</div>
+      ${blocLabel ? `<div class="sp-br-b" style="font-size:13px;font-weight:700;color:#4f8ef7;margin-bottom:6px;">Bloc ${esc(blocLabel)}</div>` : (prog ? '<div style="margin-bottom:6px;"></div>' : '')}
+      ${lignes.length ? lignes.map(l=>`<div class="sp-br-x" style="font-size:12px;color:#c8d0e0;margin-top:2px;">${esc(String(l))}</div>`).join('') : `<div class="sp-br-x" style="font-size:12px;color:#555e7a;">${prog ? 'Rien de réglé' : 'Aucun programme actif'}</div>`}
     </div>`;
 }
 
@@ -966,16 +1074,16 @@ function _homeV2RoadmapHtml(d) {
         <div style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:${t.color}22;color:${t.color};">${esc(t.label)}</div>
         ${suivanteT ? `<div style="font-size:11px;color:#8892a4;">→ <span style="color:${suivanteT.color};font-weight:600;">${esc(suivanteT.label)}</span></div>` : ''}
       </div>
-      <div style="font-size:20px;font-weight:700;color:#e8eaf0;">${restants}<span style="font-size:12px;color:#8892a4;font-weight:600;"> j restant${restants>1?'s':''}</span></div>
-      <div style="height:4px;background:#1e2235;border-radius:2px;overflow:hidden;margin-top:8px;">
+      <div class="sp-br-n" style="font-size:20px;font-weight:700;color:#e8eaf0;">${restants}<span style="font-size:12px;color:#8892a4;font-weight:600;"> j restant${restants>1?'s':''}</span></div>
+      <div class="sp-bar" style="height:4px;background:#1e2235;border-radius:2px;overflow:hidden;margin-top:8px;">
         <div style="height:4px;border-radius:2px;width:${pct}%;background:${t.color};transition:width .6s ease;"></div>
       </div>`;
   } else {
-    body = `<div style="font-size:12px;color:#555e7a;">Aucune phase en cours</div>`;
+    body = `<div class="sp-br-x" style="font-size:12px;color:#555e7a;">Aucune phase en cours</div>`;
   }
   return `
-    <div onclick="goTo('roadmap')" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #8b5cf6;-webkit-tap-highlight-color:transparent;min-height:112px;box-sizing:border-box;">
-      <div style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Roadmap</div>
+    <div onclick="goTo('roadmap')" class="sp-br" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #8b5cf6;-webkit-tap-highlight-color:transparent;min-height:112px;box-sizing:border-box;">
+      <div class="sp-br-t" style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Roadmap</div>
       ${body}
     </div>`;
 }
@@ -991,17 +1099,17 @@ function _homeV2ProtocoleHtml(d) {
     const joursRestants = Math.ceil((fin - new Date()) / 86400000);
     if (joursRestants > 0) {
       body = `
-        ${row.objectif ? `<div style="font-size:12px;color:#c8d0e0;margin-bottom:6px;">${esc(row.objectif)}</div>` : ''}
-        <div style="font-size:20px;font-weight:700;color:#e8eaf0;">${joursRestants}<span style="font-size:12px;color:#8892a4;font-weight:600;"> j restant${joursRestants>1?'s':''}</span></div>`;
+        ${row.objectif ? `<div class="sp-br-x" style="font-size:12px;color:#c8d0e0;margin-bottom:6px;">${esc(row.objectif)}</div>` : ''}
+        <div class="sp-br-n" style="font-size:20px;font-weight:700;color:#e8eaf0;">${joursRestants}<span style="font-size:12px;color:#8892a4;font-weight:600;"> j restant${joursRestants>1?'s':''}</span></div>`;
     } else {
-      body = `<div style="font-size:12px;color:#555e7a;">Cycle terminé</div>`;
+      body = `<div class="sp-br-x" style="font-size:12px;color:#555e7a;">Cycle terminé</div>`;
     }
   } else {
-    body = `<div style="font-size:12px;color:#555e7a;">Aucun cycle en cours</div>`;
+    body = `<div class="sp-br-x" style="font-size:12px;color:#555e7a;">Aucun cycle en cours</div>`;
   }
   return `
-    <div onclick="loadProtocole()" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #a78bfa;margin-top:10px;-webkit-tap-highlight-color:transparent;">
-      <div style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">🧬 Protocole</div>
+    <div onclick="loadProtocole()" class="sp-br" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #a78bfa;margin-top:10px;-webkit-tap-highlight-color:transparent;">
+      <div class="sp-br-t" style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">🧬 Protocole</div>
       ${body}
     </div>`;
 }
@@ -1010,9 +1118,9 @@ function _homeV2BilanHtml(d) {
   const p = S.data.profil || {};
   const jourBilan = p.jour_bilan;
   if (!jourBilan) {
-    return `<div onclick="goTo('bilan')" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #f59e0b;margin-top:10px;-webkit-tap-highlight-color:transparent;">
-      <div style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Prochain bilan</div>
-      <div style="font-size:12px;color:#555e7a;">Jour de bilan non réglé — demande à ton coach</div>
+    return `<div onclick="goTo('bilan')" class="sp-br" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #f59e0b;margin-top:10px;-webkit-tap-highlight-color:transparent;">
+      <div class="sp-br-t" style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Prochain bilan</div>
+      <div class="sp-br-x" style="font-size:12px;color:#555e7a;">Jour de bilan non réglé — demande à ton coach</div>
     </div>`;
   }
   const now = new Date();
@@ -1036,13 +1144,13 @@ function _homeV2BilanHtml(d) {
   else if (joursRestants === 0) { statutTxt = "Aujourd'hui"; statutColor = '#f59e0b'; }
   else { statutTxt = 'En retard'; statutColor = '#e74c3c'; }
   return `
-    <div onclick="goTo('bilan')" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #f59e0b;margin-top:10px;-webkit-tap-highlight-color:transparent;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+    <div onclick="goTo('bilan')" class="sp-br" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #f59e0b;margin-top:10px;-webkit-tap-highlight-color:transparent;display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <div>
-        <div style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Prochain bilan</div>
-        <div style="font-size:13px;font-weight:700;color:#e8eaf0;">Bilan le ${esc(jourBilan)}</div>
-        <div style="font-size:12px;color:#8892a4;margin-top:2px;">${esc(label)}</div>
+        <div class="sp-br-t" style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Prochain bilan</div>
+        <div class="sp-br-b" style="font-size:13px;font-weight:700;color:#e8eaf0;">Bilan le ${esc(jourBilan)}</div>
+        <div class="sp-br-x" style="font-size:12px;color:#8892a4;margin-top:2px;">${esc(label)}</div>
       </div>
-      <div style="font-size:12px;font-weight:700;color:${statutColor};white-space:nowrap;flex-shrink:0;">${statutTxt}</div>
+      <div class="sp-br-st" style="font-size:12px;font-weight:700;color:${statutColor};white-space:nowrap;flex-shrink:0;">${statutTxt}</div>
     </div>`;
 }
 
@@ -1057,9 +1165,9 @@ function _homeV2MensurationsHtml(d) {
     .sort((a,b) => a.date.localeCompare(b.date));
   const chart = rows.length >= 2 ? _buildMensChart('home_mens', rows, ['poids','mesure'], ['#f0a500','#3ecf8e'], ['Poids (kg)','Tour de taille (cm)'], '', { noHover:true, monthlyLabels:true, bigText:true }) : '';
   return `
-    <div onclick="goTo('mensurations')" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #3ecf8e;margin-top:10px;-webkit-tap-highlight-color:transparent;">
-      <div style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">Mensurations</div>
-      ${chart || `<div style="font-size:12px;color:#555e7a;">Pas encore assez de données</div>`}
+    <div onclick="goTo('mensurations')" class="sp-br" ontouchstart="this.style.background='#242838'" ontouchend="this.style.background='#1a1d29'" style="background:#1a1d29;border-radius:12px;padding:14px;cursor:pointer;border-top:3px solid #3ecf8e;margin-top:10px;-webkit-tap-highlight-color:transparent;">
+      <div class="sp-br-t" style="font-size:11px;color:#8892a4;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">Mensurations</div>
+      ${chart || `<div class="sp-br-x" style="font-size:12px;color:#555e7a;">Pas encore assez de données</div>`}
     </div>`;
 }
 function renderHomeSupabase(){
@@ -1235,16 +1343,16 @@ function renderCarteJournee(data) {
     ontouchstart="this.style.opacity='.8'" ontouchend="this.style.opacity='1'"
     style="background:#161b2e;border-radius:12px;border-left:3px solid ${borderColor};border:1px solid ${borderColor}33;border-left:3px solid ${borderColor};padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;gap:14px;cursor:${cursor};-webkit-tap-highlight-color:transparent;">
     <div style="flex:1;min-width:0;">
-      <div style="font-size:10px;font-weight:700;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;">Journée en cours</div>
-      <div style="font-size:15px;font-weight:700;color:${valide ? '#1D9E75' : '#f0f2ff'};margin-bottom:8px;">${valide ? '✓ Journée validée' : jourNom}</div>
-      <div style="display:flex;gap:12px;">
+      <div class="sp-jr-l" style="font-size:10px;font-weight:700;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;">Journée en cours</div>
+      <div class="sp-jr-t" style="font-size:15px;font-weight:700;color:${valide ? '#1D9E75' : '#f0f2ff'};margin-bottom:8px;">${valide ? '✓ Journée validée' : jourNom}</div>
+      <div class="sp-jr-i" style="display:flex;gap:12px;">
         <span style="display:inline-flex;align-items:center;gap:3px;font-size:12px;color:${col(data.diete)};font-weight:700;">${_iconeDiete(col(data.diete))}${data.diete ? '✓' : '—'}</span>
         <span style="display:inline-flex;align-items:center;gap:3px;font-size:12px;color:#8892a4;font-weight:600;">${_iconePas('#8892a4')}${steps}</span>
         <span style="display:inline-flex;align-items:center;gap:3px;font-size:12px;color:${col(data.training)};font-weight:700;">${_iconeTraining(col(data.training))}${data.training ? '✓' : '—'}</span>
         <span style="display:inline-flex;align-items:center;gap:3px;font-size:12px;color:${col(data.cardio)};font-weight:700;">${_iconeCardio(col(data.cardio))}${data.cardio ? '✓' : '—'}</span>
       </div>
     </div>
-    ${!valide ? `<div style="background:linear-gradient(135deg,#378ADD,#1a5ba0);color:#fff;font-size:12px;font-weight:700;padding:8px 12px;border-radius:8px;white-space:nowrap;flex-shrink:0;">Valider ↗</div>` : ''}
+    ${!valide ? `<div class="sp-jr-v" style="background:linear-gradient(135deg,#378ADD,#1a5ba0);color:#fff;font-size:12px;font-weight:700;padding:8px 12px;border-radius:8px;white-space:nowrap;flex-shrink:0;">Valider ↗</div>` : ''}
   </div>`;
 }
 
@@ -1271,22 +1379,22 @@ function renderTop5Home(liste) {
     const badgeSz = i === 0 ? 48 : 44;
     const tDef = (c.titreActif && typeof TITRES_DEF !== 'undefined') ? TITRES_DEF.find(t => t.id === c.titreActif) : null;
     const titreBadge = tDef ? `<span style="display:inline-flex;align-items:center;gap:3px;background:linear-gradient(90deg,${tDef.c2}cc,${tDef.c1}99);border:1px solid ${tDef.c1}55;border-radius:5px;padding:1px 6px 1px 4px;font-size:9px;font-weight:700;color:#f0f2ff;margin-left:6px;vertical-align:middle;">${tDef.icon} ${tDef.nom}</span>` : '';
-    return `<div style="display:flex;align-items:center;gap:10px;padding:${i===0?'10px':'8px'} 12px;border-radius:10px;margin-bottom:5px;background:${bg};border:${border};">
+    return `<div class="sp-top${isMe ? ' moi' : ''}" style="display:flex;align-items:center;gap:10px;padding:${i===0?'10px':'8px'} 12px;border-radius:10px;margin-bottom:5px;background:${bg};border:${border};">
       <div style="min-width:22px;display:flex;align-items:center;justify-content:center;font-size:16px;">${i < 3 ? _rangMedailleSvg(i+1, 26) : (i+1)+'.'}</div>
       <div style="flex-shrink:0;">${_avatarAvecBadge(c.photo_url, initiales, tier, badgeSz, Math.round(badgeSz*0.5), 't5'+i)}
       </div>
       <div style="flex:1;min-width:0;">
-        <div style="font-size:${i===0?'14':'13'}px;font-weight:700;color:${namec};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(nom)}${secondaire ? ` <span style="font-size:9px;font-weight:400;color:#8892a4;">(${esc(secondaire)})</span>` : ''}${isMe?' <span style="font-size:9px;opacity:0.7;">(toi)</span>':''}${titreBadge}</div>
-        <div style="font-size:11px;color:#8892a4;margin-top:1px;">Niv. ${c.niveau} · ${(c.xpTotal||0).toLocaleString('fr')} XP</div>
+        <div class="sp-top-n" style="font-size:${i===0?'14':'13'}px;font-weight:700;color:${namec};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(nom)}${secondaire ? ` <span style="font-size:9px;font-weight:400;color:#8892a4;">(${esc(secondaire)})</span>` : ''}${isMe?' <span style="font-size:9px;opacity:0.7;">(toi)</span>':''}${titreBadge}</div>
+        <div class="sp-br-x" style="font-size:11px;color:#8892a4;margin-top:1px;">Niv. ${c.niveau} · ${(c.xpTotal||0).toLocaleString('fr')} XP</div>
       </div>
     </div>`;
   }).join('');
   return `<div id="top5Home" style="background:#161b2e;border-radius:12px;border:1px solid #1e2235;padding:14px 16px;margin-top:14px;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #1e2235;">
+    <div class="sp-top-h" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #1e2235;">
       <span style="font-size:20px;">🏆</span>
       <div>
-        <div style="font-size:14px;font-weight:800;background:linear-gradient(90deg,#fde68a,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">Top 10</div>
-        <div style="font-size:10px;color:#555e7a;text-transform:uppercase;letter-spacing:1.5px;">Classement</div>
+        <div class="sp-top-t" style="font-size:14px;font-weight:800;background:linear-gradient(90deg,#fde68a,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">Top 10</div>
+        <div class="sp-br-x" style="font-size:10px;color:#555e7a;text-transform:uppercase;letter-spacing:1.5px;">Classement</div>
       </div>
     </div>
     ${rows}
@@ -1365,19 +1473,19 @@ function renderCarteHeader() {
           ${simplifie ? '' : _avatarAvecBadge(profilData.photo_url, initialesHm, tier, sz, Math.round(sz*0.5), 'hm')}
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span style="font-size:18px;font-weight:700;color:#f0f2ff;">${esc(nomAffichePrenom)}</span>
+              <span class="sp-hd-n" style="font-size:18px;font-weight:700;color:#f0f2ff;">${esc(nomAffichePrenom)}</span>
             </div>
             ${nomSecondaire ? `<div style="font-size:11px;color:#8892a4;margin-top:-2px;">${esc(nomSecondaire)}</div>` : ''}
-            ${simplifie ? '' : `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;"><span style="font-size:14px;color:#8892a4;white-space:nowrap;">${xpTotal ? xpTotal.toLocaleString('fr') + ' XP' : '—'}</span>${titreHtml}</div>`}
+            ${simplifie ? '' : `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;"><span class="sp-hd-x" style="font-size:14px;color:#8892a4;white-space:nowrap;">${xpTotal ? xpTotal.toLocaleString('fr') + ' XP' : '—'}</span>${titreHtml}</div>`}
           </div>
         </div>
       </div>
       ${simplifie ? '' : `<div style="margin-top:10px;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
-          <span style="font-size:12px;color:#8892a4;white-space:nowrap;">Niv. ${niveau}</span>
-          <span style="font-size:12px;color:${tc.c1};font-weight:600;white-space:nowrap;">${p.niveauMaxAtteint ? '👑 Niveau max' : xpManquant.toLocaleString('fr') + ' XP → Niv. ' + (niveau+1)}</span>
+          <span class="sp-hd-x" style="font-size:12px;color:#8892a4;white-space:nowrap;">Niv. ${niveau}</span>
+          <span class="sp-hd-x" style="font-size:12px;color:${tc.c1};font-weight:600;white-space:nowrap;">${p.niveauMaxAtteint ? '👑 Niveau max' : xpManquant.toLocaleString('fr') + ' XP → Niv. ' + (niveau+1)}</span>
         </div>
-        <div style="height:8px;background:#1e2235;border-radius:4px;overflow:hidden;margin-top:6px;">
+        <div class="sp-bar" style="height:8px;background:#1e2235;border-radius:4px;overflow:hidden;margin-top:6px;">
           <div style="height:8px;border-radius:4px;width:${xpPct}%;background:${tc.bar};transition:width .6s ease;"></div>
         </div>
       </div>`}
@@ -2561,44 +2669,44 @@ function _afficherModalJourneeSupabase() {
   const JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
   const jourNom = JOURS[new Date(Date.now() - 2*3600*1000).getDay()];
   const modal = document.createElement('div');
-  modal.id = 'modalJournee';
+  modal.id = 'modalJournee'; modal.className = typeof _spFen === 'function' ? _spFen() : '';
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:flex-end;';
   modal.innerHTML = `
     <div class="sheet-body" style="position:relative;background:#1a1f35;border-radius:20px 20px 0 0;padding:24px 20px calc(32px + env(safe-area-inset-bottom));width:100%;max-width:500px;margin:0 auto;box-sizing:border-box;">
       <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:0 auto 20px;"></div>
-      <div style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Journée en cours</div>
-      <div style="font-size:18px;font-weight:700;color:#f0f2ff;margin-bottom:20px;">${jourNom}</div>
+      <div class="sp-lab" style="font-size:11px;font-weight:600;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Journée en cours</div>
+      <div class="sp-h1" style="font-size:18px;font-weight:700;color:#f0f2ff;margin-bottom:20px;">${jourNom}</div>
       <div style="display:flex;gap:8px;margin-bottom:16px;">
-        <button id="jTogDiete" onclick="toggleJourneeField('diete')" style="flex:1;padding:12px 6px;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;background:${d.diete?'#1D9E75':'#2d3142'};">${d.diete?'✓ ':''}Diète</button>
-        <button id="jTogTraining" onclick="toggleJourneeField('training')" style="flex:1;padding:12px 6px;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;background:${d.training?'#1D9E75':'#2d3142'};">${d.training?'✓ ':''}Training</button>
-        <button id="jTogCardio" onclick="toggleJourneeField('cardio')" style="flex:1;padding:12px 6px;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;background:${d.cardio?'#1D9E75':'#2d3142'};">${d.cardio?'✓ ':''}Cardio</button>
+        <button id="jTogDiete" class="${d.diete?'on':''}" onclick="toggleJourneeField('diete')" style="flex:1;padding:12px 6px;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;background:${d.diete?'#1D9E75':'#2d3142'};">${d.diete?'✓ ':''}Diète</button>
+        <button id="jTogTraining" class="${d.training?'on':''}" onclick="toggleJourneeField('training')" style="flex:1;padding:12px 6px;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;background:${d.training?'#1D9E75':'#2d3142'};">${d.training?'✓ ':''}Training</button>
+        <button id="jTogCardio" class="${d.cardio?'on':''}" onclick="toggleJourneeField('cardio')" style="flex:1;padding:12px 6px;border:none;border-radius:10px;color:#e8eaf0;font-size:13px;font-weight:600;cursor:pointer;background:${d.cardio?'#1D9E75':'#2d3142'};">${d.cardio?'✓ ':''}Cardio</button>
       </div>
       <div style="margin-bottom:20px;">
-        <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">STEPS</div>
+        <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">STEPS</div>
         <input id="jSteps" type="text" inputmode="numeric" value="${d.steps||''}" placeholder="ex: 10200"
           onchange="sauverStepsJournee(this.value)"
           style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
       </div>
       <div style="display:flex;gap:10px;margin-bottom:20px;">
         <div style="flex:1;">
-          <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">POIDS (kg)</div>
+          <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">POIDS (kg)</div>
           <input id="jPoids" type="text" inputmode="decimal" value="${fmtFR(d.poids)}" placeholder="—"
             onchange="sauverPoidsJournee(this.value)"
             style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
         </div>
         <div style="flex:1;">
-          <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">EAU (L)</div>
+          <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">EAU (L)</div>
           <input id="jEau" type="text" inputmode="decimal" value="${fmtFR(d.eau)}" placeholder="—"
             onchange="sauverEauJournee(this.value)"
             style="width:100%;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;">
         </div>
       </div>
       <div style="margin-bottom:20px;">
-        <div style="font-size:11px;color:#8892a4;margin-bottom:6px;">COMMENTAIRE</div>
+        <div class="sp-lab" style="font-size:11px;color:#8892a4;margin-bottom:6px;">COMMENTAIRE</div>
         <textarea id="jCommentaire" placeholder="Diète : ...&#10;Entraînement : ...&#10;Ressenti et contexte de la journée..." onchange="sauverCommentaireJournee(this.value)"
           style="width:100%;min-height:80px;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;resize:vertical;font-family:inherit;">${esc(d.commentaire||'')}</textarea>
       </div>
-      <button id="btnValiderJournee" onclick="validerJourneeClient()" style="width:100%;padding:14px;background:linear-gradient(135deg,#1D9E75,#167a5a);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">✅ Valider ma journée</button>
+      <button id="btnValiderJournee" class="sp-go" onclick="validerJourneeClient()" style="width:100%;padding:14px;background:linear-gradient(135deg,#1D9E75,#167a5a);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">✅ Valider ma journée</button>
       <button onclick="document.getElementById('modalJournee').remove()" style="width:100%;margin-top:8px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">Fermer</button>
     </div>`;
   document.body.appendChild(modal);
@@ -2611,7 +2719,7 @@ function toggleJourneeFieldSupabase(type) {
   const labels = { diete: 'Diète', training: 'Training', cardio: 'Cardio' };
   const id = { diete: 'jTogDiete', training: 'jTogTraining', cardio: 'jTogCardio' };
   const btn = document.getElementById(id[type]);
-  if (btn) { btn.style.background = _journeeData[type] ? '#1D9E75' : '#2d3142'; btn.textContent = (_journeeData[type] ? '✓ ' : '') + labels[type]; }
+  if (btn) { btn.classList.toggle('on', !!_journeeData[type]); btn.style.background = _journeeData[type] ? '#1D9E75' : '#2d3142'; btn.textContent = (_journeeData[type] ? '✓ ' : '') + labels[type]; }
   _sauverJourneeSupabase(type, _journeeData[type])
     .then(() => { if (typeof rafraichirProgressionEtDeblocages === 'function') rafraichirProgressionEtDeblocages(); })
     .catch(() => {});

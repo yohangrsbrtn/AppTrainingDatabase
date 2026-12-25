@@ -131,7 +131,7 @@ function _slRenderSeance() {
   return `<div id="app"><div class="page${typeof _pcAnimExos === 'function' && _pcAnimExos() ? ' sp' : ''}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slRetour()" style="width:auto;padding:8px 12px;">←</button>
-      <div style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance' + (d.date && d.date !== _slIso() ? ' du ' + _slJJMM(d.date) : '')}</div>
+      <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance' + (d.date && d.date !== _slIso() ? ' du ' + _slJJMM(d.date) : '')}</div>
       <button class="btn-secondary" onclick="slGarder()" aria-pressed="${garde}" style="width:auto;padding:8px 12px;font-size:13px;flex-shrink:0;${garde ? 'color:#1D9E75;' : ''}">${garde ? '★ Enregistrée' : '☆ Enregistrer la séance'}</button>
     </div>
     ${_salBandeau(d)}
@@ -142,7 +142,7 @@ function _slRenderSeance() {
     </div>
     ${exos}
     <textarea class="sp-txt" rows="2" placeholder="Commentaire sur la séance (ressenti, énergie…)" onchange="slComSeance(this.value)" style="width:100%;margin-bottom:8px;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(d.com || '')}</textarea>
-    <button class="btn-secondary" style="width:100%;margin-bottom:8px;" onclick="slAjouterExo()">➕ Ajouter un exercice</button>
+    <button class="btn-secondary" style="width:100%;margin-bottom:8px;" onclick="slAjouterExo()">+ Ajouter un exercice</button>
     ${_slEditId
       ? `<button class="btn-primary" id="slFinBtn" onclick="slEnregistrerModif()">💾 Enregistrer les modifications</button>
     <button onclick="slAbandonner()" style="width:100%;margin-top:8px;background:none;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Annuler les modifications</button>`
@@ -199,10 +199,10 @@ async function slAjouterExo() {
   if (typeof _pcChargerExercicesLib === 'function') await _pcChargerExercicesLib();
   if (_salAutorise()) await _hxCharger(); // pour proposer la dernière machine utilisée
   const ov = document.createElement('div');
-  ov.id = 'slPicker';
+  ov.id = 'slPicker'; ov.className = typeof _spFen === 'function' ? _spFen() : '';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;display:flex;align-items:flex-end;';
   ov.innerHTML = `<div style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
-    <div style="padding:16px 20px 8px;font-size:16px;font-weight:700;color:#fff;">➕ Ajouter un exercice</div>
+    <div style="padding:16px 20px 8px;font-size:16px;font-weight:700;color:#fff;">+ Ajouter un exercice</div>
     <div style="padding:0 20px 10px;"><input id="slSearch" type="text" placeholder="Chercher un exercice…" oninput="_slFiltrer()" style="width:100%;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid #2d3142;background:#0f1117;color:#fff;"></div>
     <div id="slList" style="flex:1;overflow-y:auto;padding:0 20px 12px;"></div>
     <div style="padding:12px 20px calc(12px + env(safe-area-inset-bottom));"><button onclick="document.getElementById('slPicker').remove()" style="width:100%;padding:12px;background:#2d3142;border:none;border-radius:10px;color:#fff;font-size:14px;cursor:pointer;">Annuler</button></div></div>`;
@@ -214,8 +214,8 @@ function _slFiltrer() {
   const q = (document.getElementById('slSearch')?.value || '').trim().toLowerCase(), list = document.getElementById('slList');
   if (!list) return;
   const items = (q ? (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)) : (_pcExercicesLib || [])).slice(0, 40);
-  list.innerHTML = items.map(e => `<div onclick="slChoisirExo(${e.id})" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}</div>`).join('')
-    + (q && !(_pcExercicesLib || []).some(e => normRecherche(e.nom) === normRecherche(q)) ? `<div onclick="slChoisirExo(null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">➕ Utiliser « ${esc(q)} »</div>` : '');
+  list.innerHTML = items.map(e => `<div class="sp-li" onclick="slChoisirExo(${e.id})" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}</div>`).join('')
+    + (q && !(_pcExercicesLib || []).some(e => normRecherche(e.nom) === normRecherche(q)) ? `<div class="sp-li sp-lib" onclick="slChoisirExo(null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">+ Utiliser « ${esc(q)} »</div>` : '');
 }
 function slChoisirExo(id) {
   const lib = id ? (_pcExercicesLib || []).find(e => e.id === id) : null;
@@ -459,12 +459,12 @@ async function slSupprimerHisto(id) {
 }
 function _slRenderHisto() {
   const cours = _slEnCours(), nbCours = _slNbOk(cours), histo = _slHisto || [];
-  const titre = x => `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px;">${x}</div>`;
+  const titre = x => `<div class="sp-h2" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px;">${x}</div>`;
   const refaire = _slARefaire().map(({ s, fois }) => {
     const nb = new Set((s.client_seances_libres_series || []).map(x => x.ordre_exo)).size;
     return `<div class="card" style="padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">
-      <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:2px;">${nb} exercice${nb > 1 ? 's' : ''} · faite ${fois} fois · dernière ${s.date.split('-').reverse().join('/')}</div></div>
+      <div style="flex:1;min-width:0;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
+      <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${nb} exercice${nb > 1 ? 's' : ''} · faite ${fois} fois · dernière ${s.date.split('-').reverse().join('/')}</div></div>
       <button class="btn-secondary" onclick="slRefaire('${s.id}')" style="width:auto;padding:8px 12px;flex-shrink:0;">🔁 Refaire</button></div>`;
   }).join('');
   const liste = (_slToutVoir ? histo : histo.slice(0, 15)).map(s => {
@@ -475,7 +475,7 @@ function _slRenderHisto() {
     if (_slOuverte === String(s.id)) {
       const parExo = {};
       ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, mac: x.machine_id, l: [] }).l.push(x));
-      detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div style="font-size:13px;font-weight:600;">${esc(e.nom)}${_macTag(e.mac)}</div><div style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
+      detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div class="sp-e" style="font-size:13px;font-weight:600;">${esc(e.nom)}${_macTag(e.mac)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
         + (s.commentaire ? `<div style="margin-top:10px;font-size:12px;font-style:italic;">${esc(s.commentaire)}</div>` : '')
         + (s.ancienne || !_slSansNom(s.nom) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slGarderHisto(${s.id})" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
         + (s.ancienne ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">✏️ Modifier / ajouter des exercices</button>`)
@@ -483,18 +483,18 @@ function _slRenderHisto() {
         + (s.ancienne ? '' : `<button onclick="event.stopPropagation();slSupprimerHisto(${s.id})" style="margin-top:10px;background:none;border:none;color:#c0392b;font-size:12px;cursor:pointer;">Supprimer</button>`);
     }
     return `<div class="card" style="padding:10px;margin-bottom:8px;cursor:pointer;" onclick="slToggleHisto('${s.id}')">
-      <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:600;">${_slSansNom(s.nom) ? '' : '★ '}${esc(s.nom)}</div><div style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
-      ${_salActif() && !s.ancienne ? `<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">📍 ${esc(_salNom(_salDe(s.salle_id)))}</div>` : ''}
-      <div style="font-size:12px;color:var(--muted);margin-top:2px;">${nbExo} exercice${nbExo > 1 ? 's' : ''} · ${ser.length} série${ser.length > 1 ? 's' : ''} · ${Math.round(ton)} kg${s.duree_min ? ' · ' + s.duree_min + ' min' : ''}</div>${detail}</div>`;
+      <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:14px;font-weight:600;">${_slSansNom(s.nom) ? '' : '★ '}${esc(s.nom)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
+      ${_salActif() && !s.ancienne ? `<div class="sp-d" style="font-size:11.5px;color:var(--muted);margin-top:2px;">📍 ${esc(_salNom(_salDe(s.salle_id)))}</div>` : ''}
+      <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${nbExo} exercice${nbExo > 1 ? 's' : ''} · ${ser.length} série${ser.length > 1 ? 's' : ''} · ${Math.round(ton)} kg${s.duree_min ? ' · ' + s.duree_min + ' min' : ''}</div>${detail}</div>`;
   }).join('');
-  return `<div id="app"><div class="page">
+  return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="setPage('programme-client')" style="width:auto;padding:8px 12px;">←</button>
-      <div style="flex:1;font-size:17px;font-weight:700;">Mes séances perso</div>
+      <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">Mes séances perso</div>
       <button class="btn-secondary" onclick="slOuvrirProgression()" aria-label="Progression par exercice" style="width:auto;padding:8px 12px;">📈</button></div>
-    ${_salAutorise() ? `<button onclick="slOuvrirSalles()" style="width:100%;margin-bottom:8px;background:none;border:none;color:#378ADD;font-size:13px;cursor:pointer;text-align:right;">🏋️ Mes salles${_salActif() ? ' (' + _salListe().length + ')' : ''}</button>` : ''}
-    <button class="btn-primary" onclick="slCreer()" style="width:100%;">${cours ? '▶️ Reprendre ma séance en cours' + (_slGarde(cours) ? ' · ' + esc(_slNomFinal(cours)) : '') : '➕ Créer une séance'}</button>
-    ${cours ? `<div style="font-size:12px;color:var(--muted);text-align:center;margin-top:6px;">${cours.date === _slIso() ? 'Commencée aujourd\'hui' : 'Commencée le ' + _slJJMM(cours.date)} · ${nbCours ? _slPl(nbCours) + ', rien n\'est perdu' : 'aucune série validée'}</div>` : ''}
+    ${_salAutorise() ? `<button class="sp-lien" onclick="slOuvrirSalles()" style="width:100%;margin-bottom:8px;background:none;border:none;color:#378ADD;font-size:13px;cursor:pointer;text-align:right;">🏋️ Mes salles${_salActif() ? ' (' + _salListe().length + ')' : ''}</button>` : ''}
+    <button class="btn-primary" onclick="slCreer()" style="width:100%;">${cours ? '▶️ Reprendre ma séance en cours' + (_slGarde(cours) ? ' · ' + esc(_slNomFinal(cours)) : '') : '+ Créer une séance'}</button>
+    ${cours ? `<div class="sp-d" style="font-size:12px;color:var(--muted);text-align:center;margin-top:6px;">${cours.date === _slIso() ? 'Commencée aujourd\'hui' : 'Commencée le ' + _slJJMM(cours.date)} · ${nbCours ? _slPl(nbCours) + ', rien n\'est perdu' : 'aucune série validée'}</div>` : ''}
     ${nbCours ? `<button class="btn-secondary" id="slFinBtn" onclick="slTerminer()" style="width:100%;margin-top:8px;">✅ La terminer et garder ${nbCours > 1 ? 'mes ' + nbCours + ' séries' : 'ma série'}</button>` : ''}
     ${_slErreur ? `<div class="card" style="padding:12px;margin-top:12px;font-size:13px;">Impossible de charger tes séances. Vérifie ta connexion.<button class="btn-secondary" onclick="slOuvrirHisto()" style="margin-top:8px;width:100%;">Réessayer</button></div>` : ''}
     ${_slHisto === null ? '<div class="spinner" style="margin:30px auto;"></div>' : `
@@ -655,21 +655,21 @@ const _slFmt = v => v == null ? '?' : String(Math.round(v * 10) / 10).replace('.
 function _slRenderProgression() {
   const head = titre => `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slProgRetour()" style="width:auto;padding:8px 12px;">←</button>
-      <div style="flex:1;font-size:17px;font-weight:700;">${titre}</div></div>`;
-  if (_slProg === null) return `<div id="app"><div class="page">${head('Progression par exercice')}<div class="spinner" style="margin:30px auto;"></div></div>${renderNavBar('training')}</div>`;
+      <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">${titre}</div></div>`;
+  if (_slProg === null) return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">${head('Progression par exercice')}<div class="spinner" style="margin:30px auto;"></div></div>${renderNavBar('training')}</div>`;
   const ex = _slProgExo != null ? _slProg[_slProgExo] : null;
   if (!ex) {
     const liste = _slProg.map((e, i) => {
       const ss = e.sessions, l = ss[ss.length - 1], f = ss[0];
       const delta = ss.length > 1 && f.e1rm > 0 ? Math.round((l.e1rm - f.e1rm) / f.e1rm * 100) : null;
       return `<div class="card" data-n="${esc(_slNorm(e.nom))}" style="padding:10px 12px;margin-bottom:6px;cursor:pointer;" onclick="slProgOuvrirExo(${i})">
-        <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:14px;font-weight:600;">${esc(e.nom)}${_salTag(e)}</div>
-        ${delta != null ? `<div style="font-size:12px;font-weight:700;color:${delta > 0 ? '#1D9E75' : delta < 0 ? '#e05555' : 'var(--muted)'};">${delta > 0 ? '+' : ''}${delta}%</div>` : ''}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px;">${ss.length} séance${ss.length > 1 ? 's' : ''} · dernière ${l.date.split('-').reverse().join('/')} · ${l.top ? _slFmt(l.top.charge) + ' kg × ' + _slFmt(l.top.reps) : ''}</div></div>`;
+        <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(e.nom)}${_salTag(e)}</div>
+        ${delta != null ? `<div class="sp-pct${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}" style="font-size:12px;font-weight:700;color:${delta > 0 ? '#1D9E75' : delta < 0 ? '#e05555' : 'var(--muted)'};">${delta > 0 ? '+' : ''}${delta}%</div>` : ''}</div>
+        <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${ss.length} séance${ss.length > 1 ? 's' : ''} · dernière ${l.date.split('-').reverse().join('/')} · ${l.top ? _slFmt(l.top.charge) + ' kg × ' + _slFmt(l.top.reps) : ''}</div></div>`;
     }).join('');
-    return `<div id="app"><div class="page">${head('Progression par exercice')}
-      <input type="text" placeholder="Chercher un exercice…" oninput="_slProgFiltrer(this.value)" style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);margin-bottom:10px;box-sizing:border-box;">
-      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Toutes tes séances confondues (perso et programme). % = évolution du 1RM estimé entre la première et la dernière séance.</div>
+    return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">${head('Progression par exercice')}
+      <input type="text" class="sp-rech" placeholder="Chercher un exercice…" oninput="_slProgFiltrer(this.value)" style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);margin-bottom:10px;box-sizing:border-box;">
+      <div class="sp-d" style="font-size:11px;color:var(--muted);margin-bottom:8px;">Toutes tes séances confondues (perso et programme). % = évolution du 1RM estimé entre la première et la dernière séance.</div>
       <div id="slProgListe">${liste || '<div style="text-align:center;color:var(--muted);padding:30px;">Aucune série enregistrée pour l\'instant.</div>'}</div>
     </div>${renderNavBar('training')}</div>`;
   }
@@ -683,8 +683,8 @@ function _slRenderProgression() {
     const W = 320, H = 140, P = 24;
     const vs = pts.map(x => x.e1rm), mn = Math.min(...vs), mx = Math.max(...vs), rg = (mx - mn) || 1;
     const xy = pts.map((x, i) => [P + i * (W - 2 * P) / (pts.length - 1), H - P - (x.e1rm - mn) / rg * (H - 2 * P)]);
-    chart = `<div class="card" style="padding:10px;margin-bottom:8px;"><div style="font-size:12px;color:var(--muted);margin-bottom:4px;">1RM estimé (kg)</div>
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
+    chart = `<div class="card" style="padding:10px;margin-bottom:8px;"><div class="sp-d" style="font-size:12px;color:var(--muted);margin-bottom:4px;">1RM estimé (kg)</div>
+      <svg class="sp-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
         <polyline points="${xy.map(p => p.join(',')).join(' ')}" fill="none" stroke="#378ADD" stroke-width="2"/>
         ${xy.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#378ADD"/>`).join('')}
         <text x="${P}" y="12" font-size="10" fill="#8892a4">${_slFmt(mx)}</text><text x="${P}" y="${H - 6}" font-size="10" fill="#8892a4">${_slFmt(mn)}</text>
@@ -693,14 +693,14 @@ function _slRenderProgression() {
       </svg></div>`;
   }
   const lignes = ss.slice().reverse().map(x => `<div class="card" style="padding:9px 12px;margin-bottom:6px;">
-      <div style="display:flex;justify-content:space-between;gap:8px;"><div style="font-size:13px;font-weight:600;">${x.date.split('-').reverse().join('/')}</div>
-      <div style="font-size:11px;color:var(--muted);">${_hxSrc[x.src] || ''} · ${esc(x.seance || '')}</div></div>
-      <div style="font-size:12px;margin-top:3px;">${x.sets.map(s => `${_slFmt(s.reps)}×${_slFmt(s.charge)}`).join(' · ')}</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">1RM est. ${_slFmt(x.e1rm)} kg · ${Math.round(x.ton)} kg soulevés</div></div>`).join('');
-  return `<div id="app"><div class="page">${head(esc(ex.nom) + _salTag(ex))}
+      <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:13px;font-weight:600;">${x.date.split('-').reverse().join('/')}</div>
+      <div class="sp-d" style="font-size:11px;color:var(--muted);">${_hxSrc[x.src] || ''} · ${esc(x.seance || '')}</div></div>
+      <div class="sp-e" style="font-size:12px;margin-top:3px;">${x.sets.map(s => `${_slFmt(s.reps)}×${_slFmt(s.charge)}`).join(' · ')}</div>
+      <div class="sp-d" style="font-size:11px;color:var(--muted);margin-top:2px;">1RM est. ${_slFmt(x.e1rm)} kg · ${Math.round(x.ton)} kg soulevés</div></div>`).join('');
+  return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">${head(esc(ex.nom) + _salTag(ex))}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-      <div class="card" style="padding:10px;margin:0;"><div style="font-size:11px;color:var(--muted);">Record 1RM estimé</div><div style="font-size:17px;font-weight:700;">${_slFmt(best.e1rm)} kg</div><div style="font-size:11px;color:var(--muted);">${best.date.split('-').reverse().join('/')}</div></div>
-      <div class="card" style="padding:10px;margin:0;"><div style="font-size:11px;color:var(--muted);">Charge max</div><div style="font-size:17px;font-weight:700;">${maxC.top ? _slFmt(maxC.top.charge) + ' kg × ' + _slFmt(maxC.top.reps) : '—'}</div><div style="font-size:11px;color:var(--muted);">${maxC.date.split('-').reverse().join('/')}</div></div>
+      <div class="card" style="padding:10px;margin:0;"><div class="sp-d" style="font-size:11px;color:var(--muted);">Record 1RM estimé</div><div class="sp-rec" style="font-size:17px;font-weight:700;">${_slFmt(best.e1rm)} kg</div><div class="sp-d" style="font-size:11px;color:var(--muted);">${best.date.split('-').reverse().join('/')}</div></div>
+      <div class="card" style="padding:10px;margin:0;"><div class="sp-d" style="font-size:11px;color:var(--muted);">Charge max</div><div class="sp-rec" style="font-size:17px;font-weight:700;">${maxC.top ? _slFmt(maxC.top.charge) + ' kg × ' + _slFmt(maxC.top.reps) : '—'}</div><div class="sp-d" style="font-size:11px;color:var(--muted);">${maxC.date.split('-').reverse().join('/')}</div></div>
     </div>
     ${chart}${lignes}
   </div>${renderNavBar('training')}</div>`;
@@ -770,7 +770,7 @@ function _salDemander(titre) {
   return new Promise(resolve => {
     const l = _salListe().slice().sort((a, b) => (b.principale ? 1 : 0) - (a.principale ? 1 : 0) || a.ordre - b.ordre || a.id - b.id);
     const ov = document.createElement('div');
-    ov.id = 'salPicker';
+    ov.id = 'salPicker'; ov.className = typeof _spFen === 'function' ? _spFen() : '';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;display:flex;align-items:flex-end;';
     ov.innerHTML = `<div style="background:#151a28;border-radius:20px 20px 0 0;width:100%;max-width:520px;margin:0 auto;padding:16px 20px calc(12px + env(safe-area-inset-bottom));">
       <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:12px;">📍 ${esc(titre || 'Dans quelle salle ?')}</div>
@@ -899,7 +899,7 @@ function _macDemander(ex, d) {
     const nb = ex.series.filter(x => x.ok).length, cur = ex.machine == null ? '' : String(ex.machine);
     const choix = [{ id: '', nom: 'Machine habituelle' }].concat(_macListe(ex.nom, d.salle));
     const ov = document.createElement('div');
-    ov.id = 'macPicker';
+    ov.id = 'macPicker'; ov.className = typeof _spFen === 'function' ? _spFen() : '';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;display:flex;align-items:flex-end;';
     ov.innerHTML = `<div style="background:#151a28;border-radius:20px 20px 0 0;width:100%;max-width:520px;max-height:80vh;overflow-y:auto;margin:0 auto;padding:16px 20px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box;">
       <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:4px;">Quelle machine ?</div>
@@ -971,17 +971,17 @@ async function slSallePrincipale(id) {
 function _slRenderSalles() {
   const l = _salListe();
   const lignes = l.map(s => `<div class="card" style="padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
-      <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
-      ${s.principale ? '<div style="font-size:11.5px;color:#1D9E75;margin-top:2px;">★ Salle principale</div>' : ''}</div>
+      <div style="flex:1;min-width:0;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
+      ${s.principale ? '<div class="sp-pct up" style="font-size:11.5px;color:#1D9E75;margin-top:2px;">★ Salle principale</div>' : ''}</div>
       ${s.principale || l.length < 2 ? '' : `<button class="btn-secondary" onclick="slSallePrincipale(${s.id})" style="width:auto;padding:6px 10px;font-size:12px;">★ Principale</button>`}
       <button class="btn-secondary" onclick="slRenommerSalle(${s.id})" aria-label="Renommer" style="width:auto;padding:6px 10px;font-size:12px;">✏️</button></div>`).join('');
-  return `<div id="app"><div class="page">
+  return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slOuvrirHisto()" style="width:auto;padding:8px 12px;">←</button>
-      <div style="flex:1;font-size:17px;font-weight:700;">Mes salles</div></div>
-    <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Tu t'entraînes dans plusieurs salles ? Ajoute-les : à chaque séance tu choisis la salle, et les charges des machines et poulies sont gardées salle par salle. Barre, haltères et poids du corps restent communs.</div>
+      <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">Mes salles</div></div>
+    <div class="sp-d" style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Tu t'entraînes dans plusieurs salles ? Ajoute-les : à chaque séance tu choisis la salle, et les charges des machines et poulies sont gardées salle par salle. Barre, haltères et poids du corps restent communs.</div>
     ${_salCache === null ? '<div class="spinner" style="margin:30px auto;"></div>' : lignes}
-    <button class="btn-primary" onclick="slAjouterSalle()" style="width:100%;">➕ Ajouter une salle</button>
-    ${l.length >= 2 ? '<div style="font-size:12px;color:var(--muted);margin-top:10px;">Tes séances notées avant les salles comptent comme faites dans ta salle principale.</div>' : ''}
+    <button class="btn-primary" onclick="slAjouterSalle()" style="width:100%;">+ Ajouter une salle</button>
+    ${l.length >= 2 ? '<div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:10px;">Tes séances notées avant les salles comptent comme faites dans ta salle principale.</div>' : ''}
   </div>${renderNavBar('training')}</div>`;
 }

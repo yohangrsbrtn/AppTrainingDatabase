@@ -420,7 +420,7 @@ async function pcOuvrirCreerEquivalent(exerciceId) {
   _pcEquivCibleId = exerciceId;
   await _pcChargerExercicesLib();
   const overlay = document.createElement('div');
-  overlay.id = 'pcEquivOverlay';
+  overlay.id = 'pcEquivOverlay'; overlay.className = _spFen();
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:flex-end;';
   overlay.innerHTML = `
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
@@ -433,7 +433,7 @@ async function pcOuvrirCreerEquivalent(exerciceId) {
       <div id="pcEquivList" style="flex:1;overflow-y:auto;padding:0 20px 12px;"></div>
       <div style="padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;">
         <button onclick="document.getElementById('pcEquivOverlay').remove()" style="flex:1;padding:12px;background:#2d3142;border:none;border-radius:10px;color:#fff;font-size:14px;cursor:pointer;">Annuler</button>
-        <button onclick="pcCreerEquivalent(null,null)" style="flex:1;padding:12px;background:#378ADD;border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Utiliser ce nom</button>
+        <button class="sp-go" onclick="pcCreerEquivalent(null,null)" style="flex:1;padding:12px;background:#378ADD;border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Utiliser ce nom</button>
       </div>
     </div>`;
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
@@ -449,7 +449,7 @@ function _pcFiltrerEquivLib() {
   if (!list) return;
   const items = !q ? [] : (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)).slice(0, 30);
   list.innerHTML = items.map(e => `
-    <div onclick="pcSelectionnerEquivLib(${e.id}, '${esc(e.nom).replace(/'/g, "\\'")}')" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">
+    <div class="sp-li" onclick="pcSelectionnerEquivLib(${e.id}, '${esc(e.nom).replace(/'/g, "\\'")}')" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">
       ${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}
     </div>`).join('') || (q ? `<div style="padding:12px 0;font-size:12px;color:#5a6172;">Aucun résultat dans la bibliothèque — clique "Utiliser ce nom" pour créer un nom libre.</div>` : '');
 }
@@ -531,9 +531,9 @@ async function pcOuvrirPickerExo(mode) {
   _pcExoPickerMode = mode;
   await _pcChargerExercicesLib();
   const overlay = document.createElement('div');
-  overlay.id = 'pcExoPickerOverlay';
+  overlay.id = 'pcExoPickerOverlay'; overlay.className = _spFen();
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:flex-end;';
-  const titre = mode.type === 'remplacer' ? '🔁 Remplacer l\'exercice' : '➕ Ajouter un exercice';
+  const titre = mode.type === 'remplacer' ? '🔁 Remplacer l\'exercice' : (_spCl() ? '+ ' : '➕ ') + 'Ajouter un exercice';
   overlay.innerHTML = `
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
       <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:10px auto 0;flex-shrink:0;"></div>
@@ -559,9 +559,9 @@ function _pcFiltrerExoPicker() {
   if (!list) return;
   const items = !q ? [] : (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)).slice(0, 30);
   list.innerHTML = items.map(e => `
-    <div onclick="pcChoisirExoPicker(${e.id}, '${esc(e.nom).replace(/'/g, "\\'")}')" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">
+    <div class="sp-li" onclick="pcChoisirExoPicker(${e.id}, '${esc(e.nom).replace(/'/g, "\\'")}')" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">
       ${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}
-    </div>`).join('') || (q ? `<div onclick="pcChoisirExoPicker(null, null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">➕ Utiliser « ${esc(q)} »</div>` : '');
+    </div>`).join('') || (q ? `<div class="sp-li sp-lib" onclick="pcChoisirExoPicker(null, null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">➕ Utiliser « ${esc(q)} »</div>` : '');
 }
 
 async function pcChoisirExoPicker(exerciceLibId, nom) {
@@ -674,7 +674,7 @@ async function pcDeplacerSeance(blocId, seanceId, direction) {
 
 function pcOuvrirReorganiserSeances() {
   const overlay = document.createElement('div');
-  overlay.id = 'pcReorderSeancesOverlay';
+  overlay.id = 'pcReorderSeancesOverlay'; overlay.className = _spFen();
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:flex-end;';
   overlay.innerHTML = `
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
@@ -682,7 +682,7 @@ function pcOuvrirReorganiserSeances() {
       <div style="padding:14px 20px 4px;font-size:16px;font-weight:700;color:#fff;">↕️ Réorganiser mes séances</div>
       <div id="pcReorderSeancesList" style="flex:1;overflow-y:auto;padding:8px 20px 12px;"></div>
       <div style="padding:12px 20px calc(12px + env(safe-area-inset-bottom));">
-        <button onclick="document.getElementById('pcReorderSeancesOverlay').remove()" style="width:100%;padding:12px;background:#378ADD;border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Terminé</button>
+        <button class="sp-go" onclick="document.getElementById('pcReorderSeancesOverlay').remove()" style="width:100%;padding:12px;background:#378ADD;border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Terminé</button>
       </div>
     </div>`;
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
@@ -697,7 +697,7 @@ function _pcRenderReorderSeancesList() {
   const seances = _pcSeancesForBloc(_pcBlocId);
   list.innerHTML = seances.map((s, i) => `
     <div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #1e2235;">
-      <div style="flex:1;font-size:14px;color:#e8eaf0;">${esc(s.titre)}</div>
+      <div class="sp-tab-e" style="flex:1;font-size:14px;color:#e8eaf0;">${esc(s.titre)}</div>
       <button onclick="pcDeplacerSeanceUI(${s.id},-1)" ${i === 0 ? 'disabled' : ''} style="width:34px;height:34px;border-radius:8px;background:#2d3142;border:none;color:#fff;font-size:15px;cursor:pointer;${i === 0 ? 'opacity:.35;' : ''}">▲</button>
       <button onclick="pcDeplacerSeanceUI(${s.id},1)" ${i === seances.length - 1 ? 'disabled' : ''} style="width:34px;height:34px;border-radius:8px;background:#2d3142;border:none;color:#fff;font-size:15px;cursor:pointer;${i === seances.length - 1 ? 'opacity:.35;' : ''}">▼</button>
     </div>`).join('');
@@ -712,21 +712,21 @@ async function pcDeplacerSeanceUI(seanceId, direction) {
 
 function renderProgrammeClientPage() {
   if (S.page === 'programme-client-loading') {
-    return `<div id="app">${renderHeader('Programme','',false)}<div class="page">${renderSpinner()}</div>${renderNavBar('training')}</div>`;
+    return `<div id="app">${renderHeader('Programme','',false)}<div class="page${_spCl()}">${renderSpinner()}</div>${renderNavBar('training')}</div>`;
   }
   if (_pcClientProgramme === 'error') {
-    return `<div id="app">${renderHeader('Programme','',false)}<div class="page">
+    return `<div id="app">${renderHeader('Programme','',false)}<div class="page${_spCl()}">
       <div class="empty"><div class="empty-text">Erreur de chargement.</div>
       <button class="btn-secondary" style="margin-top:12px;" onclick="loadProgrammeClient()">Réessayer</button></div>
     </div>${renderNavBar('training')}</div>`;
   }
   if (_pcClientProgramme === 'brouillon') {
-    return `<div id="app">${renderHeader('Programme','',false)}<div class="page">
+    return `<div id="app">${renderHeader('Programme','',false)}<div class="page${_spCl()}">
       <div class="empty"><div class="empty-text">🛠️ Ton coach prépare ton programme, reviens bientôt !</div></div>
     </div>${renderNavBar('training')}</div>`;
   }
   if (!_pcClientProgramme) {
-    return `<div id="app">${renderHeader('Programme','',false)}<div class="page">
+    return `<div id="app">${renderHeader('Programme','',false)}<div class="page${_spCl()}">
       <div class="empty"><div class="empty-text">Aucun programme assigné pour l'instant.</div></div>
     </div>${renderNavBar('training')}</div>`;
   }
@@ -742,11 +742,11 @@ function _renderPcObjectifsBand() {
   if (o.seances_cible) items.push({ v: o.seances_cible, l: 'séances/sem' });
   if (o.steps_cible) items.push({ v: (o.steps_cible >= 1000 ? Math.round(o.steps_cible/100)/10 + 'k' : o.steps_cible), l: 'pas/jour' });
   if (!items.length && !o.cardio_consigne) return '';
-  return `<div class="card" style="padding:12px 8px;margin-bottom:12px;">
+  return `<div class="card sp-obj" style="padding:12px 8px;margin-bottom:12px;">
     ${items.length ? `<div style="display:flex;justify-content:space-around;">
-      ${items.map(it => `<div style="text-align:center;"><div style="font-size:16px;font-weight:700;color:var(--accent);">${it.v}</div><div style="font-size:10px;color:#8892a4;text-transform:uppercase;letter-spacing:.5px;margin-top:2px;">${it.l}</div></div>`).join('')}
+      ${items.map(it => `<div style="text-align:center;"><div class="sp-obj-v" style="font-size:16px;font-weight:700;color:var(--accent);">${it.v}</div><div class="sp-obj-l" style="font-size:10px;color:#8892a4;text-transform:uppercase;letter-spacing:.5px;margin-top:2px;">${it.l}</div></div>`).join('')}
     </div>` : ''}
-    ${o.cardio_consigne ? `<div style="text-align:center;font-size:12px;color:#8892a4;${items.length?'margin-top:8px;padding-top:8px;border-top:1px solid var(--border);':''}">🏃 ${esc(o.cardio_consigne)}</div>` : ''}
+    ${o.cardio_consigne ? `<div class="sp-obj-c" style="text-align:center;font-size:12px;color:#8892a4;${items.length?'margin-top:8px;padding-top:8px;border-top:1px solid var(--border);':''}">🏃 ${esc(o.cardio_consigne)}</div>` : ''}
   </div>`;
 }
 
@@ -772,7 +772,7 @@ function renderPcSelectorPage() {
       const isActif    = b.id === blocActifId;
       const color      = PC_BLOC_COLOR[b.type] || '#666';
       const label      = _pcBlocLabel(b);
-      return `<button onclick="pcChangerBloc(${b.id})" style="
+      return `<button onclick="pcChangerBloc(${b.id})" class="sp-pil${isSelected ? ' on' : ''}" style="--c:${color};
         padding:8px 16px;border-radius:20px;cursor:pointer;font-size:13px;font-weight:${isSelected?'700':'500'};
         border:2px solid ${isSelected ? color : 'var(--border)'};
         background:${isSelected ? color + '22' : 'transparent'};
@@ -801,11 +801,11 @@ function renderPcSelectorPage() {
 
   return `<div id="app">
     ${renderHeader('Programme', '', false)}
-    <div class="page">
+    <div class="page${_spCl()}">
       ${_renderPcObjectifsBand()}
       <div class="card">
         <div class="field-label">PROGRAMME</div>
-        <div style="font-size:15px;font-weight:600;color:var(--accent);padding:6px 0;">${esc(cp.nom)}</div>
+        <div class="sp-prog" style="font-size:15px;font-weight:600;color:var(--accent);padding:6px 0;">${esc(cp.nom)}</div>
       </div>
       ${blocSelectorHtml}
       <div class="card">
@@ -1444,31 +1444,31 @@ function renderPcSuiviPage() {
           const r = (progByExReps[ex.id] || {})[sLoc+offset];
           const rir = (progByExRir[ex.id] || {})[sLoc+offset];
           return `<td style="text-align:center;white-space:nowrap;padding:6px 10px;">
-            <div style="font-size:12.5px;font-weight:700;">${c}kg</div>
-            ${r != null ? `<div style="font-size:10px;color:#8892a4;">${esc(String(r))} reps${rir!=null?' · RIR '+esc(String(rir)):''}</div>` : ''}
+            <div class="sp-tab-n" style="font-size:12.5px;font-weight:700;">${c}kg</div>
+            ${r != null ? `<div class="sp-tab-r" style="font-size:10px;color:#8892a4;">${esc(String(r))} reps${rir!=null?' · RIR '+esc(String(rir)):''}</div>` : ''}
           </td>`;
         }).join('');
         return `<tr>
           <td style="position:sticky;left:0;background:#161923;border-left:3px solid ${color}88;white-space:nowrap;padding:6px 12px 6px 9px;">
-            <div style="font-size:12.5px;font-weight:600;">${esc(ex.nom)}</div>
+            <div class="sp-tab-e" style="font-size:12.5px;font-weight:600;">${esc(ex.nom)}</div>
           </td>
           ${cells}
-          <td style="text-align:center;white-space:nowrap;font-weight:700;font-size:12.5px;color:${deltaColor};padding:6px 10px;">${deltaStr}</td>
+          <td class="sp-tab-d${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}" style="text-align:center;white-space:nowrap;font-weight:700;font-size:12.5px;color:${deltaColor};padding:6px 10px;">${deltaStr}</td>
         </tr>`;
       }).join('');
       return `<tr>
-        <td colspan="${semaines.length + 2}" style="position:sticky;left:0;background:${color}22;border-left:3px solid ${color};padding:6px 12px;">
+        <td class="sp-tab-s" colspan="${semaines.length + 2}" style="position:sticky;left:0;background:${color}22;border-left:3px solid ${color};padding:6px 12px;">
           <span style="font-size:12px;font-weight:600;color:#e8eaf0;">${esc(g.titre)}</span>
         </td>
       </tr>${rows}`;
     }).join('');
     const headCells = semaines.map(s => `<th style="text-align:center;font-size:11px;padding:6px 10px;color:#8892a4;">S${s}</th>`).join('');
     bodyHtml += `<div style="margin-bottom:14px;">
-      <div style="display:flex;align-items:center;gap:6px;padding:6px 2px;">
+      <div class="sp-tab-b" style="display:flex;align-items:center;gap:6px;padding:6px 2px;">
         <div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></div>
         <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:${color};">${esc(label)}</span>
       </div>
-      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;">
+      <div class="sp-tab" style="--c:${color};overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;">
         <table style="border-collapse:separate;border-spacing:0;width:auto;">
           <thead><tr>
             <th style="position:sticky;left:0;background:#161923;text-align:left;font-size:11px;padding:6px 12px 6px 9px;color:#8892a4;">Exercice</th>
@@ -1486,7 +1486,7 @@ function renderPcSuiviPage() {
 
   return `<div id="app">
     ${renderHeader('Suivi des charges', cp.nom || '', false)}
-    <div class="page">
+    <div class="page${_spCl()}">
       <button class="btn-secondary" onclick="pcFermerSuivi()" style="margin-bottom:12px;width:100%;">← Retour</button>
       ${bodyHtml}
     </div>
@@ -1497,10 +1497,10 @@ function renderPcSuiviPage() {
 function pcAfficherNoteCoach(idx) {
   const exo = _pcNotesCoach[idx];
   if (!exo || !exo.note) return;
-  const modal = document.createElement('div');
+  const modal = document.createElement('div'); modal.className = _spFen();
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;';
   modal.innerHTML = `<div style="background:#1a1d29;border-radius:16px;padding:24px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);">
-    <div style="font-size:13px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">💬 Note du coach</div>
+    <div class="sp-note-t" style="font-size:13px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">💬 Note du coach</div>
     <div style="font-size:15px;font-weight:600;margin-bottom:12px;">${esc(exo.nom)}</div>
     <div style="font-size:14px;color:#b4b8c4;line-height:1.6;white-space:pre-wrap;">${esc(exo.note)}</div>
     <button onclick="this.closest('div[style*=fixed]').remove()" style="margin-top:20px;width:100%;padding:12px;background:#2d3142;border:none;border-radius:10px;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;">Fermer</button>
@@ -1566,20 +1566,21 @@ function _pcAfficherReglageChrono() {
   if (!overlay) return;
   const m = Math.floor(_pcTemps / 60), s = _pcTemps % 60;
   overlay.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#1a1d29;color:white;padding:24px 20px;text-align:center;z-index:2000;border-top:2px solid #378ADD;display:block;';
+  overlay.className = _pcAnimExos() ? 'sp-chr' : '';
   overlay.innerHTML = `
-    <div style="font-size:13px;color:#8892a4;margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em;">Temps de repos</div>
+    <div class="sp-t" style="font-size:13px;color:#8892a4;margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em;">Temps de repos</div>
     <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;">
       <button onclick="pcAjusterChrono(-30)" style="padding:8px 12px;border-radius:20px;background:#2d3142;color:#8892a4;border:none;font-size:13px;cursor:pointer;">−30s</button>
       <button onclick="pcAjusterChrono(-15)" style="width:44px;height:44px;border-radius:50%;background:#2d3142;color:white;border:none;font-size:20px;cursor:pointer;">−</button>
-      <div style="font-size:42px;font-weight:700;min-width:120px;">${m}:${s.toString().padStart(2, '0')}</div>
+      <div class="sp-chr-t" style="font-size:42px;font-weight:700;min-width:120px;">${m}:${s.toString().padStart(2, '0')}</div>
       <button onclick="pcAjusterChrono(15)" style="width:44px;height:44px;border-radius:50%;background:#2d3142;color:white;border:none;font-size:20px;cursor:pointer;">+</button>
       <button onclick="pcAjusterChrono(30)" style="padding:8px 12px;border-radius:20px;background:#2d3142;color:#8892a4;border:none;font-size:13px;cursor:pointer;">+30s</button>
     </div>
     <div style="display:flex;gap:8px;justify-content:center;margin-bottom:16px;">
-      ${[60,90,120,180].map(v => `<button onclick="pcSetChrono(${v})" style="padding:6px 10px;border-radius:12px;background:${_pcTemps===v?'#378ADD':'#2d3142'};color:white;border:none;font-size:12px;cursor:pointer;">${v<60?v+'s':Math.floor(v/60)+'min'+(v%60?String(v%60).padStart(2,'0'):'')}</button>`).join('')}
+      ${[60,90,120,180].map(v => `<button class="${_pcTemps===v?'on':''}" onclick="pcSetChrono(${v})" style="padding:6px 10px;border-radius:12px;background:${_pcTemps===v?'#378ADD':'#2d3142'};color:white;border:none;font-size:12px;cursor:pointer;">${v<60?v+'s':Math.floor(v/60)+'min'+(v%60?String(v%60).padStart(2,'0'):'')}</button>`).join('')}
     </div>
     <div style="display:flex;gap:10px;">
-      <button onclick="pcDemarrerChrono()" style="flex:1;padding:14px;background:#378ADD;color:white;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;">▶ Lancer</button>
+      <button class="sp-go" onclick="pcDemarrerChrono()" style="flex:1;padding:14px;background:#378ADD;color:white;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;">▶ Lancer</button>
       <button onclick="pcStopChrono()" style="padding:14px 20px;background:#2d3142;color:white;border:none;border-radius:8px;font-size:16px;cursor:pointer;">✕</button>
     </div>`;
 }
@@ -1593,6 +1594,7 @@ function _pcTickChrono() {
   const restant = Math.max(0, Math.round((_pcEndTime - Date.now()) / 1000));
   const m = Math.floor(restant / 60), s = restant % 60;
   const urgent = restant <= 10 && restant > 0;
+  overlay.className = _pcAnimExos() ? 'sp-chr-on' : '';
   overlay.style.background = urgent ? '#8B1A1A' : '#378ADD';
   overlay.innerHTML = `
     <div style="font-size:56px;font-weight:700;letter-spacing:-1px;">${m}:${s.toString().padStart(2,'0')}</div>
@@ -1753,6 +1755,7 @@ function _pcToastNv(html, long) {
   let box = document.getElementById('pcNvToasts');
   if (!box) { box = document.createElement('div'); box.id = 'pcNvToasts'; box.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:99999;display:flex;flex-direction:column;gap:8px;pointer-events:none;'; document.body.appendChild(box); }
   const t = document.createElement('div');
+  t.className = _pcAnimExos() ? 'sp-toast' : '';
   t.style.cssText = 'background:#161a24;border:1px solid #2a2f3f;border-radius:12px;padding:10px 14px;color:#fff;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.5);transition:opacity .4s;';
   t.innerHTML = html; box.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 450); }, long ? 4500 : 2500);
@@ -1840,7 +1843,7 @@ function _pcFenetreFin(b) {
   return new Promise(resolve => {
     const sansCompter = b.restantes && _pcValideActif() ? b.restantes.filter(r => r.log.valide === false || b.faites).length : 0;
     const overlay = document.createElement('div');
-    overlay.id = 'pcFinOverlay';
+    overlay.id = 'pcFinOverlay'; overlay.className = _spFen();
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;';
     overlay.innerHTML = `
       <div style="background:#151a28;border-radius:18px;width:100%;max-width:420px;max-height:80vh;display:flex;flex-direction:column;padding:18px;box-sizing:border-box;">
@@ -1864,6 +1867,9 @@ function _pcFenetreFin(b) {
 
 // ── Niveaux par exercice (comptes de test) ──
 const _pcAnimExos = () => _pcSuitValidation() && typeof nvAnimSeance === 'function' && typeof nvExosSeance === 'function';
+// ── Style « aplats » (mêmes comptes) : classe des pages, des fenêtres et du chrono. CSS dans index.html (.sp, .sp-fen, .sp-chr) ──
+function _spCl() { return _pcAnimExos() ? ' sp' : ''; }
+function _spFen() { return _pcAnimExos() ? 'sp-fen' : ''; }
 // Exercice auquel appartient la série : nom, séries faites (prévu ou équivalent) et prévues
 function _pcInfoSerie(exId, sem) {
   exId = String(exId);
