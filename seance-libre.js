@@ -62,6 +62,7 @@ function _slNomFinal(d) {
   return _slSansNom(d.nom) ? _slNomAuto(d.exos, _slEditId) : d.nom;
 }
 async function _slPatchNom(sid, nom) {
+  if (!_slSansNom(nom)) await _slDemasquer(nom);
   const r = await fetch(`${SUPABASE_URL}/rest/v1/client_seances_libres?id=eq.${sid}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ nom }) });
   if (!r.ok) throw new Error('séance non mise à jour');
   // Même nom dans l'historique des charges (affichage seulement, sans bloquer)
@@ -407,10 +408,12 @@ async function slOuvrirHisto() {
   const cid = encodeURIComponent(getClient());
   const get = async q => { const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { headers: supaHeaders() }); if (!r.ok) throw new Error('lecture impossible'); return r.json(); };
   try {
-    const [libres, anciennes] = await Promise.all([
+    const [libres, anciennes, masq] = await Promise.all([
       get(`client_seances_libres?client_id=eq.${cid}&order=date.desc,id.desc&limit=300&select=*,client_seances_libres_series(*)`),
-      get(`client_seances_perso?client_id=eq.${cid}&select=id,nom,client_exercices_perso(nom,ordre,client_logs_perso(date,numero_serie,charge,reps,rir,commentaire))`).catch(() => [])
+      get(`client_seances_perso?client_id=eq.${cid}&select=id,nom,client_exercices_perso(nom,ordre,client_logs_perso(date,numero_serie,charge,reps,rir,commentaire))`).catch(() => []),
+      _salAutorise() ? _slLireMasquees().catch(() => null) : null
     ]);
+    if (masq) _slMasquees = masq;
     _slHisto = libres.concat(_slAnciennes(anciennes)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   } catch (e) { _slHisto = _slHisto || []; _slErreur = true; }
   if (S.page === 'seance-libre' && _slSub === 'historique') setPage('seance-libre');
@@ -434,8 +437,86 @@ function _slARefaire() {
     if (_slSansNom(s.nom)) return;
     const k = _slNorm(s.nom); if (parNom[k]) parNom[k].fois++; else parNom[k] = { s, fois: 1 };
   });
-  return Object.values(parNom);
+  return Object.entries(parNom).filter(([k, g]) => !_slMasquee(k, g.s)).map(([, g]) => g);
 }
+// ── Glisser une séance enregistrée → carré « Supprimer » (comptes de test). Retire la carte, jamais l'historique ni les charges. ──
+// client_profils.seances_masquees = { nom normalisé : moment du retrait } ; la carte revient si la séance est refaite après.
+let _slMasquees = {};
+async function _slLireMasquees() {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(getClient())}&select=seances_masquees`, { headers: supaHeaders() });
+  if (!r.ok) throw new Error('lecture impossible');
+  return ((await r.json())[0] || {}).seances_masquees || {};
+}
+function _slMasquee(nom, derniere) {
+  const le = _salAutorise() && Object.prototype.hasOwnProperty.call(_slMasquees, nom) ? _slMasquees[nom] : null;
+  return !!le && new Date(derniere.created_at || derniere.date) <= new Date(le);
+}
+// Séance retirée puis réenregistrée depuis l'historique : la carte revient
+async function _slDemasquer(nom) {
+  const k = _slNorm(nom);
+  if (!_salAutorise() || !Object.prototype.hasOwnProperty.call(_slMasquees, k)) return;
+  const m = Object.assign({}, await _slLireMasquees()); delete m[k];
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(getClient())}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ seances_masquees: m }) });
+  if (!r.ok) throw new Error('séance non réenregistrée');
+  _slMasquees = m;
+}
+async function slRemettreEnregistree(id) {
+  const src = (_slHisto || []).find(x => String(x.id) === String(id)); if (!src) return;
+  try { await _slDemasquer(src.nom); showToast('★ Séance enregistrée', '#1D9E75'); }
+  catch (e) { showToast('Enregistrement impossible, vérifie ta connexion.', '#c0392b'); return; }
+  if (S.page === 'seance-libre' && _slSub === 'historique') setPage('seance-libre');
+}
+async function slRetirerEnregistree(id) {
+  const src = (_slHisto || []).find(x => String(x.id) === String(id)); if (!src) return;
+  if (!confirm('Supprimer « ' + src.nom + ' » de tes séances enregistrées ? Tes séances passées et tes charges restent dans l\'historique.')) { _slGlisserFermer(); return; }
+  try {
+    // Jamais avant l'enregistrement de la dernière séance, même si l'horloge du téléphone retarde
+    const le = new Date(Math.max(Date.now(), +new Date(src.created_at || src.date))).toISOString();
+    const m = Object.assign({}, await _slLireMasquees(), { [_slNorm(src.nom)]: le });
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(getClient())}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ seances_masquees: m }) });
+    if (!r.ok) throw new Error();
+    _slMasquees = m;
+  } catch (e) { showToast('Suppression impossible, vérifie ta connexion.', '#c0392b'); return; }
+  if (S.page === 'seance-libre' && _slSub === 'historique') setPage('seance-libre');
+}
+let _slGl = null, _slGlFin = 0;
+const _slGlisserPos = (w, x, anim) => {
+  const c = w.querySelector('.card'); c.style.transition = anim ? 'transform .2s ease' : 'none'; c.style.transform = x ? `translateX(${x}px)` : '';
+  w.dataset.x = x; w.classList.toggle('sl-gauche', x < 0); w.classList.toggle('sl-droite', x > 0);
+};
+function _slGlisserFermer(sauf) { document.querySelectorAll('.sl-gl').forEach(w => { if (w !== sauf && +w.dataset.x) _slGlisserPos(w, 0, true); }); }
+document.addEventListener('pointerdown', e => {
+  const w = e.target.closest && e.target.closest('.sl-gl');
+  _slGl = null;
+  if (e.target.closest && e.target.closest('.sl-sup')) return;
+  _slGlisserFermer(w);
+  if (w && e.isPrimary && !e.button) _slGl = { w, id: e.pointerId, x: e.clientX, y: e.clientY, dep: +w.dataset.x || 0, h: w.offsetHeight, actif: false };
+});
+document.addEventListener('pointermove', e => {
+  const g = _slGl; if (!g || e.pointerId !== g.id) return;
+  const dx = e.clientX - g.x, dy = e.clientY - g.y;
+  if (!g.actif) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { _slGl = null; return; } // défilement de la page
+    if (Math.abs(dx) < 8) return;
+    g.actif = true; g.w.style.setProperty('--slh', g.h + 'px');
+    try { g.w.setPointerCapture(g.id); } catch (x) {}
+  }
+  const max = g.h + 8; // carré + espace
+  _slGlisserPos(g.w, Math.max(-max, Math.min(max, g.dep + dx)), false);
+});
+const _slGlisserFin = e => {
+  const g = _slGl; if (!g || e.pointerId !== g.id) return;
+  _slGl = null;
+  const x = +g.w.dataset.x || 0, max = g.h + 8;
+  if (!g.actif) { if (g.dep) { _slGlisserPos(g.w, 0, true); _slGlFin = Date.now(); } return; } // carte ouverte touchée : on la referme
+  _slGlFin = Date.now();
+  const ouvre = g.dep ? Math.sign(x) === Math.sign(g.dep) && Math.abs(x) > max * .65 : Math.abs(x) > max * .35;
+  _slGlisserPos(g.w, ouvre ? Math.sign(x) * max : 0, true);
+};
+document.addEventListener('pointerup', _slGlisserFin);
+document.addEventListener('pointercancel', _slGlisserFin);
+// Le doigt qui finit un glissement sur « Refaire » ne doit pas lancer la séance
+document.addEventListener('click', e => { if (Date.now() - _slGlFin < 350 && e.target.closest && e.target.closest('.sl-gl') && !e.target.closest('.sl-sup')) { e.stopPropagation(); e.preventDefault(); } }, true);
 function slToggleHisto(id) { _slOuverte = _slOuverte === id ? null : id; setPage('seance-libre'); }
 function slVoirTout() { _slToutVoir = true; setPage('seance-libre'); }
 // Nouvelle séance du jour pré-remplie avec les exercices, séries, reps et kg d'une séance passée (rien n'est validé)
@@ -481,10 +562,12 @@ function _slRenderHisto() {
   const titre = x => `<div class="sp-h2" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px;">${x}</div>`;
   const refaire = _slARefaire().map(({ s, fois }) => {
     const nb = _slAPlan(s) ? s.plan.length : new Set((s.client_seances_libres_series || []).map(x => x.ordre_exo)).size;
-    return `<div class="card" style="padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">
+    const carte = `<div class="card" style="padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">
       <div style="flex:1;min-width:0;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
       <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${nb} exercice${nb > 1 ? 's' : ''} · faite ${fois} fois · dernière ${s.date.split('-').reverse().join('/')}</div></div>
       <button class="btn-secondary" onclick="slRefaire('${s.id}')" style="width:auto;padding:8px 12px;flex-shrink:0;">🔁 Refaire</button></div>`;
+    const sup = c => `<button class="sl-sup ${c}" onclick="slRetirerEnregistree('${s.id}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Supprimer</button>`;
+    return _salAutorise() ? `<div class="sl-gl">${sup('sl-sg')}${sup('sl-sd')}${carte}</div>` : carte;
   }).join('');
   const liste = (_slToutVoir ? histo : histo.slice(0, 15)).map(s => {
     const ser = s.client_seances_libres_series || [];
@@ -496,13 +579,14 @@ function _slRenderHisto() {
       ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, mac: x.machine_id, l: [] }).l.push(x));
       detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div class="sp-e" style="font-size:13px;font-weight:600;">${esc(e.nom)}${_macTag(e.mac)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
         + (s.commentaire ? `<div style="margin-top:10px;font-size:12px;font-style:italic;">${esc(s.commentaire)}</div>` : '')
+        + (_slSansNom(s.nom) || !_slMasquee(_slNorm(s.nom), s) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slRemettreEnregistree('${s.id}')" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
         + (s.ancienne || !_slSansNom(s.nom) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slGarderHisto(${s.id})" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
         + (s.ancienne ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">✏️ Modifier / ajouter des exercices</button>`)
         + `<button class="btn-primary" onclick="event.stopPropagation();slRefaire('${s.id}')" style="margin-top:8px;">🔁 Refaire cette séance</button>`
         + (s.ancienne ? '' : `<button onclick="event.stopPropagation();slSupprimerHisto(${s.id})" style="margin-top:10px;background:none;border:none;color:#c0392b;font-size:12px;cursor:pointer;">Supprimer</button>`);
     }
     return `<div class="card" style="padding:10px;margin-bottom:8px;cursor:pointer;" onclick="slToggleHisto('${s.id}')">
-      <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:14px;font-weight:600;">${_slSansNom(s.nom) ? '' : '★ '}${esc(s.nom)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:14px;font-weight:600;">${_slSansNom(s.nom) || _slMasquee(_slNorm(s.nom), s) ? '' : '★ '}${esc(s.nom)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
       ${_salActif() && !s.ancienne ? `<div class="sp-d" style="font-size:11.5px;color:var(--muted);margin-top:2px;">📍 ${esc(_salNom(_salDe(s.salle_id)))}</div>` : ''}
       <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${nbExo} exercice${nbExo > 1 ? 's' : ''} · ${ser.length} série${ser.length > 1 ? 's' : ''} · ${Math.round(ton)} kg${s.duree_min ? ' · ' + s.duree_min + ' min' : ''}</div>${detail}</div>`;
   }).join('');

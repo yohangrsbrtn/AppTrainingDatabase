@@ -215,6 +215,12 @@ html[data-theme="light"] .sp { --f:#fafaff; --k:#eff0fa; --l:#dfe1f0; --t:#0c0f1
 html[data-theme="light"] #app:has(> .sp), html[data-theme="light"] #app:has(> .sp) .header { background:#fafaff; }
 .sp, .sp :is(button,input,select,textarea), #app:has(> .sp) .header { font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif; }
 .sp .card { background:var(--k) !important; border:0 !important; border-radius:18px; box-shadow:none !important; padding:16px !important; margin-bottom:12px !important; }
+/* Séances enregistrées : glisser la carte découvre un carré « Supprimer » de même hauteur */
+.sl-gl { position:relative; overflow:hidden; margin-bottom:12px; border-radius:18px; touch-action:pan-y; -webkit-user-select:none; user-select:none; }
+.sp .sl-gl .card { position:relative; margin:0 !important; }
+.sl-sup { position:absolute; top:0; width:var(--slh,80px); height:100%; padding:0; border:0; border-radius:18px; background:#d93a3a; color:#fff; font-size:12px; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; visibility:hidden; cursor:pointer; }
+.sl-sg { left:0; } .sl-sd { right:0; }
+.sl-droite .sl-sg, .sl-gauche .sl-sd { visibility:visible; }
 .sp .sp-nom { font-size:18px !important; font-weight:800 !important; line-height:1.2 !important; }
 .sp .sp-cible { font-size:14px !important; font-weight:700; color:var(--t) !important; margin-top:4px !important; }
 .sp .sp-cible2 { color:var(--m) !important; font-weight:600; margin-top:2px !important; }
@@ -474,7 +480,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=57"></script>
-<script src="seance-libre.js?v=24"></script>
+<script src="seance-libre.js?v=25"></script>
 <script src="roadmap.js?v=6"></script>
 <script src="chat.js?v=23"></script>
 <script>
