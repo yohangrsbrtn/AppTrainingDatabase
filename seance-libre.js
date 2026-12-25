@@ -435,12 +435,14 @@ function _slARefaire() {
   const parNom = {};
   (_slHisto || []).forEach(s => {
     if (_slSansNom(s.nom)) return;
-    const k = _slNorm(s.nom); if (parNom[k]) parNom[k].fois++; else parNom[k] = { s, fois: 1 };
+    const k = _slNorm(s.nom); if (_slMasquee(k, s)) return; // d'avant une suppression : autre séance, même nom
+    if (parNom[k]) parNom[k].fois++; else parNom[k] = { s, fois: 1 };
   });
-  return Object.entries(parNom).filter(([k, g]) => !_slMasquee(k, g.s)).map(([, g]) => g);
+  return Object.values(parNom);
 }
 // ── Glisser une séance enregistrée → carré « Supprimer » (comptes de test). Retire la carte, jamais l'historique ni les charges. ──
-// client_profils.seances_masquees = { nom normalisé : moment du retrait } ; la carte revient si la séance est refaite après.
+// client_profils.seances_masquees = { nom normalisé : moment du retrait } : seules les séances d'avant sont retirées,
+// une nouvelle séance du même nom a sa propre carte, comptée à partir de zéro.
 let _slMasquees = {};
 async function _slLireMasquees() {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(getClient())}&select=seances_masquees`, { headers: supaHeaders() });
@@ -569,6 +571,7 @@ function _slRenderHisto() {
     const sup = c => `<button class="sl-sup ${c}" onclick="slRetirerEnregistree('${s.id}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Supprimer</button>`;
     return _salAutorise() ? `<div class="sl-gl">${sup('sl-sg')}${sup('sl-sd')}${carte}</div>` : carte;
   }).join('');
+  const nomsPris = new Set(_slARefaire().map(g => _slNorm(g.s.nom)));
   const liste = (_slToutVoir ? histo : histo.slice(0, 15)).map(s => {
     const ser = s.client_seances_libres_series || [];
     const ton = ser.reduce((a, x) => a + (x.charge || 0) * (x.reps || 0), 0);
@@ -579,7 +582,7 @@ function _slRenderHisto() {
       ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, mac: x.machine_id, l: [] }).l.push(x));
       detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div class="sp-e" style="font-size:13px;font-weight:600;">${esc(e.nom)}${_macTag(e.mac)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
         + (s.commentaire ? `<div style="margin-top:10px;font-size:12px;font-style:italic;">${esc(s.commentaire)}</div>` : '')
-        + (_slSansNom(s.nom) || !_slMasquee(_slNorm(s.nom), s) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slRemettreEnregistree('${s.id}')" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
+        + (_slSansNom(s.nom) || !_slMasquee(_slNorm(s.nom), s) || (s.ancienne && nomsPris.has(_slNorm(s.nom))) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();${nomsPris.has(_slNorm(s.nom)) ? 'slGarderHisto' : 'slRemettreEnregistree'}('${s.id}')" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
         + (s.ancienne || !_slSansNom(s.nom) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slGarderHisto(${s.id})" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
         + (s.ancienne ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">✏️ Modifier / ajouter des exercices</button>`)
         + `<button class="btn-primary" onclick="event.stopPropagation();slRefaire('${s.id}')" style="margin-top:8px;">🔁 Refaire cette séance</button>`
