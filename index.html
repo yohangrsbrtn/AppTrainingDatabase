@@ -368,6 +368,63 @@ html[data-theme="light"] :is(.sp,.sp-fen) { --mp:#1f5fc4; --mg:#17722f; --ml:#ac
 .sp .empty-text { font-size:16px; font-weight:600; color:var(--m); }
 .sp-fen .sp-qte { background:var(--l) !important; border:0 !important; border-radius:14px !important; }
 .sp-fen .sp-qte input { background:transparent !important; border-radius:0 !important; padding:0 !important; }
+/* Bilan : notes, jours, historique et fenêtres d'envoi (chaque note garde sa couleur, chaque section la sienne) */
+.sp .sp-emo { display:none; }
+.sp .sp-sec { display:flex; align-items:center; gap:11px; font-size:21px; font-weight:800; letter-spacing:0; text-transform:none; color:var(--t) !important; margin:26px 0 12px; }
+.sp .sp-sec::before { content:''; width:38px; height:38px; border-radius:12px; background:var(--ct) var(--ci) center/22px no-repeat; }
+.sp .sp-sec-a { --ct:#1fa35a; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3v7a3 3 0 0 0 3 0V3M8.5 11v10M17 21V3c-3 2-3 6-3 9h3'/%3E%3C/svg%3E"); }
+.sp .sp-sec-s { --ct:#ea7a12; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v16H5zM9 3v4M15 3v4M9 14l2 2 4-4'/%3E%3C/svg%3E"); }
+.sp .card > .sp-n { font-size:18px !important; text-transform:lowercase; }
+.sp .card > .sp-n::first-letter { text-transform:uppercase; }
+.sp .sp-heat div:is([style*="font-size:12px"],[style*="font-size: 12px"]) { font-size:16px !important; font-weight:800 !important; }
+.sp-hi { display:inline-block; width:30px; height:30px; margin-right:10px; vertical-align:middle; border-radius:10px; background:var(--ct) var(--ci) center/18px no-repeat; }
+.sp-hi-d { --ct:#1fa35a; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3v7a3 3 0 0 0 3 0V3M8.5 11v10M17 21V3c-3 2-3 6-3 9h3'/%3E%3C/svg%3E"); }
+.sp-hi-t { --ct:#2f7fe6; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8'/%3E%3C/svg%3E"); }
+.sp-hi-ok { width:64px; height:64px; margin:0 0 14px; border-radius:20px; background-size:36px; --ct:#1fa35a; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.sp .sp-aide { font-size:13px !important; font-weight:600; line-height:1.35; margin:0 0 6px !important; }
+.sp .sp-notes { gap:6px !important; margin:6px 0 !important; }
+.sp .sp-notes button { --n:#ff8a8a; --nf:#4f2a30; --np:#d93a3a; height:46px; padding:0 !important; border:0 !important; border-radius:13px !important; background:var(--nf) !important; color:var(--n) !important; font-size:18px !important; font-weight:800 !important; }
+.sp .sp-notes button:nth-child(2) { --n:#ffb05c; --nf:#4d3620; --np:#dd6f0c; }
+.sp .sp-notes button:nth-child(3) { --n:#f5cf45; --nf:#474021; --np:#e0b100; }
+.sp .sp-notes button:nth-child(4) { --n:#a9dc67; --nf:#374525; --np:#6aa526; }
+.sp .sp-notes button:nth-child(5) { --n:#4fd47a; --nf:#1d4430; --np:#1f8a40; }
+html[data-theme="light"] .sp .sp-notes button { --n:#a92b2b; --nf:#fbdada; }
+html[data-theme="light"] .sp .sp-notes button:nth-child(2) { --n:#984800; --nf:#fde3c8; }
+html[data-theme="light"] .sp .sp-notes button:nth-child(3) { --n:#725700; --nf:#f9edb8; }
+html[data-theme="light"] .sp .sp-notes button:nth-child(4) { --n:#456c10; --nf:#e2f2c8; }
+html[data-theme="light"] .sp .sp-notes button:nth-child(5) { --n:#17722f; --nf:#cdeed6; }
+.sp .sp-notes button.sp-on { background:var(--np) !important; color:#fff !important; }
+.sp .sp-notes button.sp-on:is(:nth-child(3),:nth-child(4)) { color:#1c1a08 !important; }
+.sp .sp-notes:has(.sp-on) button:not(.sp-on) { opacity:.6; }
+.sp .sp-tog { min-width:0; height:46px; padding:0 4px !important; border-radius:13px !important; background:var(--l) !important; color:var(--m) !important; font-size:14px !important; font-weight:700 !important; white-space:nowrap; }
+.sp .sp-tog[data-val="true"] { color:#fff !important; font-weight:800 !important; background:#1f8a40 !important; }
+.sp .sp-tog-training[data-val="true"] { background:#2f74d0 !important; }
+.sp .sp-tog-cardio[data-val="true"] { background:#c65a08 !important; }
+.sp .bilan-textarea { background:var(--l); border:0; border-radius:14px; padding:12px; color:var(--t); }
+.sp .bilan-textarea::placeholder { color:var(--m); opacity:1; }
+.sp input.bilan-input { text-align:center; font-size:18px; font-weight:800; }
+.sp .bilan-banner { background:var(--mpf); color:var(--t); font-size:14px; font-weight:600; line-height:1.4; border-radius:14px; padding:12px 14px; }
+.sp .bilan-banner.sp-ban-w { background:var(--wf) !important; border:0 !important; color:var(--w) !important; font-weight:700 !important; text-align:left; }
+:is(.sp,.sp-fen) { --w:#ffc078; --wf:#4d3620; --rf:#4f2a30; }
+html[data-theme="light"] :is(.sp,.sp-fen) { --w:#8a4200; --wf:#fde3c8; --rf:#fbdada; }
+.sp .sp-envoye { background:var(--ok); color:var(--t); opacity:1; border-radius:18px; padding:16px; font-size:16px; font-weight:800; }
+.sp .sp-bl { background:transparent !important; padding:0 !important; }
+.sp .sp-bl .list-item { background:var(--k); border:0; border-radius:18px; padding:14px; margin-bottom:10px; }
+.sp .sp-bl .list-icon { width:40px; height:40px; flex-shrink:0; font-size:0; border-radius:12px; background:#ea7a12 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v16H5zM9 3v4M15 3v4M9 14l2 2 4-4'/%3E%3C/svg%3E") center/22px no-repeat; }
+.sp .sp-bl .list-title { font-size:16px; font-weight:800; }
+.sp .sp-bl .list-arrow { font-size:22px; font-weight:800; }
+.sp .sp-st { font-size:12.5px !important; font-weight:800 !important; border-radius:9px; padding:5px 9px; color:var(--w) !important; background:var(--wf); }
+.sp .sp-st.ok { color:var(--mg) !important; background:var(--mgf); }
+.sp-fen .sp-ft { font-size:22px !important; font-weight:800 !important; color:var(--t) !important; }
+.sp-fen .sp-fs { font-size:14px !important; font-weight:600; color:var(--m) !important; }
+.sp-fen .sp-stats { background:var(--l) !important; border-radius:16px !important; }
+.sp-fen .sp-stat { border:0 !important; }
+.sp-fen .sp-stat span:first-child { font-weight:600; color:var(--m) !important; }
+.sp-fen .sp-stat span:last-child { font-size:18px !important; font-weight:800 !important; }
+.sp-fen .sp-xp { font-size:13.5px !important; font-weight:600; }
+.sp-fen .sp-xp span:first-child { color:var(--t); }
+.sp-fen .sp-av { background:var(--wf) !important; color:var(--w) !important; border:0 !important; border-radius:14px !important; font-weight:600; line-height:1.4; }
+.sp-fen .sp-av.r { background:var(--rf) !important; color:var(--r) !important; }
 /* Fenêtres et chrono (posés hors de la page) */
 .sp-fen, .sp-chr { --f:#12141c; --k:#1f2330; --l:#323849; --t:#f5f6fb; --m:#a3abbe; --v:#2fb457; --vb:#1f8a40; --ok:#1d4a31; --b:#6fb3ff; --r:#ff8a8a; --text:var(--t); --muted:var(--m); }
 html[data-theme="light"] :is(.sp-fen,.sp-chr) { --f:#fafaff; --k:#eff0fa; --l:#dfe1f0; --t:#0c0f1c; --m:#5c6279; --v:#2fb457; --vb:#1f8a40; --ok:#c4ecd0; --b:#1f5fc4; --r:#b52f2f; }
@@ -476,7 +533,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="auth-jwt.js?v=2"></script>
 <script src="niveaux.js?v=31"></script>
 <script src="anim-niveaux.js?v=5"></script>
-<script src="bilan.js?v=41"></script>
+<script src="bilan.js?v=42"></script>
 <script src="diete.js?v=40"></script>
 <script src="mensurations.js?v=18"></script>
 <script src="recettes.js?v=4"></script>

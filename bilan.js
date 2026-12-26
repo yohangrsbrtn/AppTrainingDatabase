@@ -503,7 +503,7 @@ function noterRepasSupa(repasIdx, field, valeur, groupeId) {
   const palette = _paletteNote(groupeId);
   for (let i = 1; i <= 5; i++) {
     const btn = document.getElementById(groupeId + '_' + i);
-    if (btn) btn.style.cssText = 'flex:1;padding:8px 0;' + _styleNoteBtn(i, nouvelleValeur, palette) + 'border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;';
+    if (btn) { btn.style.cssText = 'flex:1;padding:8px 0;' + _styleNoteBtn(i, nouvelleValeur, palette) + 'border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;'; btn.classList.toggle('sp-on', i === nouvelleValeur); }
   }
   _supaUpdateBilan({ repas_eval: _bilanData.repas.map(r => ({ num: r.num, adhesion: r.adhesion, digestion: r.digestion, appetit: r.appetit })) }).catch(() => {});
 }
@@ -529,16 +529,16 @@ function noterGlobalSupa(field, dbField, valeur, groupeId) {
   const palette = _paletteNote(groupeId);
   for (let i = 1; i <= 5; i++) {
     const btn = document.getElementById(groupeId + '_' + i);
-    if (btn) btn.style.cssText = 'flex:1;padding:8px 0;' + _styleNoteBtn(i, nouvelleValeur, palette) + 'border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;';
+    if (btn) { btn.style.cssText = 'flex:1;padding:8px 0;' + _styleNoteBtn(i, nouvelleValeur, palette) + 'border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;'; btn.classList.toggle('sp-on', i === nouvelleValeur); }
   }
   _supaUpdateBilan({ [dbField]: nouvelleValeur }).catch(() => {});
 }
 
 function _renderNoteGlobaleSupa(field, dbField, groupeId, valActuelle) {
   const palette = _paletteNote(groupeId);
-  let h = `<div style="display:flex;gap:4px;margin:3px 0;">`;
+  let h = `<div class="sp-notes" style="display:flex;gap:4px;margin:3px 0;">`;
   for (let i = 1; i <= 5; i++) {
-    h += `<button id="${groupeId}_${i}" onclick="noterGlobalSupa('${field}','${dbField}',${i},'${groupeId}')"
+    h += `<button id="${groupeId}_${i}" class="${valActuelle === i ? 'sp-on' : ''}" onclick="noterGlobalSupa('${field}','${dbField}',${i},'${groupeId}')"
       style="flex:1;padding:8px 0;${_styleNoteBtn(i, valActuelle, palette)}border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;">${i}</button>`;
   }
   return h + '</div>';
@@ -546,16 +546,22 @@ function _renderNoteGlobaleSupa(field, dbField, groupeId, valActuelle) {
 
 // ── Render ────────────────────────────────────────────────────────────
 
+// Style « aplats » (comptes de test) : classes vides pour les autres comptes, qui gardent l'ancien affichage
+const _bSp    = () => typeof _spCl  === 'function' ? _spCl()  : '';
+const _bSpFen = () => typeof _spFen === 'function' ? _spFen() : '';
+// Nouvelle interface : pas d'emoji. À n'appliquer qu'à nos libellés, jamais à un texte saisi par quelqu'un.
+const _bE = t => _bSp() ? t.replace(/[\u{1F000}-\u{1FAFF}\u231A-\u23FF\u2600-\u2712\u2728-\u27BF]\uFE0F? ?/gu, '') : t;
+
 function renderBilanPage() {
   if (S.page === 'bilan-loading') {
-    return `<div id="app">${renderHeader('Bilan','',false)}<div class="page">${renderSpinner()}</div>${renderNavBar('bilan')}</div>`;
+    return `<div id="app">${renderHeader('Bilan','',false)}<div class="page${_bSp()}">${renderSpinner()}</div>${renderNavBar('bilan')}</div>`;
   }
   if (_bilanMode === 'history-list')   return _renderHistoriqueListSupa();
   if (_bilanMode === 'history-detail') return _renderBilanDetailSupa(_bilanData, true);
   if (_bilanMode === 'previous')       return _renderBilanDetailSupa(_bilanData, false, true);
   if (_bilanMode === 'attente-list')   return _renderBilansEnAttenteListSupa();
   if (_bilanMode === 'attente-detail') return _renderBilanDetailSupa(_bilanData, false, false, true);
-  if (!_bilanData) return `<div id="app">${renderHeader('Bilan','',false)}<div class="page"><div class="empty"><div class="empty-icon">📊</div><div class="empty-text">Aucun bilan disponible</div></div></div>${renderNavBar('bilan')}</div>`;
+  if (!_bilanData) return `<div id="app">${renderHeader('Bilan','',false)}<div class="page${_bSp()}"><div class="empty">${_bSp() ? '' : '<div class="empty-icon">📊</div>'}<div class="empty-text">Aucun bilan disponible</div></div></div>${renderNavBar('bilan')}</div>`;
   return _renderBilanDetailSupa(_bilanData, false, false);
 }
 
@@ -578,18 +584,18 @@ function _renderHistoriqueListSupa() {
     ? `<div class="empty"><div class="empty-text">Aucun bilan pour l'instant.</div></div>`
     : hist.map(b => `
       <div class="list-item" onclick="${b.dejaEnvoye ? `_supaLoadBilanHistoriqueById(${b.id})` : `_ouvrirBilanEnAttente(${b.id})`}">
-        <div class="list-icon">${b.dejaEnvoye ? '📋' : '⏳'}</div>
+        <div class="list-icon">${_bE(b.dejaEnvoye ? '📋' : '⏳')}</div>
         <div class="list-text" style="flex:1;min-width:0;">
           <div class="list-title">${esc(b.semaine || 'Bilan')}</div>
         </div>
-        <span style="font-size:11px;color:${b.dejaEnvoye ? '#1D9E75' : '#f0a500'};font-weight:600;white-space:nowrap;flex-shrink:0;">${b.dejaEnvoye ? '✅ Envoyé' : '⏳ Non envoyé'}</span>
+        <span class="sp-st${b.dejaEnvoye ? ' ok' : ''}" style="font-size:11px;color:${b.dejaEnvoye ? '#1D9E75' : '#f0a500'};font-weight:600;white-space:nowrap;flex-shrink:0;">${_bE(b.dejaEnvoye ? '✅ Envoyé' : '⏳ Non envoyé')}</span>
         <div class="list-arrow">›</div>
       </div>`).join('');
 
   return `<div id="app">
     ${renderHeader('Historique', '', false)}
-    <div class="page">
-      <div class="card">${rows}</div>
+    <div class="page${_bSp()}">
+      <div class="card sp-bl">${rows}</div>
       <button class="btn-secondary" onclick="loadBilan()">← Bilan en cours</button>
     </div>
     ${renderNavBar('bilan')}
@@ -640,18 +646,18 @@ function _renderBilansEnAttenteListSupa() {
     ? `<div class="empty"><div class="empty-text">Aucun bilan en attente.</div></div>`
     : list.map(b => `
       <div class="list-item" onclick="_ouvrirBilanEnAttente(${b.id})">
-        <div class="list-icon">⏳</div>
+        <div class="list-icon">${_bE('⏳')}</div>
         <div class="list-text" style="flex:1;min-width:0;">
           <div class="list-title">${esc(b.semaine || 'Bilan')}</div>
         </div>
-        <span style="font-size:11px;color:#f0a500;font-weight:600;white-space:nowrap;flex-shrink:0;">⏳ Non envoyé</span>
+        <span class="sp-st" style="font-size:11px;color:#f0a500;font-weight:600;white-space:nowrap;flex-shrink:0;">${_bE('⏳ ')}Non envoyé</span>
         <div class="list-arrow">›</div>
       </div>`).join('');
 
   return `<div id="app">
     ${renderHeader('Bilans en attente', '', false)}
-    <div class="page">
-      <div class="card">${rows}</div>
+    <div class="page${_bSp()}">
+      <div class="card sp-bl">${rows}</div>
       <button class="btn-secondary" onclick="loadBilan()">← Bilan en cours</button>
     </div>
     ${renderNavBar('bilan')}
@@ -676,8 +682,8 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
   let html = '';
 
   if (!modeHistorique && !attenteMode && !isSemainePrecedente && _bilanAutresEnAttente > 0) {
-    html += `<div class="bilan-banner" style="background:#3a1f14;color:#ffb17a;border:1px solid #a9642f88;cursor:pointer;font-weight:600;" onclick="chargerBilansEnAttente()">
-      ⚠️ ${_bilanAutresEnAttente > 1 ? `${_bilanAutresEnAttente} anciens bilans n'ont pas été envoyés` : "Un ancien bilan n'a pas été envoyé"} — vérifie avant de resaisir cette semaine →
+    html += `<div class="bilan-banner sp-ban-w" style="background:#3a1f14;color:#ffb17a;border:1px solid #a9642f88;cursor:pointer;font-weight:600;" onclick="chargerBilansEnAttente()">
+      ${_bE('⚠️ ')}${_bilanAutresEnAttente > 1 ? `${_bilanAutresEnAttente} anciens bilans n'ont pas été envoyés` : "Un ancien bilan n'a pas été envoyé"} — vérifie avant de resaisir cette semaine →
     </div>`;
   }
   // Verrouillé dès l'envoi (2026-08-24, revenu sur "toujours modifiable") — un client qui
@@ -696,21 +702,21 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
   } else if (isSemainePrecedente) {
     html += `<button class="btn-secondary" onclick="loadBilan()">← Semaine en cours</button>`;
   } else if (!modeHistorique) {
-    html += `<button class="btn-secondary" onclick="loadHistoriqueBilans()">📅 Historique des bilans</button>`;
+    html += `<button class="btn-secondary" onclick="loadHistoriqueBilans()">${_bE('📅 ')}Historique des bilans</button>`;
   }
 
   // ── Alimentation
-  html += `<div class="section-title" style="color:#378ADD;">🍽️ Alimentation</div>`;
+  html += `<div class="section-title sp-sec sp-sec-a" style="color:#378ADD;"><span class="sp-emo">🍽️ </span>Alimentation</div>`;
   (data.repas || []).forEach((r) => {
     const ri  = r.idx;
     html += `<div class="card">
-      <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Repas N°${r.num}</div>
+      <div class="sp-n" style="font-size:14px;font-weight:600;margin-bottom:12px;">Repas N°${r.num}</div>
       <div class="field-label">ADHÉSION</div>
       ${_renderNotesSupa(ri, 'adhesion', 'r'+ri+'_adh', r.adhesion)}
       <div class="field-label" style="margin-top:8px;">DIGESTION</div>
       ${_renderNotesSupa(ri, 'digestion', 'r'+ri+'_dig', r.digestion)}
       <div class="field-label" style="margin-top:8px;">APPÉTIT</div>
-      <div style="font-size:10px;color:var(--muted);margin:1px 0 4px;">1 = très faim · 5 = repu, difficile de finir l'assiette</div>
+      <div class="sp-aide" style="font-size:10px;color:var(--muted);margin:1px 0 4px;">1 = très faim · 5 = repu, difficile de finir l'assiette</div>
       ${_renderNotesSupa(ri, 'appetit', 'r'+ri+'_app', r.appetit)}
     </div>`;
   });
@@ -722,10 +728,10 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
   </div>`;
 
   // ── Semaine
-  html += `<div class="section-title" style="color:#1D9E75;">📅 Semaine</div>`;
+  html += `<div class="section-title sp-sec sp-sec-s" style="color:#1D9E75;"><span class="sp-emo">📅 </span>Semaine</div>`;
   (_joursOrdreAffichage(data.jours, _bilanJourBilanNom)).forEach(j => {
     html += `<div class="card">
-      <div style="font-size:14px;font-weight:600;margin-bottom:12px;">${j.nom}</div>
+      <div class="sp-n" style="font-size:14px;font-weight:600;margin-bottom:12px;">${j.nom}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
         <div>
           <div class="field-label">POIDS (kg)</div>
@@ -756,13 +762,13 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
 
   html += `<div class="card">
     <div class="field-label">FATIGUE GÉNÉRALE</div>
-    <div style="font-size:10px;color:var(--muted);margin:1px 0 4px;">1 = extrêmement fatigué · 5 = en pleine forme</div>
+    <div class="sp-aide" style="font-size:10px;color:var(--muted);margin:1px 0 4px;">1 = extrêmement fatigué · 5 = en pleine forme</div>
     ${_renderNoteGlobaleSupa('fatigueGenerale', 'fatigue_generale', 'fatigue', data.fatigueGenerale)}
     <textarea class="bilan-textarea" placeholder="Commentaire fatigue..." style="margin-top:6px;"
       onchange="sauverCommentaireBilanSupa('commentaire_fatigue', this.value)"
     >${esc(data.commentaireFatigue)}</textarea>
     <div class="field-label" style="margin-top:14px;">QUALITÉ DU SOMMEIL</div>
-    <div style="font-size:10px;color:var(--muted);margin:1px 0 4px;">1 = sommeil éclaté · 5 = dort comme un bébé</div>
+    <div class="sp-aide" style="font-size:10px;color:var(--muted);margin:1px 0 4px;">1 = sommeil éclaté · 5 = dort comme un bébé</div>
     ${_renderNoteGlobaleSupa('qualiteSommeil', 'qualite_sommeil', 'sommeil', data.qualiteSommeil)}
     <textarea class="bilan-textarea" placeholder="Commentaire sommeil..." style="margin-top:6px;"
       onchange="sauverCommentaireBilanSupa('commentaire_sommeil', this.value)"
@@ -782,7 +788,7 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
 
   // ── Photos (Supabase Storage) — jointes à ce bilan précis
   html += `<div class="card">
-    <div class="field-label">📸 PHOTOS</div>
+    <div class="field-label"><span class="sp-emo">📸 </span>PHOTOS</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;">
       ${_bilanPhotos === null
         ? `<div style="font-size:12px;color:var(--muted);">Chargement…</div>`
@@ -808,9 +814,9 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
     if (_bilanHeatmapMap === null) {
       html += `<div class="card"><div style="font-size:12px;color:var(--muted);">Chargement de ta régularité…</div></div>`;
     } else {
-      html += `<div class="card">
-        ${_heatmapHtml(_bilanHeatmapMap, 'diete', '#1D9E75', '🥗 Régularité diète', 'hmDieteScroll')}
-        ${_heatmapHtml(_bilanHeatmapMap, 'training', '#378ADD', '🏋️ Régularité training', 'hmTrainingScroll')}
+      html += `<div class="card sp-heat">
+        ${_heatmapHtml(_bilanHeatmapMap, 'diete', '#1D9E75', _bSp() ? '<span class="sp-hi sp-hi-d"></span>Régularité diète' : '🥗 Régularité diète', 'hmDieteScroll')}
+        ${_heatmapHtml(_bilanHeatmapMap, 'training', '#378ADD', _bSp() ? '<span class="sp-hi sp-hi-t"></span>Régularité training' : '🏋️ Régularité training', 'hmTrainingScroll')}
       </div>`;
       setTimeout(() => { _heatmapScrollFin('hmDieteScroll'); _heatmapScrollFin('hmTrainingScroll'); }, 50);
     }
@@ -820,20 +826,20 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
   // reste (Historique, Bilans en attente, retour) est de la navigation secondaire, rendue en
   // liens discrets plutôt qu'en gros boutons pleins pour ne pas tous les mettre au même
   // niveau visuel (retour coach 2026-09-23 : "trop gros, trop rond, ça fait grossier").
-  const lienDiscret = (label, onclick) => `<button onclick="${onclick}" style="flex:1;background:transparent;border:1px solid #2d3142;border-radius:10px;padding:9px 4px;font-size:11.5px;font-weight:600;color:#8892a4;cursor:pointer;white-space:nowrap;">${label}</button>`;
+  const lienDiscret = (label, onclick) => `<button class="sp-plat" onclick="${onclick}" style="flex:1;background:transparent;border:1px solid #2d3142;border-radius:10px;padding:9px 4px;font-size:11.5px;font-weight:600;color:#8892a4;cursor:pointer;white-space:nowrap;">${label}</button>`;
   if (modeHistorique) {
-    html += `<div style="display:flex;">${lienDiscret('📅 Historique des bilans', "loadHistoriqueBilans()")}</div>`;
+    html += `<div style="display:flex;">${lienDiscret(_bE('📅 Historique des bilans'), "loadHistoriqueBilans()")}</div>`;
   } else {
     const deja = !!data.dejaEnvoye;
     html += `<button id="btn-envoyer" onclick="_doEnvoyerBilanSupa(this)"
       ${deja ? 'disabled' : ''}
-      class="${deja ? 'btn-disabled' : 'btn-blue'}" style="width:100%;">
-      ${deja ? '✅ Envoyé au coach' : '📤 Envoyer au coach'}
+      class="${deja ? 'btn-disabled sp-envoye' : 'btn-blue sp-go'}" style="width:100%;">
+      ${_bE(deja ? '✅ Envoyé au coach' : '📤 Envoyer au coach')}
     </button>`;
     if (attenteMode) {
       html += `<div style="display:flex;margin-top:8px;">${lienDiscret('← Bilans en attente', 'chargerBilansEnAttente()')}</div>`;
     } else {
-      const liens = [lienDiscret('📅 Historique', 'loadHistoriqueBilans()'), lienDiscret('⏳ En attente', 'chargerBilansEnAttente()')];
+      const liens = [lienDiscret(_bE('📅 Historique'), 'loadHistoriqueBilans()'), lienDiscret(_bE('⏳ En attente'), 'chargerBilansEnAttente()')];
       if (isSemainePrecedente) liens.push(lienDiscret('← Sem. en cours', 'loadBilan()'));
       html += `<div style="display:flex;gap:8px;margin-top:8px;">${liens.join('')}</div>`;
     }
@@ -841,16 +847,16 @@ function _renderBilanDetailSupa(data, modeHistorique, isSemainePrecedente, atten
 
   return `<div id="app">
     ${renderHeader('Bilan', subtitle, false)}
-    <div class="page">${html}</div>
+    <div class="page${_bSp()}">${html}</div>
     ${renderNavBar('bilan')}
   </div>`;
 }
 
 function _renderNotesSupa(repasIdx, field, groupeId, valActuelle) {
   const palette = _paletteNote(groupeId);
-  let h = `<div style="display:flex;gap:4px;margin:3px 0;">`;
+  let h = `<div class="sp-notes" style="display:flex;gap:4px;margin:3px 0;">`;
   for (let i = 1; i <= 5; i++) {
-    h += `<button id="${groupeId}_${i}" onclick="noterRepasSupa(${repasIdx},'${field}',${i},'${groupeId}')"
+    h += `<button id="${groupeId}_${i}" class="${valActuelle === i ? 'sp-on' : ''}" onclick="noterRepasSupa(${repasIdx},'${field}',${i},'${groupeId}')"
       style="flex:1;padding:8px 0;${_styleNoteBtn(i, valActuelle, palette)}border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;">${i}</button>`;
   }
   return h + '</div>';
@@ -858,7 +864,7 @@ function _renderNotesSupa(repasIdx, field, groupeId, valActuelle) {
 
 function _renderToggleSupa(jourIdx, field, elemId, val, label) {
   const on = val === true;
-  return `<button id="${elemId}" data-val="${on}" onclick="toggleJourBilanSupa(${jourIdx},'${field}','${elemId}')"
+  return `<button id="${elemId}" class="sp-tog sp-tog-${field}" data-val="${on}" onclick="toggleJourBilanSupa(${jourIdx},'${field}','${elemId}')"
     style="flex:1;padding:10px 6px;background:${on?'#1D9E75':'#2d3142'};border:none;border-radius:8px;color:#e8eaf0;font-size:12px;font-weight:600;cursor:pointer;">
     ${on?'✓ ':''}${label}</button>`;
 }
@@ -922,12 +928,12 @@ async function _supprimerBilanPhotoClient(photoId, url) {
 // ── Supabase : envoi ──────────────────────────────────────────────────
 
 async function _doEnvoyerBilanSupa(btn) {
-  if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+  if (btn) { btn.disabled = true; btn.textContent = _bE('⏳...'); }
   try {
     await _ouvrirRecapBilanSupa();
-    if (btn) { btn.disabled = false; btn.textContent = '📤 Envoyer au coach'; }
+    if (btn) { btn.disabled = false; btn.textContent = _bE('📤 Envoyer au coach'); }
   } catch(e) {
-    if (btn) { btn.disabled = false; btn.textContent = '📤 Envoyer au coach'; }
+    if (btn) { btn.disabled = false; btn.textContent = _bE('📤 Envoyer au coach'); }
     showToast('Erreur : ' + e.message, '#c0392b');
   }
 }
@@ -983,45 +989,46 @@ async function _ouvrirRecapBilanSupa() {
   const hasNote  = _bilanNotes && Object.values(_bilanNotes).some(v => v > 0);
   const fmtNum   = n => n >= 1000 ? Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : Math.round(n).toString();
   const statRow  = (label, val, color) =>
-    `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #2d3142;"><span style="font-size:14px;color:#8892a4;">${label}</span><span style="font-size:15px;font-weight:700;color:${color};">${val}</span></div>`;
+    `<div class="sp-stat" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #2d3142;"><span style="font-size:14px;color:#8892a4;">${label}</span><span style="font-size:15px;font-weight:700;color:${color};">${val}</span></div>`;
   const dietColor = joursOk >= 6 ? '#1D9E75' : joursOk >= 4 ? '#f0a500' : '#e05555';
   const trainColor = joursTraining >= 3 ? '#1D9E75' : '#f0a500';
   const statsHtml  = (avgSteps > 0 ? statRow('Moyenne steps/jour', fmtNum(avgSteps), '#e8eaf0') : '')
     + statRow('Diète tenue', joursOk + '/7', dietColor)
     + statRow('Séances training', String(joursTraining), trainColor);
   const noteWarn = !hasNote
-    ? `<div style="background:#332200;border:1px solid #f0a500;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#f0c040;text-align:left;">⚠️ Aucune note repas renseignée. Tu as oublié de noter adhésion, digestion et appétit ?</div>`
+    ? `<div class="sp-av" style="background:#332200;border:1px solid #f0a500;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#f0c040;text-align:left;">${_bE('⚠️ ')}Aucune note repas renseignée. Tu as oublié de noter adhésion, digestion et appétit ?</div>`
     : '';
   // Avertir le client AVANT l'envoi s'il est hors délai — avant, seul le
   // coach le découvrait après coup (bonus ponctualité perdu en silence).
   const enRetard = !_bilanEstPonctuel(data.createdAt, new Date().toISOString(), _bilanJourBilanNom);
   const retardWarn = enRetard
-    ? `<div style="background:#3a1414;border:1px solid #e05555;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#ff8a8a;text-align:left;">⏰ Bilan envoyé après le jour assigné (${esc(_bilanJourBilanNom || '')}) — le bonus ponctualité ne sera pas accordé cette semaine.</div>`
+    ? `<div class="sp-av r" style="background:#3a1414;border:1px solid #e05555;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#ff8a8a;text-align:left;">${_bE('⏰ ')}Bilan envoyé après le jour assigné (${esc(_bilanJourBilanNom || '')}) — le bonus ponctualité ne sera pas accordé cette semaine.</div>`
     : '';
   const mensurationWarn = mensurationManquante
-    ? `<div style="background:#332200;border:1px solid #f0a500;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#f0c040;text-align:left;">⚠️ Aucune mensuration remplie à cette date. Renseigne tes mensurations avant d'envoyer ton bilan.</div>`
+    ? `<div class="sp-av" style="background:#332200;border:1px solid #f0a500;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#f0c040;text-align:left;">${_bE('⚠️ ')}Aucune mensuration remplie à cette date. Renseigne tes mensurations avant d'envoyer ton bilan.</div>`
     : '';
   // Bloque l'envoi si la semaine de ce bilan vient tout juste de commencer — voir
   // _bilanEnvoiTropTot (api.js) pour le contexte complet du bug que ça corrige.
   const tropTot = _bilanEnvoiTropTot(data.createdAt, _bilanJourBilanNom);
   const tropTotWarn = tropTot
-    ? `<div style="background:#3a1414;border:1px solid #e05555;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#ff8a8a;text-align:left;">⏳ Ta semaine (${esc(data.semaineLabel||'')}) vient de commencer — attends d'avoir vécu plus de jours avant d'envoyer ce bilan.</div>`
+    ? `<div class="sp-av r" style="background:#3a1414;border:1px solid #e05555;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px;color:#ff8a8a;text-align:left;">${_bE('⏳ ')}Ta semaine (${esc(data.semaineLabel||'')}) vient de commencer — attends d'avoir vécu plus de jours avant d'envoyer ce bilan.</div>`
     : '';
 
   const modal = document.createElement('div');
   modal.id = 'recap-bilan-modal';
+  modal.className = _bSpFen();
   modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:9999;opacity:0;transition:opacity 0.3s;';
   modal.innerHTML = `<div style="background:#1a1d29;border-radius:20px;padding:28px 22px;text-align:center;max-width:320px;width:88%;box-shadow:0 20px 60px rgba(0,0,0,0.5);transform:scale(0.85);transition:transform 0.3s;">
-    <div style="font-size:19px;font-weight:700;color:#e8eaf0;margin-bottom:3px;">Récap de ta semaine</div>
-    <div style="font-size:12px;color:#8892a4;margin-bottom:16px;">${esc(data.semaineLabel || '')}</div>
-    <div style="background:#0f1117;border-radius:12px;padding:4px 14px;margin-bottom:10px;">${statsHtml}</div>
+    <div class="sp-ft" style="font-size:19px;font-weight:700;color:#e8eaf0;margin-bottom:3px;">Récap de ta semaine</div>
+    <div class="sp-fs" style="font-size:12px;color:#8892a4;margin-bottom:16px;">${esc(data.semaineLabel || '')}</div>
+    <div class="sp-stats" style="background:#0f1117;border-radius:12px;padding:4px 14px;margin-bottom:10px;">${statsHtml}</div>
     ${tropTotWarn}
     ${retardWarn}
     ${mensurationWarn}
     ${noteWarn}
     <div style="display:flex;gap:10px;margin-top:16px;">
-      <button onclick="document.getElementById('recap-bilan-modal').remove();" style="flex:1;background:#2d3142;margin:0;padding:12px;font-size:14px;border:none;border-radius:10px;color:#e8eaf0;cursor:pointer;">Modifier</button>
-      ${tropTot ? '' : `<button onclick="_validerEtEnvoyerSupa();document.getElementById('recap-bilan-modal').remove();" style="flex:1;background:linear-gradient(135deg,#1D9E75,#167a5a);margin:0;padding:12px;font-size:14px;font-weight:700;border:none;border-radius:10px;color:#fff;cursor:pointer;">Envoyer au coach ✓</button>`}
+      <button class="sp-act" onclick="document.getElementById('recap-bilan-modal').remove();" style="flex:1;background:#2d3142;margin:0;padding:12px;font-size:14px;border:none;border-radius:10px;color:#e8eaf0;cursor:pointer;">Modifier</button>
+      ${tropTot ? '' : `<button class="sp-go" onclick="_validerEtEnvoyerSupa();document.getElementById('recap-bilan-modal').remove();" style="flex:1;background:linear-gradient(135deg,#1D9E75,#167a5a);margin:0;padding:12px;font-size:14px;font-weight:700;border:none;border-radius:10px;color:#fff;cursor:pointer;">Envoyer au coach ✓</button>`}
     </div>
   </div>`;
   document.body.appendChild(modal);
@@ -1156,21 +1163,22 @@ async function _crediterXpBilanEnvoye(bilanId, jours, clientId, bilanCreatedAt, 
 function _afficherXPValidationSupa(xpGagne, xpDetail) {
   const afficherXp = xpGagne && !(typeof modeSimplifieActif === 'function' && modeSimplifieActif());
   const lignes = afficherXp ? _lignesDetailXp(xpDetail) : [];
-  const detailHtml = lignes.length ? `<div style="text-align:left;background:#12141c;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:11.5px;">
-      ${lignes.map(([label,val]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:#a8b0c8;"><span>${label}</span><span style="color:#1D9E75;font-weight:700;flex-shrink:0;">+${val}</span></div>`).join('')}
+  const detailHtml = lignes.length ? `<div class="sp-stats sp-xp" style="text-align:left;background:#12141c;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:11.5px;">
+      ${lignes.map(([label,val]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:#a8b0c8;"><span>${_bE(label)}</span><span style="color:#1D9E75;font-weight:700;flex-shrink:0;">+${val}</span></div>`).join('')}
     </div>` : '';
   const retardHtml = (afficherXp && xpDetail && xpDetail.ponctuel === false)
-    ? `<div style="font-size:11px;color:#e8a33d;margin-bottom:14px;">⏰ Envoyé après la deadline — bonus ponctualité et série non obtenus cette semaine.</div>` : '';
+    ? `<div style="font-size:11px;color:#e8a33d;margin-bottom:14px;">${_bE('⏰ ')}Envoyé après la deadline — bonus ponctualité et série non obtenus cette semaine.</div>` : '';
   const overlay = document.createElement('div');
+  overlay.className = _bSpFen();
   overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;z-index:9999;opacity:0;transition:opacity 0.3s;';
   overlay.innerHTML = `<div style="background:#1a1d29;border-radius:20px;padding:36px 28px;text-align:center;max-width:300px;width:85%;box-shadow:0 20px 60px rgba(0,0,0,0.5);transform:scale(0.85);transition:transform 0.3s;">
-    <div style="font-size:52px;margin-bottom:10px;">🏆</div>
-    <div style="font-size:22px;font-weight:700;color:#e8eaf0;margin-bottom:4px;">Bilan envoyé !</div>
-    <div style="font-size:13px;color:#8892a4;margin-bottom:${afficherXp ? '4px' : '24px'};">Bravo pour cette semaine !</div>
-    ${afficherXp ? `<div style="font-size:15px;font-weight:700;color:#1D9E75;margin-bottom:14px;">🎉 +${xpGagne} XP</div>` : ''}
+    ${_bSp() ? '<div class="sp-hi sp-hi-ok"></div>' : '<div style="font-size:52px;margin-bottom:10px;">🏆</div>'}
+    <div class="sp-ft" style="font-size:22px;font-weight:700;color:#e8eaf0;margin-bottom:4px;">Bilan envoyé !</div>
+    <div class="sp-fs" style="font-size:13px;color:#8892a4;margin-bottom:${afficherXp ? '4px' : '24px'};">Bravo pour cette semaine !</div>
+    ${afficherXp ? `<div style="font-size:15px;font-weight:700;color:#1D9E75;margin-bottom:14px;">${_bE('🎉 ')}+${xpGagne} XP</div>` : ''}
     ${detailHtml}
     ${retardHtml}
-    <button id="_xpOverlayBtn" style="background:linear-gradient(135deg,#1D9E75,#167a5a);width:100%;margin:0;padding:14px;border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Retour à l'accueil</button>
+    <button id="_xpOverlayBtn" class="sp-go" style="background:linear-gradient(135deg,#1D9E75,#167a5a);width:100%;margin:0;padding:14px;border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Retour à l'accueil</button>
   </div>`;
   document.body.appendChild(overlay);
   document.getElementById('_xpOverlayBtn').addEventListener('click', () => {
