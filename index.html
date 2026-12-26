@@ -483,6 +483,8 @@ html[data-theme="light"] .sp .sp-chrs-r input { color-scheme:light; }
 .sp .sp-tpo-t { line-height:44px; padding-right:6px; font-size:14px; font-weight:800; color:var(--t); }
 .sp .sp-tpo label { display:block; min-width:0; text-align:center; }
 .sp .sp-tpo input { width:100%; height:44px; box-sizing:border-box; padding:0; border:0; border-radius:12px; background:var(--l); color:var(--t); font-size:18px; font-weight:800; text-align:center; font-variant-numeric:tabular-nums; }
+.sp .sp-tpo-x { display:none; grid-column:2 / -1; min-height:44px; border:0; border-radius:12px; background:#4f6ef7; color:#fff; font-size:15px; font-weight:800; cursor:pointer; }
+.sp .sp-tpo.x .sp-tpo-x { display:block; }
 .sp .sp-tpo input::placeholder { color:var(--m); opacity:.6; }
 .sp .sp-tpo input:focus { outline:2px solid #4f6ef7; }
 .sp .sp-tpo small { display:block; margin:3px 0 2px; font-size:11px; font-weight:600; color:var(--m); white-space:nowrap; }
@@ -603,7 +605,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=59"></script>
-<script src="seance-libre.js?v=29"></script>
+<script src="seance-libre.js?v=30"></script>
 <script src="roadmap.js?v=6"></script>
 <script src="chat.js?v=23"></script>
 <script>

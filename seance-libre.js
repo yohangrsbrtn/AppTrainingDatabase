@@ -187,7 +187,7 @@ function _slTmpHtml(ex, i) {
   if (!_salAutorise()) return '';
   if (!ex.tempo && !ex.tpo) return `<button class="sp-tpo-b" onclick="slTempoOuvrir(${i})">+ Tempo</button>`;
   const v = (ex.tempo || '').split('-');
-  return `<div class="sp-tpo" data-tpo="${i}"><span class="sp-tpo-t">Tempo</span>${_slTmpNoms.map((n, k) => `<label><input type="text" inputmode="numeric" maxlength="1" placeholder="0" autocomplete="off" aria-label="${_slTmpAide[k]}" value="${esc(v[k] || '')}" onfocus="this.select()" oninput="slTempo(${i},${k},this)"><small>${n}</small></label>`).join('')}</div>`;
+  return `<div class="sp-tpo" data-tpo="${i}"><span class="sp-tpo-t">Tempo</span>${_slTmpNoms.map((n, k) => `<label><input type="text" inputmode="numeric" maxlength="1" placeholder="0" autocomplete="off" aria-label="${_slTmpAide[k]}" value="${esc(v[k] || '')}" onfocus="this.select();this.closest('.sp-tpo').classList.toggle('x',${k === 2})" onblur="slTempoFin(this)" oninput="slTempo(${i},${k},this)"><small>${n}</small></label>`).join('')}<button class="sp-tpo-x" onmousedown="event.preventDefault()" onclick="slTempoX(${i},this)">X · explosif</button></div>`;
 }
 function slTempoOuvrir(i) {
   const d = _slDraft(); if (!d || !d.exos[i]) return;
@@ -196,12 +196,16 @@ function slTempoOuvrir(i) {
 }
 // Enregistré à chaque chiffre, puis case suivante. Que des zéros ou des cases vides = pas de tempo.
 function slTempo(i, k, el) {
-  el.value = el.value.replace(/\D/g, '').slice(-1);
+  el.value = el.value.toUpperCase().replace(k === 2 ? /[^\dX]/g : /\D/g, '').slice(-1); // X = explosif, montée seulement
   const d = _slDraft(); if (!d || !d.exos[i]) return;
   const cases = [...el.closest('.sp-tpo').querySelectorAll('input')], v = cases.map(c => c.value || '0');
   d.exos[i].tempo = v.some(x => x !== '0') ? v.join('-') : ''; d.exos[i].tpo = true; _slSave(d);
   if (el.value) { if (cases[k + 1]) cases[k + 1].focus(); else el.blur(); }
 }
+// Bouton « X · explosif », visible quand on est sur Montée (le clavier à chiffres n'a pas de lettres)
+function slTempoX(i, b) { const el = b.closest('.sp-tpo').querySelectorAll('input')[2]; el.value = 'X'; slTempo(i, 2, el); }
+// On quitte les cases : le bouton X s'efface, après un délai pour ne pas rater un appui dessus
+function slTempoFin(el) { const z = el.closest('.sp-tpo'); setTimeout(() => { if (!z.contains(document.activeElement)) z.classList.remove('x'); }, 300); }
 // Dernier tempo noté pour cet exercice
 function _slTmpDernier(nom) {
   if (!_salAutorise()) return '';
