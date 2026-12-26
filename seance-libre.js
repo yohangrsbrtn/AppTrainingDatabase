@@ -126,6 +126,18 @@ function _slReposHtml(d) {
   return `<button class="sp-chrs-b repos${Date.now() - t < 1000 ? ' neuf' : ''}" onclick="slReposStop()" aria-label="Repos depuis la dernière série, toucher pour le retirer"><small>Repos</small><span id="slRepos">${_slReposTexte(t)}</span></button>`;
 }
 function slReposStop() { const d = _slDraft(); if (!d) return; d.reposStop = Date.now(); _slSave(d); document.getElementById('slRepos')?.closest('button').remove(); }
+// iPhone, clavier ouvert : l'écran visible glisse à l'intérieur de la page et le « sticky » reste accroché plus haut, hors de vue.
+// On ajoute ce décalage à sa position. Seulement pendant la saisie : iOS peut garder un vieux décalage une fois le clavier fermé.
+function _slChrClavier() {
+  const v = window.visualViewport, a = document.activeElement; if (!v) return;
+  const y = document.getElementById('slChrono') && a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && Math.abs(v.scale - 1) < 0.01 ? Math.max(0, Math.round(v.offsetTop)) + 'px' : '0px';
+  const st = document.documentElement.style; if (st.getPropertyValue('--clav') !== y) st.setProperty('--clav', y);
+}
+if (window.visualViewport) {
+  ['scroll', 'resize'].forEach(e => visualViewport.addEventListener(e, _slChrClavier));
+  window.addEventListener('scroll', _slChrClavier, { passive: true });
+  ['focusin', 'focusout'].forEach(e => document.addEventListener(e, () => setTimeout(_slChrClavier, 0)));
+}
 function _slChrHtml(d) {
   if (_slEditId || !_slDraft() || !(typeof _pcAnimExos === 'function' && _pcAnimExos())) return '';
   if (!_slChrT) _slChrT = setInterval(_slChrTic, 1000);
