@@ -119,7 +119,7 @@ function ouvrirSaisieMensurationSupabase(dateISO) {
 
 function renderMensurationsPage() {
   if (S.page === 'mens-loading') {
-    return `<div id="app">${renderHeader('Mes Mensurations','',false)}<div class="page">${renderSpinner()}</div>${renderNavBar('mensurations')}</div>`;
+    return `<div id="app">${renderHeader('Mes Mensurations','',false)}<div class="page${_spCl()}">${renderSpinner()}</div>${renderNavBar('mensurations')}</div>`;
   }
   if (_mSubPage === 'autres-mens') return renderAutresMens();
   if (_mSubPage === 'saisie-list') return renderSaisieList();
@@ -137,6 +137,7 @@ function _mAfficherDate(dateStr) {
 
 function renderHistorique() {
   const releves = filtrerReleves(_mReleves, _mDateDebut, _mDateFin);
+  if (_pcAnimExos()) return _mHistoriqueSp(releves);
 
   const poidsVals  = releves.map(r => r.poids);
   const tailleVals = releves.map(r => r.taille);
@@ -223,6 +224,55 @@ function renderHistorique() {
   </div>`;
 }
 
+// ── Version « aplats » (comptes de _pcAnimExos) : poids et tour de taille ont chacun leur carte et leur courbe ──
+function _mPoints(releves, k) { return releves.filter(r => { const v = parseFloat(r[k]); return !isNaN(v) && v > 0; }); }
+
+function _mCarteSp(releves, k, titre, unite, cl, couleur) {
+  const pts = _mPoints(releves, k);
+  if (!pts.length) return '';
+  const fin = Number(pts[pts.length - 1][k]), ecart = +(fin - Number(pts[0][k])).toFixed(1);
+  // Le poids reste neutre : monter ou descendre n'est bon ou mauvais que selon l'objectif
+  const sens = k === 'taille' && ecart ? (ecart < 0 ? ' ok' : ' ko') : '';
+  const nb = v => String(v).replace('.', ',');
+  return `<div class="card sp-mc ${cl}">
+    <div class="sp-sec sp-sec-m${cl}">${titre}</div>
+    <div class="sp-mv"><b>${nb(fin)}</b><span>${unite}</span>${pts.length > 1 ? `<i class="${sens}">${ecart > 0 ? '+' : ''}${nb(ecart)} ${unite}</i>` : ''}</div>
+    ${pts.length > 1 ? `<div class="sp-md">depuis le ${_mAfficherDate(pts[0].date)}</div>${_buildMensChart('m_sp_' + k, pts, [k], [couleur], [titre], ' ' + unite, { grand: true })}` : ''}
+  </div>`;
+}
+
+function _mHistoriqueSp(releves) {
+  const cm = [['taille', 'Taille'], ..._M_COLS.map((k, i) => [k, _M_LABELS[i]])];
+  const nb = v => String(v).replace('.', ',');
+  const lignes = releves.slice().reverse().map(r => {
+    const puces = cm.filter(([k]) => r[k]).map(([k, l]) => `<span>${l} <b>${nb(r[k])}</b></span>`).join('');
+    return `<div class="sp-ml">
+      <div class="sp-mt"><div><div class="sp-n">${_mAfficherDate(r.date)}</div>${r.phase ? `<div class="sp-d">${esc(r.phase)}</div>` : ''}</div>${r.poids ? `<div class="sp-mp">${nb(r.poids)} kg</div>` : ''}</div>
+      ${puces ? `<div class="sp-mpu">${puces}</div>` : ''}
+    </div>`;
+  }).join('');
+  const cartes = _mCarteSp(releves, 'poids', 'Poids', 'kg', 'p', 'var(--mp)') + _mCarteSp(releves, 'taille', 'Tour de taille', 'cm', 't', 'var(--ml)');
+  return `<div id="app">
+    ${renderHeader('Mes Mensurations', 'Ma progression', false)}
+    <div class="page sp">
+      <button class="sp-go" onclick="loadSaisieMensurations()" style="width:100%;padding:16px;margin-bottom:10px;">Saisir mes mensurations</button>
+      <div class="sp-mb">
+        <button class="sp-act" onclick="goTo('home')">Accueil</button>
+        <button class="sp-act" onclick="_mSubPage='autres-mens';setPage('mensurations');">Autres mesures</button>
+      </div>
+      <div class="sp-mf">
+        <label><span>Depuis</span><input type="date" id="mensDateDebut" value="${_mDateDebut}" onchange="onMensFiltre()"></label>
+        <label><span>Jusqu'au</span><input type="date" id="mensDateFin" value="${_mDateFin}" onchange="onMensFiltre()"></label>
+      </div>
+      ${_mDateDebut ? `<button class="sp-act" id="btnToutePeriode" onclick="onMensTout()" style="width:100%;margin-bottom:12px;">Toute la période</button>` : ''}
+      ${cartes}
+      <div class="sp-sec sp-sec-mh">Historique</div>
+      ${lignes || '<div class="card sp-d">Aucune donnée sur cette période</div>'}
+    </div>
+    ${renderNavBar('mensurations')}
+  </div>`;
+}
+
 function renderSaisieList() { return renderSaisieListSupabase(); }
 
 function renderSaisieListSupabase() {
@@ -231,22 +281,22 @@ function renderSaisieListSupabase() {
     <div class="list-item" onclick="ouvrirSaisieMensurationSupabase('${r.date}')">
       <div class="list-text">
         <div class="list-title">${_mAfficherDate(r.date)}</div>
-        <div class="list-sub">${r.poids ? r.poids + ' kg' : 'Poids non renseigné'}${r.taille ? ' · ' + r.taille + ' cm' : ''}</div>
+        <div class="list-sub">${(t => _pcAnimExos() ? t.replace(/\./g, ',') : t)((r.poids ? r.poids + ' kg' : 'Poids non renseigné') + (r.taille ? ' · ' + r.taille + ' cm' : ''))}</div>
       </div>
       <div class="list-arrow">›</div>
     </div>`).join('');
 
   return `<div id="app">
     ${renderHeader('Mensurations', 'Saisir', false)}
-    <div class="page">
+    <div class="page${_spCl()}">
       <div class="card">
-        <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Nouvelle saisie</div>
+        <div class="sp-n" style="font-size:14px;font-weight:600;margin-bottom:10px;">Nouvelle saisie</div>
         <input type="date" id="nouvelleDateMens" value="${today}"
           class="bilan-input" style="margin-bottom:10px;font-size:16px;">
-        <button class="btn-blue" onclick="creerSaisieMensurationSupabase()" style="width:100%;">+ Créer cette saisie</button>
+        <button class="btn-blue sp-go" onclick="creerSaisieMensurationSupabase()" style="width:100%;">+ Créer cette saisie</button>
       </div>
-      ${_mReleves.length ? `<div class="section-title" style="color:var(--muted);">Saisies existantes</div><div class="card">${rows}</div>` : ''}
-      <button class="btn-secondary" onclick="loadMensurations()">← Retour</button>
+      ${_mReleves.length ? `<div class="section-title sp-sec sp-sec-mh" style="color:var(--muted);">Saisies existantes</div><div class="card sp-mli">${rows}</div>` : ''}
+      <button class="btn-secondary sp-act" onclick="loadMensurations()">← Retour</button>
     </div>
     ${renderNavBar('mensurations')}
   </div>`;
@@ -271,22 +321,22 @@ function renderSaisieFormSupabase() {
     const val = d[field] !== null && d[field] !== undefined ? d[field] : '';
     const precVal = prec && prec[field] != null ? prec[field] : null;
     return `<div style="margin-bottom:12px;">
-      <div class="field-label">${label} (${unit})</div>
+      ${_pcAnimExos() ? `<div class="sp-n" style="margin-bottom:${unit === 'kg' ? 7 : 1}px;">${label === 'POIDS' ? 'Poids (kg)' : label}</div>${unit === 'kg' ? '' : `<div class="sp-d" style="margin-bottom:7px;">${unit}</div>`}` : `<div class="field-label">${label} (${unit})</div>`}
       <input type="number" inputmode="decimal" step="0.1" value="${val}" placeholder="—"
         class="bilan-input" style="font-size:16px;"
         onchange="sauverMensurationSupa('${field}', parseFloat(this.value)||null)">
-      ${precVal != null ? `<div style="font-size:11px;color:#5a6172;margin-top:3px;">Dernière mesure (${precDateFmt}) : <strong style="color:#8892a4;">${precVal}</strong></div>` : ''}
+      ${precVal != null ? `<div class="sp-mr" style="font-size:11px;color:#5a6172;margin-top:3px;">Dernière mesure (${precDateFmt}) : <strong style="color:#8892a4;">${_pcAnimExos() ? String(precVal).replace('.', ',') : precVal}</strong></div>` : ''}
     </div>`;
   };
 
   return `<div id="app">
     ${renderHeader('Mensurations', _mAfficherDate(d.date), false)}
-    <div class="page">
+    <div class="page${_spCl()}">
       <div class="card">
         ${numInput('POIDS', 'poids', 'kg')}
       </div>
       <div class="card">
-        <div style="font-size:13px;font-weight:600;margin-bottom:10px;color:var(--muted);">Mensurations (cm)</div>
+        <div class="sp-sec sp-sec-mr" style="font-size:13px;font-weight:600;margin-bottom:10px;color:var(--muted);">Mensurations (cm)</div>
         ${numInput('Tour de taille', 'taille', '5cm sous le nombril')}
         ${numInput('Fessiers', 'fessiers', 'au plus gros, décontracté')}
         ${numInput('Cuisses', 'cuisses', '20cm au-dessus de la rotule')}
@@ -296,29 +346,29 @@ function renderSaisieFormSupabase() {
         ${numInput('Bras', 'bras', 'au plus gros, contracté')}
       </div>
       <div class="card">
-        <div class="field-label">💬 NOTE (optionnel)</div>
+        <div class="field-label sp-sec sp-sec-mn">${_pcAnimExos() ? 'Note' : '💬 NOTE (optionnel)'}</div>
         <textarea placeholder="Ajouter une note…"
-          class="bilan-input" style="font-size:16px;min-height:64px;resize:vertical;"
+          class="bilan-input sp-mno" style="font-size:16px;min-height:64px;resize:vertical;"
           onchange="sauverMensurationSupa('commentaire', this.value)">${esc(d.commentaire || '')}</textarea>
       </div>
       ${d.id ? `<div class="card">
-        <div class="field-label">📸 PHOTOS</div>
+        <div class="field-label sp-sec sp-sec-mf">${_pcAnimExos() ? 'Photos' : '📸 PHOTOS'}</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;">
           ${_mPhotos === null
             ? `<div style="font-size:12px;color:var(--muted);">Chargement…</div>`
             : (_mPhotos || []).map(p => `
               <div style="position:relative;width:84px;aspect-ratio:9/16;flex-shrink:0;">
                 <img src="${esc(p.url)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;" onclick="ouvrirImagePleinEcran('${esc(p.url)}')">
-                <button onclick="_supprimerMensPhotoClient(${p.id},'${esc(p.url)}')" title="Supprimer"
+                <button class="sp-mx" onclick="_supprimerMensPhotoClient(${p.id},'${esc(p.url)}')" title="Supprimer"
                   style="position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:#fff;font-size:12px;line-height:1;cursor:pointer;">✕</button>
               </div>`).join('')}
         </div>
-        <label class="btn-secondary" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">
+        <label class="btn-secondary sp-act" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">
           ${_mPhotosUploading ? 'Envoi…' : '+ Ajouter une photo'}
           <input type="file" accept="image/*" multiple style="display:none;" ${_mPhotosUploading ? 'disabled' : ''} onchange="_ajouterMensPhotoClient(event)">
         </label>
-      </div>` : `<div class="card"><div style="font-size:12px;color:var(--muted);">Enregistre au moins une valeur ci-dessus pour pouvoir ajouter des photos à cette date.</div></div>`}
-      <button class="btn-secondary" onclick="loadSaisieMensurationsSupabase()">← Toutes les saisies</button>
+      </div>` : `<div class="card"><div class="sp-d" style="font-size:12px;color:var(--muted);">Enregistre au moins une valeur ci-dessus pour pouvoir ajouter des photos à cette date.</div></div>`}
+      <button class="btn-secondary sp-act" onclick="loadSaisieMensurationsSupabase()">← Toutes les saisies</button>
     </div>
     ${renderNavBar('mensurations')}
   </div>`;
@@ -517,6 +567,7 @@ function isoDate(d) {
 // déjà keys/colors/labels en tableaux).
 function _renderMensChart2Section(releves) {
   const actives = _M_COLS.filter(k => _mChart2Keys.has(k));
+  if (_pcAnimExos()) return _mAutresSp(releves, actives[0]);
   const pills = _M_COLS.map((k, i) => `<button onclick="_toggleMChart2('${k}')"
     style="padding:3px 11px;border-radius:99px;border:1px solid ${_mChart2Keys.has(k)?_M_COLORS[i]:'var(--border)'};background:${_mChart2Keys.has(k)?_M_COLORS[i]+'22':'transparent'};color:${_mChart2Keys.has(k)?_M_COLORS[i]:'var(--muted)'};font-size:11px;font-weight:${_mChart2Keys.has(k)?'700':'400'};cursor:pointer;transition:all .15s;">${_M_LABELS[i]}</button>`).join('');
   const colors = actives.map(k => _M_COLORS[_M_COLS.indexOf(k)]);
@@ -532,6 +583,14 @@ function _renderMensChart2Section(releves) {
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">${pills}</div><div id="mensChart2">${chart}</div>
     <div style="font-size:13px;font-weight:600;margin:16px 0 8px;">Historique</div>
     <div id="mensChart2Histo">${_renderMensAutresHistorique(releves, actives)}</div>`;
+}
+
+function _mAutresSp(releves, k) {
+  const i = _M_COLS.indexOf(k), pts = _mPoints(releves, k);
+  const puces = _M_COLS.map((c, j) => `<button class="${c === k ? 'on' : ''}" onclick="_toggleMChart2('${c}')">${_M_LABELS[j]}</button>`).join('');
+  return `<div class="sp-mpi">${puces}</div>
+    ${_mCarteSp(releves, k, _M_LABELS[i], 'cm', 'a', 'var(--mo)') || `<div class="card sp-d">Pas encore de mesure pour ${_M_LABELS[i].toLowerCase()}.</div>`}
+    ${pts.length ? `<div class="sp-sec sp-sec-mh">Historique</div>${pts.slice().reverse().map(r => `<div class="sp-ml sp-mt"><div class="sp-n">${_mAfficherDate(r.date)}</div><div class="sp-mp a">${String(r[k]).replace('.', ',')} cm</div></div>`).join('')}` : ''}`;
 }
 
 function _renderMensAutresHistorique(releves, actives) {
@@ -576,9 +635,9 @@ function renderAutresMens() {
   }
   return `<div id="app">
     ${renderHeader('Autres mensurations', 'Mensurations', false)}
-    <div class="page">
-      <button onclick="_mSubPage='historique';setPage('mensurations');" style="width:100%;background:#2d3142;color:#e8eaf0;border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px;">← Retour</button>
-      <div class="card" id="mensChart2Wrap">${_renderMensChart2Section(_mReleves)}</div>
+    <div class="page${_spCl()}">
+      <button class="sp-act" onclick="_mSubPage='historique';setPage('mensurations');" style="width:100%;background:#2d3142;color:#e8eaf0;border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px;">← Retour</button>
+      <div class="${_pcAnimExos() ? '' : 'card'}" id="mensChart2Wrap">${_renderMensChart2Section(_mReleves)}</div>
     </div>
     ${renderNavBar('mensurations')}
   </div>`;
@@ -592,7 +651,8 @@ function _toggleMChart2(key) {
 
 function _buildMensChart(id, rows, keys, colors, labels, unit, opts) {
   opts = opts || {};
-  const W=560,H=180,PL=44,PR=14,PT=16,PB=34,cw=W-PL-PR,ch=H-PT-PB;
+  // opts.grand : dessiné à la taille réelle d'un téléphone (textes lisibles, trait épais)
+  const [W,H,PL,PR,PT,PB]=opts.grand?[320,176,40,12,10,28]:[560,180,44,14,16,34], cw=W-PL-PR,ch=H-PT-PB;
   const allVals=keys.flatMap(k=>rows.map(r=>parseFloat(r[k])).filter(v=>!isNaN(v)&&v>0));
   if(allVals.length<2) return '';
   const rng=Math.max(...allVals)-Math.min(...allVals), pad=rng<2?1:Math.ceil(rng*0.1);
@@ -601,7 +661,7 @@ function _buildMensChart(id, rows, keys, colors, labels, unit, opts) {
   const xS=i=>+(PL+(i/(n-1||1))*cw).toFixed(2);
   const yS=v=>+(PT+ch-((v-yMin)/((yMax-yMin)||1))*ch).toFixed(2);
   const xs=rows.map((_,i)=>xS(i));
-  const axisFS = opts.bigText ? 12 : 9;
+  const axisFS = opts.grand ? 12.5 : opts.bigText ? 12 : 9;
   window._mensCharts[id]={rows,keys,colors,labels,xs,W,H,PL,PT,ch,unit:unit||''};
   const defs=keys.map((k,ki)=>`<linearGradient id="${id}_g${ki}" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0%" stop-color="${colors[ki]}" stop-opacity="0.18"/>
@@ -609,9 +669,9 @@ function _buildMensChart(id, rows, keys, colors, labels, unit, opts) {
   </linearGradient>`).join('');
   const yGrid=[0.25,0.5,0.75].map(f=>{const v=yMin+f*(yMax-yMin);
     return `<line x1="${PL}" y1="${yS(v)}" x2="${PL+cw}" y2="${yS(v)}" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="3 3"/>
-      <text x="${PL-5}" y="${+(yS(v)+3.5).toFixed(1)}" text-anchor="end" font-size="${axisFS}" fill="var(--muted)">${Math.round(v)}</text>`;
+      <text x="${PL-5}" y="${+(yS(v)+3.5).toFixed(1)}" text-anchor="end" font-size="${axisFS}" fill="var(--muted)">${opts.grand&&yMax-yMin<12?v.toFixed(1).replace('.',','):Math.round(v)}</text>`;
   }).join('');
-  const maxL=Math.min(6,n), stepL=Math.floor((n-1)/(maxL-1||1));
+  const maxL=Math.min(opts.grand?4:6,n), stepL=Math.floor((n-1)/(maxL-1||1));
   const xLabels=Array.from({length:maxL},(_,i)=>{
     const idx=i===maxL-1?n-1:i*stepL, d=(rows[idx].date||'').split('-');
     return `<text x="${xs[idx]}" y="${H-4}" text-anchor="middle" font-size="${axisFS}" fill="var(--muted)">${d.length===3?d[2]+'/'+d[1]:''}</text>`;
@@ -623,10 +683,10 @@ function _buildMensChart(id, rows, keys, colors, labels, unit, opts) {
   }).join('');
   const lines=keys.map((k,ki)=>{
     const pts=rows.map((r,i)=>{const v=parseFloat(r[k]);return isNaN(v)||v<=0?null:xs[i]+','+yS(v);}).filter(Boolean);
-    return pts.length>=2?`<polyline points="${pts.join(' ')}" fill="none" stroke="${colors[ki]}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>`:'';
+    return pts.length>=2?`<polyline points="${pts.join(' ')}" fill="none" stroke="${colors[ki]}" stroke-width="${opts.grand?3:1.1}" stroke-linejoin="round" stroke-linecap="round"/>`:'';
   }).join('');
   const dots=keys.map((k,ki)=>rows.map((r,i)=>{const v=parseFloat(r[k]);
-    return isNaN(v)||v<=0?'':`<circle id="${id}_d${ki}_${i}" cx="${xs[i]}" cy="${yS(v)}" r="1.8" fill="${colors[ki]}" stroke="var(--bg2)" stroke-width="1.2"/>`;
+    return isNaN(v)||v<=0?'':`<circle id="${id}_d${ki}_${i}" cx="${xs[i]}" cy="${yS(v)}" r="${opts.grand?(n>16?0:4):1.8}" fill="${colors[ki]}" stroke="var(--bg2)" stroke-width="1.2"/>`;
   }).join('')).join('');
   // Étiquette de valeur au dernier point de chaque courbe — pour une carte non-interactive
   // (opts.noHover, ex: brique accueil dont le tap ouvre déjà la page Mensurations, le survol
@@ -668,7 +728,7 @@ function _buildMensChart(id, rows, keys, colors, labels, unit, opts) {
   const legend=`<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px;margin-bottom:4px;">
     ${keys.map((k,i)=>`<span><span style="color:${colors[i]};margin-right:3px;">●</span>${labels[i]}</span>`).join('')}
   </div>`;
-  return `<div style="position:relative;">${tip}<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block;overflow:visible;" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs>${axes}${yGrid}${xLabels}${areas}${lines}${dots}${endLabels}${vline}${ov}</svg></div>${legend}`;
+  return `<div style="position:relative;">${tip}<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block;overflow:visible;" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs>${axes}${yGrid}${xLabels}${areas}${lines}${dots}${endLabels}${vline}${ov}</svg></div>${opts.grand?'':legend}`;
 }
 
 function _mensHover(evt, cid) {
