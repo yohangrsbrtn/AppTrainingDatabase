@@ -477,6 +477,15 @@ html:not([data-theme="light"]) .sp .sp-mf input, html:not([data-theme="light"]) 
 .sp-chrs-r { display:flex; align-items:center; gap:10px; padding:8px 14px; border-radius:16px; background:var(--f); color:var(--t); font-size:14px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.35); }
 .sp .sp-chrs-r input { font-size:16px; padding:8px 10px; border:0; border-radius:10px; background:var(--k); color:var(--t); color-scheme:dark; }
 html[data-theme="light"] .sp .sp-chrs-r input { color-scheme:light; }
+/* Tempo de l'exercice */
+.sp .sp-tpo-b { display:inline-flex; align-items:center; min-height:40px; margin-top:6px; padding:0 14px; border:0; border-radius:12px; background:var(--l); color:var(--m); font-size:14px; font-weight:700; cursor:pointer; }
+.sp .sp-tpo { display:grid; grid-template-columns:auto repeat(4,1fr); gap:6px; align-items:start; margin-top:8px; }
+.sp .sp-tpo-t { line-height:44px; padding-right:6px; font-size:14px; font-weight:800; color:var(--t); }
+.sp .sp-tpo label { display:block; min-width:0; text-align:center; }
+.sp .sp-tpo input { width:100%; height:44px; box-sizing:border-box; padding:0; border:0; border-radius:12px; background:var(--l); color:var(--t); font-size:18px; font-weight:800; text-align:center; font-variant-numeric:tabular-nums; }
+.sp .sp-tpo input::placeholder { color:var(--m); opacity:.6; }
+.sp .sp-tpo input:focus { outline:2px solid #4f6ef7; }
+.sp .sp-tpo small { display:block; margin:3px 0 2px; font-size:11px; font-weight:600; color:var(--m); white-space:nowrap; }
 /* Fenêtres et chrono (posés hors de la page) */
 .sp-fen, .sp-chr { --f:#12141c; --k:#1f2330; --l:#323849; --t:#f5f6fb; --m:#a3abbe; --v:#2fb457; --vb:#1f8a40; --ok:#1d4a31; --b:#6fb3ff; --r:#ff8a8a; --text:var(--t); --muted:var(--m); }
 html[data-theme="light"] :is(.sp-fen,.sp-chr) { --f:#fafaff; --k:#eff0fa; --l:#dfe1f0; --t:#0c0f1c; --m:#5c6279; --v:#2fb457; --vb:#1f8a40; --ok:#c4ecd0; --b:#1f5fc4; --r:#b52f2f; }
@@ -594,7 +603,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=59"></script>
-<script src="seance-libre.js?v=28"></script>
+<script src="seance-libre.js?v=29"></script>
 <script src="roadmap.js?v=6"></script>
 <script src="chat.js?v=23"></script>
 <script>
