@@ -469,6 +469,14 @@ html:not([data-theme="light"]) .sp .sp-mf input, html:not([data-theme="light"]) 
 .sp .sp-mr strong { font-weight:800; color:var(--mp) !important; }
 .sp .sp-mno { text-align:left; font-size:16px !important; }
 .sp .sp-mx { width:32px !important; height:32px !important; font-size:15px !important; }
+/* Chrono de séance : reste en haut pendant le défilement */
+.page:has(> .sp-chrs) { overflow:visible; } /* sinon le « sticky » ne tient pas */
+.sp-chrs { position:sticky; top:calc(env(safe-area-inset-top) + 8px); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; margin-bottom:10px; pointer-events:none; }
+.sp-chrs > * { pointer-events:auto; }
+.sp .sp-chrs-b { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 20px; border:0; border-radius:22px; background:#4f6ef7; color:#fff; font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; box-shadow:0 4px 14px rgba(0,0,0,.35); cursor:pointer; }
+.sp-chrs-r { display:flex; align-items:center; gap:10px; padding:8px 14px; border-radius:16px; background:var(--f); color:var(--t); font-size:14px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+.sp .sp-chrs-r input { font-size:16px; padding:8px 10px; border:0; border-radius:10px; background:var(--k); color:var(--t); color-scheme:dark; }
+html[data-theme="light"] .sp .sp-chrs-r input { color-scheme:light; }
 /* Fenêtres et chrono (posés hors de la page) */
 .sp-fen, .sp-chr { --f:#12141c; --k:#1f2330; --l:#323849; --t:#f5f6fb; --m:#a3abbe; --v:#2fb457; --vb:#1f8a40; --ok:#1d4a31; --b:#6fb3ff; --r:#ff8a8a; --text:var(--t); --muted:var(--m); }
 html[data-theme="light"] :is(.sp-fen,.sp-chr) { --f:#fafaff; --k:#eff0fa; --l:#dfe1f0; --t:#0c0f1c; --m:#5c6279; --v:#2fb457; --vb:#1f8a40; --ok:#c4ecd0; --b:#1f5fc4; --r:#b52f2f; }
@@ -586,7 +594,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=59"></script>
-<script src="seance-libre.js?v=27"></script>
+<script src="seance-libre.js?v=28"></script>
 <script src="roadmap.js?v=6"></script>
 <script src="chat.js?v=23"></script>
 <script>
