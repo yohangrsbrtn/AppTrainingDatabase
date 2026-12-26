@@ -111,12 +111,26 @@ function _slChrTic() {
   const el = document.getElementById('slChrono'), d = el && !_slEditId ? _slDraft() : null;
   if (!d) { clearInterval(_slChrT); _slChrT = null; return; }
   el.textContent = _slChrTexte(d);
+  const r = document.getElementById('slRepos'), t = _slReposDe(d);
+  if (r && t) r.textContent = _slReposTexte(t); else if (r) r.closest('button').remove();
 }
+// Repos : temps écoulé depuis la dernière série validée (s.t, gardé dans le brouillon). Décocher la série = retour à la précédente.
+// Toucher = le retirer jusqu'à la prochaine série. Au-delà de 15 min, ce n'est plus du repos : il s'efface.
+function _slReposDe(d) {
+  let t = 0; (d.exos || []).forEach(ex => ex.series.forEach(s => { if (s.ok && s.t > t) t = s.t; }));
+  return t > (d.reposStop || 0) && Date.now() - t < 15 * 60000 ? t : 0;
+}
+function _slReposTexte(t) { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function _slReposHtml(d) {
+  const t = _slReposDe(d); if (!t) return '';
+  return `<button class="sp-chrs-b repos${Date.now() - t < 1000 ? ' neuf' : ''}" onclick="slReposStop()" aria-label="Repos depuis la dernière série, toucher pour le retirer"><small>Repos</small><span id="slRepos">${_slReposTexte(t)}</span></button>`;
+}
+function slReposStop() { const d = _slDraft(); if (!d) return; d.reposStop = Date.now(); _slSave(d); document.getElementById('slRepos')?.closest('button').remove(); }
 function _slChrHtml(d) {
   if (_slEditId || !_slDraft() || !(typeof _pcAnimExos === 'function' && _pcAnimExos())) return '';
   if (!_slChrT) _slChrT = setInterval(_slChrTic, 1000);
   const x = new Date(d.debut || Date.now()), hm = String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0');
-  return `<div class="sp-chrs"><button class="sp-chrs-b" onclick="slChrOuvrir()" aria-expanded="${_slChrOuvert}" aria-label="Durée de la séance, toucher pour corriger l'heure de début">${_icoTrait('chrono')}<span id="slChrono">${_slChrTexte(d)}</span></button>
+  return `<div class="sp-chrs"><div class="sp-chrs-l"><button class="sp-chrs-b" onclick="slChrOuvrir()" aria-expanded="${_slChrOuvert}" aria-label="Durée de la séance, toucher pour corriger l'heure de début">${_icoTrait('chrono')}<span id="slChrono">${_slChrTexte(d)}</span></button>${_slReposHtml(d)}</div>
     ${_slChrOuvert ? `<label class="sp-chrs-r">Commencée à <input type="time" value="${hm}" onchange="slChrDebut(this.value)"></label>` : ''}</div>`;
 }
 function slChrOuvrir() { _slChrOuvert = !_slChrOuvert; setPage('seance-libre'); }
@@ -247,7 +261,7 @@ function slSupprimerExo(i) { if (!confirm('Retirer cet exercice ?')) return; con
 function slValiderSerie(i, j) {
   const d = _slDraft(), s = d.exos[i].series[j];
   if (!s.ok && (!(s.charge > 0) || !(s.reps > 0))) { showToast('Renseigne les reps et les kg avant de valider.', '#f0a500'); return; }
-  s.ok = !s.ok; if (s.ok) d.fin = Date.now(); // heure de la dernière série validée = vraie fin si « Terminer » est oublié
+  s.ok = !s.ok; if (s.ok) d.fin = s.t = Date.now(); // heure de la dernière série validée = vraie fin si « Terminer » est oublié
   _slSave(d); setPage('seance-libre');
   if (s.ok && !_slEditId) {
     if (typeof _pcAnimExos === 'function' && _pcAnimExos()) nvAnimCoche(document.querySelector(`[onclick="slValiderSerie(${i},${j})"]`), d.exos[i].series.every(x => x.ok));
