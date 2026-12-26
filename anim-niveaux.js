@@ -169,7 +169,7 @@ function nvAnimBarre(host, de, vers, opts) {
 function nvAnimRecord(opts) {
   _nvaStyle(); document.querySelectorAll('.nva-toast').forEach(x => x.remove());
   const t = document.createElement('div'); t.className = 'nva-toast'; t.style.setProperty('--c', opts.couleur || '#ffd76a');
-  t.innerHTML = `<div style="display:flex;align-items:center;gap:10px;"><span style="font-size:24px;">🏅</span><div><div style="font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:#ffd76a;">Nouveau record</div><div><b>${_nvEsc(opts.exo)}</b> · ${opts.charge} kg × ${opts.reps}</div>${opts.detail ? `<div style="font-size:11.5px;color:#8892a4;margin-top:1px;">${opts.detail}</div>` : ''}</div></div>`;
+  t.innerHTML = `<div style="display:flex;align-items:center;gap:10px;">${_tuile('<span style="font-size:24px;">🏅</span>', 'medaille', '#f0a500', 36)}<div><div style="font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:#ffd76a;">Nouveau record</div><div><b>${_nvEsc(opts.exo)}</b> · ${opts.charge} kg × ${opts.reps}</div>${opts.detail ? `<div style="font-size:11.5px;color:#8892a4;margin-top:1px;">${opts.detail}</div>` : ''}</div></div>`;
   document.body.appendChild(t); nvHaptic('succes'); setTimeout(() => t.remove(), 3500);
 }
 
@@ -178,7 +178,7 @@ function nvAnimRecap(opts) {
   _nvaStyle();
   const ov = document.createElement('div'); ov.className = 'nva-ov'; ov.style.setProperty('--c', '#ffd76a');
   const lignes = (opts.muscles || []).map((m, i) => `<div class="ligne" style="animation-delay:${0.5 + i * 0.35}s;"><span style="flex:1;">${NV_ZONE_NOM[m.zone] || m.zone}</span><div class="nvr-b" data-i="${i}" style="width:48%;"></div></div>`).join('');
-  const recs = (opts.records || []).map((r, i) => `<div class="ligne" style="animation-delay:${0.5 + ((opts.muscles || []).length + i) * 0.35}s;"><span>🏅</span><span style="flex:1;">${_nvEsc(r.exo)}</span><b>${r.charge} kg × ${r.reps}</b></div>`).join('');
+  const recs = (opts.records || []).map((r, i) => `<div class="ligne" style="animation-delay:${0.5 + ((opts.muscles || []).length + i) * 0.35}s;"><span>${_tuile('🏅', 'medaille', '#f0a500', 26)}</span><span style="flex:1;">${_nvEsc(r.exo)}</span><b>${r.charge} kg × ${r.reps}</b></div>`).join('');
   ov.innerHTML = `<div class="nva-rays"></div><div class="nva-recap"><div style="text-align:center;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#ffd76a;">Séance terminée</div><div style="text-align:center;font-size:20px;font-weight:800;margin-top:4px;">${(opts.muscles || []).length} muscle${(opts.muscles || []).length > 1 ? 's' : ''} en progrès</div>${lignes}${recs ? '<div style="height:1px;background:#232c4a;margin-top:14px;"></div>' + recs : ''}<button class="nva-btn" style="display:block;margin:20px auto 0;animation-delay:${0.8 + ((opts.muscles || []).length + (opts.records || []).length) * 0.35}s;">Fermer</button></div>`;
   document.body.appendChild(ov);
   const fin = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 300); };
@@ -231,7 +231,7 @@ function nvAnimSeance(o) {
 
   function intro() {
     ov.style.setProperty('--c', '#2fb457');
-    scene.innerHTML = `<div class="nva-carte"><div style="font-size:64px;animation:nvaPop .6s cubic-bezier(.2,1.4,.4,1) both;">🏆</div><div class="ex" style="font-size:28px;margin-top:10px;">Séance terminée</div>${o.nom ? `<div class="det">${_nvEsc(o.nom)}</div>` : ''}
+    scene.innerHTML = `<div class="nva-carte"><div style="font-size:64px;animation:nvaPop .6s cubic-bezier(.2,1.4,.4,1) both;">${_tuile('🏆', 'trophee', '#f0a500', 84)}</div><div class="ex" style="font-size:28px;margin-top:10px;">Séance terminée</div>${o.nom ? `<div class="det">${_nvEsc(o.nom)}</div>` : ''}
       <div class="nva-chiffres"><div><b>${exos.length}</b><span>exercice${exos.length > 1 ? 's' : ''}</span></div><div><b data-n="${o.series || 0}">0</b><span>série${o.series > 1 ? 's' : ''}</span></div>${o.volume > 0 ? `<div><b data-n="${Math.round(o.volume)}">0</b><span>kg soulevés</span></div>` : ''}</div></div>`;
     fete('#2fb457', false); nvHaptic('succes');
     scene.querySelectorAll('[data-n]').forEach(b => { const n = +b.dataset.n; for (let k = 1; k <= 18; k++) attendre(() => { b.textContent = Math.round(n * (1 - Math.pow(1 - k / 18, 3))).toLocaleString('fr-FR'); }, 250 + k * 40); });
@@ -241,14 +241,14 @@ function nvAnimSeance(o) {
     const det = [x.nb ? `${x.faites}/${x.nb} séries` : `${x.faites} série${x.faites > 1 ? 's' : ''}`, _nvaPerf(x)].filter(Boolean).join(' · ');
     if (x.vers == null) { // pas de charge ou exercice équivalent : fait, mais sans niveau
       ov.style.setProperty('--c', '#2fb457');
-      scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div style="font-size:74px;margin:24px 0 8px;animation:nvaPop .5s cubic-bezier(.2,1.4,.4,1) both;">✅</div><div class="rg" style="font-size:22px;">Exercice fait</div></div>`;
+      scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div style="font-size:74px;margin:24px 0 8px;animation:nvaPop .5s cubic-bezier(.2,1.4,.4,1) both;">${_tuile('✅', 'coche', '#1fa65a', 84)}</div><div class="rg" style="font-size:22px;">Exercice fait</div></div>`;
       nvHaptic('tick'); attendre(suivant, 1300); return;
     }
     const monte = !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), rang = monte && Math.floor(x.vers) > Math.floor(x.de), dep = x.nouveau ? x.vers : x.de;
     ov.style.setProperty('--c', nvCouleur(dep));
     scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div class="ecu">${nvEcu(dep)}</div><div class="rg">${nvRangComplet(dep)}</div><div class="msg"></div>
       <div class="nva-piste"><i></i></div><div class="sous"><span>${x.vers >= 9 ? 'Rang maximum' : 'Vers ' + nvRangComplet(Math.min(9, (nvPalier(x.vers) + 1) / 3 + 0.001))}</span><b class="pc">${_nvaPct(dep)} %</b></div>
-      ${x.record ? `<div class="nva-puce">🏅 Record battu${x.pct >= 1 ? ' : +' + Math.round(x.pct) + ' %' : ''}</div>` : x.nouveau ? '' : `<div class="det" style="margin-top:14px;">Record à battre : ${_nvaPerf(x.meilleure)}</div>`}</div>`;
+      ${x.record ? `<div class="nva-puce">${_emo('🏅 ','medaille')}Record battu${x.pct >= 1 ? ' : +' + Math.round(x.pct) + ' %' : ''}</div>` : x.nouveau ? '' : `<div class="det" style="margin-top:14px;">Record à battre : ${_nvaPerf(x.meilleure)}</div>`}</div>`;
     const msg = scene.querySelector('.msg'), ecu = scene.querySelector('.ecu'), rg = scene.querySelector('.rg'), piste = scene.querySelector('.nva-piste'), pc = scene.querySelector('.pc');
     if (x.nouveau) { msg.textContent = 'Premier niveau débloqué'; attendre(() => { fete(nvCouleur(x.vers), false); nvHaptic('succes'); }, 150); }
     else nvHaptic('tick');
@@ -269,7 +269,7 @@ function nvAnimSeance(o) {
     const p = ov.querySelector('.passer'); if (p) p.remove();
     const montes = exos.filter(x => x.vers != null && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de)).length, neufs = exos.filter(x => x.nouveau).length, recs = exos.filter(x => x.record).length;
     const res = [montes && `${montes} niveau${montes > 1 ? 'x' : ''} passé${montes > 1 ? 's' : ''}`, neufs && `${neufs} exercice${neufs > 1 ? 's' : ''} débloqué${neufs > 1 ? 's' : ''}`, recs && `${recs} record${recs > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-    const ligne = (nom, vers, plus, i) => `<div class="lg" style="--c:${vers == null ? 'var(--v)' : nvCouleur(vers)};animation-delay:${Math.min(i, 10) * 0.06}s;"><div class="tx"><div class="nm">${nom}</div>${vers == null ? '' : `<div class="nva-piste"><i style="width:${_nvaPct(vers)}%"></i></div>`}<div class="pl">${plus}</div></div><div class="mini" style="text-align:center;font-size:30px;">${vers == null ? '✅' : nvEcu(vers, 0.4 + Math.min(i, 10) * 0.12)}</div></div>`;
+    const ligne = (nom, vers, plus, i) => `<div class="lg" style="--c:${vers == null ? 'var(--v)' : nvCouleur(vers)};animation-delay:${Math.min(i, 10) * 0.06}s;"><div class="tx"><div class="nm">${nom}</div>${vers == null ? '' : `<div class="nva-piste"><i style="width:${_nvaPct(vers)}%"></i></div>`}<div class="pl">${plus}</div></div><div class="mini" style="text-align:center;font-size:30px;">${vers == null ? _tuile('✅', 'coche', '#1fa65a', 38) : nvEcu(vers, 0.4 + Math.min(i, 10) * 0.12)}</div></div>`;
     const plus = x => x.vers == null ? _nvaPerf(x) : nvRangComplet(x.vers) + (x.nouveau ? ' débloqué' : nvPalier(x.vers) > nvPalier(x.de) ? ', avant ' + nvRangComplet(x.de) : x.record ? ', record battu' : '');
     const mus = (o.muscles || []).map((m, i) => ligne(NV_ZONE_NOM[m.zone] || m.zone, m.vers, nvRangComplet(m.vers) + (nvPalier(m.vers) > nvPalier(m.de) ? ', avant ' + nvRangComplet(m.de) : ', en progrès'), exos.length + i)).join('');
     ov.classList.add('recap');
@@ -297,8 +297,8 @@ function nvAnimSerie(x) {
   _nvaStyle(); _nvaSerieT.forEach(clearTimeout); _nvaSerieT = []; document.querySelectorAll('.nva-serie').forEach(e => e.remove());
   const attendre = (f, ms) => { _nvaSerieT.push(setTimeout(f, ms)); }, niv = x.vers != null, dep = x.nouveau ? x.vers : x.de;
   const monte = niv && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), t = document.createElement('div'); t.className = 'nva-serie'; t.style.setProperty('--c', niv ? nvCouleur(dep) : '#34c759');
-  const etat = [x.complet ? '✅ Exercice terminé' : `Série ${x.faites}/${x.nb}`, x.nouveau ? 'niveau débloqué' : x.record ? '🏅 record : ' + _nvaPerf(x) : niv && !x.complet ? 'record : ' + _nvaPerf(x.meilleure) : _nvaPerf(x)].filter(Boolean).join(' · ');
-  t.innerHTML = `<div class="mini" style="text-align:center;font-size:30px;">${niv ? nvEcu(dep) : '✅'}</div><div class="corps"><div class="l1"><span>${_nvEsc(x.nom)}</span><span class="rg">${niv ? nvRangComplet(dep) : ''}</span></div>
+  const etat = [x.complet ? _emo('✅ ') + 'Exercice terminé' : `Série ${x.faites}/${x.nb}`, x.nouveau ? 'niveau débloqué' : x.record ? _emo('🏅 ') + 'record : ' + _nvaPerf(x) : niv && !x.complet ? 'record : ' + _nvaPerf(x.meilleure) : _nvaPerf(x)].filter(Boolean).join(' · ');
+  t.innerHTML = `<div class="mini" style="text-align:center;font-size:30px;">${niv ? nvEcu(dep) : _tuile('✅', 'coche', '#1fa65a', 38)}</div><div class="corps"><div class="l1"><span>${_nvEsc(x.nom)}</span><span class="rg">${niv ? nvRangComplet(dep) : ''}</span></div>
     <div class="nva-piste"><i style="${niv ? '' : `width:${Math.round(x.faites / Math.max(1, x.nb) * 100)}%`}"></i></div><div class="l2">${etat}</div></div>`;
   document.documentElement.appendChild(t); t.onclick = () => t.remove();
   if (niv) attendre(() => _nvaRemplir(t.querySelector('.nva-piste'), dep, x.vers, n => {
@@ -325,8 +325,8 @@ function nvLabOuvrir() {
   ov = document.createElement('div'); ov.id = 'nvLab'; ov.style.cssText = 'position:fixed;inset:0;z-index:9990;background:#0b1020;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px 40px;box-sizing:border-box;color:#e6eaf5;';
   const nivSel = () => _nvLab.rang + (_nvLab.sous - 1) / 3 + 0.01; // dans le palier choisi
   const sel = (id, opts, cur) => `<select id="${id}" style="font-size:16px;padding:9px;background:#161b2e;color:#fff;border:1px solid #2c3a58;border-radius:8px;flex:1;min-width:0;">${opts.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  const btn = (act, t, sub) => `<button data-a="${act}" style="text-align:left;background:#161b2e;color:#e6eaf5;border:1px solid #232c4a;border-radius:12px;padding:12px 14px;font-size:14px;"><b>${t}</b><div style="font-size:11.5px;color:#8892a4;margin-top:2px;">${sub}</div></button>`;
-  ov.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;"><div style="font-size:18px;font-weight:800;">🧪 Labo des animations</div><button id="nvLabX" style="background:none;border:0;color:#8892a4;font-size:26px;">✕</button></div>
+  const btn = (act, t, sub) => `<button data-a="${act}" style="text-align:left;background:#161b2e;color:#e6eaf5;border:1px solid #232c4a;border-radius:12px;padding:12px 14px;font-size:14px;"><b>${_sansEmo(t)}</b><div style="font-size:11.5px;color:#8892a4;margin-top:2px;">${sub}</div></button>`;
+  ov.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;"><div style="font-size:18px;font-weight:800;">${_emo('🧪 ')}Labo des animations</div><button id="nvLabX" style="background:none;border:0;color:#8892a4;font-size:26px;">✕</button></div>
     <div style="font-size:12px;color:#8892a4;margin:4px 0 12px;">Rejoue chaque animation avec le muscle et le rang choisis. Rien n'est enregistré.</div>
     <div style="display:flex;gap:8px;margin-bottom:8px;">${sel('nvLabZ', Object.entries(NV_ZONE_NOM), _nvLab.zone)}</div>
     <div style="display:flex;gap:8px;margin-bottom:14px;">${sel('nvLabR', NV_RANGS.map((r, i) => [i + 1, r]), _nvLab.rang)}${sel('nvLabS', [[1, 'I'], [2, 'II'], [3, 'III']], _nvLab.sous)}</div>

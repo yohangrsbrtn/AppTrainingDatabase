@@ -532,17 +532,17 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="api.js?v=32"></script>
 <script src="auth-jwt.js?v=2"></script>
 <script src="niveaux.js?v=31"></script>
-<script src="anim-niveaux.js?v=5"></script>
+<script src="anim-niveaux.js?v=6"></script>
 <script src="bilan.js?v=42"></script>
-<script src="diete.js?v=40"></script>
+<script src="diete.js?v=41"></script>
 <script src="mensurations.js?v=18"></script>
 <script src="recettes.js?v=4"></script>
 <script src="progression.js?v=20"></script>
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=58"></script>
-<script src="seance-libre.js?v=26"></script>
+<script src="programme-client.js?v=59"></script>
+<script src="seance-libre.js?v=27"></script>
 <script src="roadmap.js?v=6"></script>
 <script src="chat.js?v=23"></script>
 <script>
@@ -1290,7 +1290,7 @@ function _homeV2BilanHtml(d) {
   const deadline = bilan ? new Date(bilan.deadline) : _bilanDeadline(jourBilan, now);
   const joursRestants = Math.ceil((deadline - now) / 86400000);
   let statutTxt, statutColor;
-  if (bilan && bilan.envoye) { statutTxt = 'Envoyé ✅'; statutColor = '#1D9E75'; }
+  if (bilan && bilan.envoye) { statutTxt = 'Envoyé' + _emo(' ✅'); statutColor = '#1D9E75'; }
   else if (joursRestants > 1) { statutTxt = `Dans ${joursRestants} j`; statutColor = '#8892a4'; }
   else if (joursRestants === 1) { statutTxt = 'Demain'; statutColor = '#f59e0b'; }
   else if (joursRestants === 0) { statutTxt = "Aujourd'hui"; statutColor = '#f59e0b'; }
@@ -1504,7 +1504,7 @@ function renderCarteJournee(data) {
         <span style="display:inline-flex;align-items:center;gap:3px;font-size:12px;color:${col(data.cardio)};font-weight:700;">${_iconeCardio(col(data.cardio))}${data.cardio ? '✓' : '—'}</span>
       </div>
     </div>
-    ${!valide ? `<div class="sp-jr-v" style="background:linear-gradient(135deg,#378ADD,#1a5ba0);color:#fff;font-size:12px;font-weight:700;padding:8px 12px;border-radius:8px;white-space:nowrap;flex-shrink:0;">Valider ↗</div>` : ''}
+    ${!valide ? `<div class="sp-jr-v" style="background:linear-gradient(135deg,#378ADD,#1a5ba0);color:#fff;font-size:12px;font-weight:700;padding:8px 12px;border-radius:8px;white-space:nowrap;flex-shrink:0;">Valider${_emo(' ↗')}</div>` : ''}
   </div>`;
 }
 
@@ -1543,7 +1543,7 @@ function renderTop5Home(liste) {
   }).join('');
   return `<div id="top5Home" style="background:#161b2e;border-radius:12px;border:1px solid #1e2235;padding:14px 16px;margin-top:14px;">
     <div class="sp-top-h" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #1e2235;">
-      <span style="font-size:20px;">🏆</span>
+      ${_tuile('<span style="font-size:20px;">🏆</span>', 'trophee', '#f0a500', 34)}
       <div>
         <div class="sp-top-t" style="font-size:14px;font-weight:800;background:linear-gradient(90deg,#fde68a,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">Top 10</div>
         <div class="sp-br-x" style="font-size:10px;color:#555e7a;text-transform:uppercase;letter-spacing:1.5px;">Classement</div>
@@ -1635,7 +1635,7 @@ function renderCarteHeader() {
       ${simplifie ? '' : `<div style="margin-top:10px;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
           <span class="sp-hd-x" style="font-size:12px;color:#8892a4;white-space:nowrap;">${_nvPastille() ? (xpTotal ? xpTotal.toLocaleString('fr') + ' XP' : '—') : 'Niv. ' + niveau}</span>
-          <span class="sp-hd-x" style="font-size:12px;color:${tc.c1};font-weight:600;white-space:nowrap;">${p.niveauMaxAtteint ? '👑 Niveau max' : xpManquant.toLocaleString('fr') + ' XP → Niv. ' + (niveau+1)}</span>
+          <span class="sp-hd-x" style="font-size:12px;color:${tc.c1};font-weight:600;white-space:nowrap;">${p.niveauMaxAtteint ? _emo('👑 ') + 'Niveau max' : xpManquant.toLocaleString('fr') + ' XP → Niv. ' + (niveau+1)}</span>
         </div>
         <div class="sp-bar" style="height:8px;background:#1e2235;border-radius:4px;overflow:hidden;margin-top:6px;">
           <div style="height:8px;border-radius:4px;width:${xpPct}%;background:${tc.bar};transition:width .6s ease;"></div>
@@ -1728,7 +1728,7 @@ function ouvrirNotificationsClient() {
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;max-width:520px;margin:0 auto;max-height:82vh;display:flex;flex-direction:column;">
       <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:10px auto 0;flex-shrink:0;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;flex-shrink:0;">
-        <div style="font-size:17px;font-weight:700;color:#fff;">🔔 Notifications</div>
+        <div style="font-size:17px;font-weight:700;color:#fff;">${_emo('🔔 ')}Notifications</div>
         <button onclick="document.getElementById('notifsClientPanel').remove()" style="width:30px;height:30px;background:#1e2235;border-radius:50%;padding:0;font-size:15px;margin:0;min-width:unset;line-height:30px;color:#8892a4;border:1px solid #2d3142;cursor:pointer;">✕</button>
       </div>
       <div style="flex:1;overflow-y:auto;padding:4px 20px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;">
@@ -1854,7 +1854,7 @@ function renderSettingsProfil() {
   const emailCard = `<div class="stg-card"><div style="padding:14px;">
       ${fieldLabel('mail', 'green', 'Email')}
       <div style="font-size:11px;color:#8892a4;margin:-4px 0 10px;">
-        ${profilData.email_confirme ? '✅ Confirmé — utilisé pour la récupération de mot de passe.' : "Renseigne et confirme ton email pour pouvoir récupérer ton mot de passe en cas d'oubli."}
+        ${profilData.email_confirme ? _emo('✅ ') + 'Confirmé — utilisé pour la récupération de mot de passe.' : "Renseigne et confirme ton email pour pouvoir récupérer ton mot de passe en cas d'oubli."}
       </div>
       <input id="pf-email" type="email" placeholder="ton@email.com" value="${(profilData.email || '').replace(/"/g,'&quot;')}" style="${inputStyle}margin-bottom:12px;">
       <button class="btn-primary" onclick="doSauverEmailProfil()" style="width:100%;padding:10px;font-size:13px;">Enregistrer</button>
@@ -2257,7 +2257,7 @@ async function activerNotifications() {
       body: JSON.stringify({ client_id: S.client, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth })
     });
     if (!res.ok) throw new Error(await res.text());
-    showToast('🔔 Notifications activées', '#1D9E75');
+    showToast(_emo('🔔 ') + 'Notifications activées', '#1D9E75');
     _majStatutPushClient();
     return true;
   } catch(e) {
@@ -2480,7 +2480,7 @@ function ouvrirSettings(tab) {
       ${content}
     </div>
     <div style="padding:8px 20px calc(16px + env(safe-area-inset-bottom));flex-shrink:0;text-align:center;">
-      <button onclick="document.getElementById('settingsPanel').remove();deconnexion()" style="background:transparent;border:none;color:#8a4444;font-size:12px;padding:6px;cursor:pointer;">🚪 Se déconnecter</button>
+      <button onclick="document.getElementById('settingsPanel').remove();deconnexion()" style="background:transparent;border:none;color:#8a4444;font-size:12px;padding:6px;cursor:pointer;">${_emo('🚪 ')}Se déconnecter</button>
     </div>
   </div>`;
   el.onclick = e => { if (e.target === el) el.remove(); };
@@ -2515,8 +2515,8 @@ function renderSettingsGeneral() {
         </div>
       </div>
       <div style="display:flex;gap:8px;padding:0 14px 14px;">
-        ${themeBtn('light', '☀️ Mode clair', clair)}
-        ${themeBtn('dark', '🌙 Mode sombre', !clair)}
+        ${themeBtn('light', _emo('☀️ ') + 'Mode clair', clair)}
+        ${themeBtn('dark', _emo('🌙 ') + 'Mode sombre', !clair)}
       </div>
     </div>`;
 
@@ -2632,7 +2632,7 @@ function ouvrirGererRappels() {
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;max-width:520px;margin:0 auto;max-height:82vh;display:flex;flex-direction:column;">
       <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:10px auto 0;flex-shrink:0;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;flex-shrink:0;">
-        <div style="font-size:17px;font-weight:700;color:#fff;">🔔 Gestion des notifications</div>
+        <div style="font-size:17px;font-weight:700;color:#fff;">${_emo('🔔 ')}Gestion des notifications</div>
         <button onclick="document.getElementById('rappelsPanel').remove()" style="width:30px;height:30px;background:#1e2235;border-radius:50%;padding:0;font-size:15px;margin:0;min-width:unset;line-height:30px;color:#8892a4;border:1px solid #2d3142;cursor:pointer;">✕</button>
       </div>
       <div style="flex:1;overflow-y:auto;padding:4px 20px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;">
@@ -2657,7 +2657,7 @@ function renderSettingsGuide() {
       ${subBtn('application', "L'application", _settingsGuideSub !== 'xp')}
       ${subBtn('xp', 'Système XP', _settingsGuideSub === 'xp')}
     </div>
-    ${_settingsGuideSub === 'xp' ? renderGuideXP() : renderGuideApplication()}`;
+    ${_sansEmo(_settingsGuideSub === 'xp' ? renderGuideXP() : renderGuideApplication())}`;
 }
 
 function _stepItem(num, color, title, sub, accent) {
@@ -2671,7 +2671,7 @@ function _accordionItem(id, icon, title, sub, bodyHtml) {
   const open = _settingsAccordion === id;
   return `<div style="background:#0f1117;border-radius:12px;overflow:hidden;margin-bottom:6px;">
     <div onclick="toggleSettingsAccordion('${id}')" style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;user-select:none;-webkit-user-select:none;">
-      <div style="display:flex;align-items:center;gap:10px;"><span style="font-size:20px;">${icon}</span><div><div style="font-size:14px;font-weight:600;color:#e8eaf0;">${title}</div><div style="font-size:11px;color:#8892a4;margin-top:1px;">${sub}</div></div></div>
+      <div style="display:flex;align-items:center;gap:10px;">${_tuile(`<span style="font-size:20px;">${icon}</span>`, ...({ journee: ['calendrier', '#4f8ef7'], bilan: ['carnet', '#1D9E75'], mensurations: ['regle', '#a78bfa'], titres: ['medaille', '#f0a500'], notifications: ['cloche', '#e0567a'] }[id] || ['carnet', '#4f8ef7']), 34)}<div><div style="font-size:14px;font-weight:600;color:#e8eaf0;">${title}</div><div style="font-size:11px;color:#8892a4;margin-top:1px;">${sub}</div></div></div>
       <span style="color:#555e7a;font-size:11px;transition:transform 0.2s;transform:rotate(${open?'180':'0'}deg);display:inline-block;">▼</span>
     </div>
     ${open ? `<div style="padding:0 16px 16px;">${bodyHtml}</div>` : ''}
@@ -2692,7 +2692,7 @@ function renderGuideApplication() {
       <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:11px;">
         ${_stepItem('1', '#4f8ef7', 'Accueil → carte "Mon Bilan"', "Le bilan de la semaine en cours s'ouvre automatiquement")}
         ${_stepItem('2', '#4f8ef7', 'Remplis chaque jour : poids, eau, pas, diète, training, cardio', 'Sauvegarde automatique à chaque modification')}
-        ${_stepItem('📤', '#378ADD', '"Envoyer au coach" — +50 XP de base', "+20 XP de bonus supplémentaires si envoyé en avance ou le jour J, avant midi. Envoyé après, ton coach reste prévenu mais sans ce bonus.", true)}
+        ${_stepItem(_emo('📤') || '✓', '#378ADD', '"Envoyer au coach" — +50 XP de base', "+20 XP de bonus supplémentaires si envoyé en avance ou le jour J, avant midi. Envoyé après, ton coach reste prévenu mais sans ce bonus.", true)}
       </div>
       ${_calloutBox('#4f8ef7', 'ℹ️ Bon à savoir', "Un bilan envoyé reste modifiable jusqu'à la fin de sa semaine — tu peux continuer à remplir tes journées après l'avoir envoyé.")}
     `)}
@@ -2707,7 +2707,7 @@ function renderGuideApplication() {
       <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:11px;">
         ${_stepItem('1', '#4f8ef7', 'Accumule des XP pour monter de niveau', "Chaque niveau débloque de nouveaux emblèmes et titres exclusifs")}
         ${_stepItem('2', '#4f8ef7', 'Accueil → carte profil (en haut) → Collection', 'Vois tous tes titres débloqués et verrouillés')}
-        ${_stepItem('👑', '#f0a500', "Clique sur un titre débloqué pour l'activer", "Il s'affiche sous ton prénom sur l'accueil et dans le classement", true)}
+        ${_stepItem(_emo('👑') || '✓', '#f0a500', "Clique sur un titre débloqué pour l'activer", "Il s'affiche sous ton prénom sur l'accueil et dans le classement", true)}
       </div>
       ${_calloutBox('#9333ea', '💎 Titres verrouillés (🔒)', 'Ils se débloquent automatiquement en cumulant des pas, en validant des bilans ou des séances, ou en montant de niveau.')}
     `)}
@@ -2762,7 +2762,7 @@ async function envoyerBugReport() {
   if (!desc) return;
   const panel = document.getElementById('settingsPanel');
   const btn = panel?.querySelector('button[onclick="envoyerBugReport()"]');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Envoi...'; }
+  if (btn) { btn.disabled = true; btn.textContent = _emo('⏳ ') + 'Envoi...'; }
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rapports_bugs`, {
       method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }),
@@ -2770,7 +2770,7 @@ async function envoyerBugReport() {
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     if (panel) panel.remove();
-    showToast('✅ Rapport envoyé, ton coach a été prévenu.', '#1D9E75');
+    showToast(_emo('✅ ') + 'Rapport envoyé, ton coach a été prévenu.', '#1D9E75');
   } catch(e) {
     if (btn) { btn.disabled = false; btn.textContent = 'Envoyer le rapport'; }
     showToast('Erreur : ' + e.message, '#c0392b');
@@ -2875,7 +2875,7 @@ function _afficherModalJourneeSupabase() {
         <textarea id="jCommentaire" placeholder="Diète : ...&#10;Entraînement : ...&#10;Ressenti et contexte de la journée..." onchange="sauverCommentaireJournee(this.value)"
           style="width:100%;min-height:80px;padding:12px;background:#0f1117;color:#e8eaf0;border:1px solid #2d3142;border-radius:10px;font-size:16px;box-sizing:border-box;resize:vertical;font-family:inherit;">${esc(d.commentaire||'')}</textarea>
       </div>
-      <button id="btnValiderJournee" class="sp-go" onclick="validerJourneeClient()" style="width:100%;padding:14px;background:linear-gradient(135deg,#1D9E75,#167a5a);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">✅ Valider ma journée</button>
+      <button id="btnValiderJournee" class="sp-go" onclick="validerJourneeClient()" style="width:100%;padding:14px;background:linear-gradient(135deg,#1D9E75,#167a5a);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${_emo('✅ ')}Valider ma journée</button>
       <button onclick="document.getElementById('modalJournee').remove()" style="width:100%;margin-top:8px;padding:12px;background:#2d3142;border:none;border-radius:12px;color:#8892a4;font-size:14px;cursor:pointer;">Fermer</button>
     </div>`;
   document.body.appendChild(modal);
@@ -2949,7 +2949,7 @@ async function validerJourneeClientSupabase() {
     const ok = await _sauverJourneeSupabase('valide', true);
     if (!ok) {
       // _sauverJourneeSupabase a déjà affiché le toast + fermé la modale.
-      if (btn) { btn.disabled = false; btn.style.opacity = '1'; btn.textContent = '✅ Valider ma journée'; }
+      if (btn) { btn.disabled = false; btn.style.opacity = '1'; btn.textContent = _emo('✅ ') + 'Valider ma journée'; }
       return;
     }
     const xpGagne = await _crediterXpJournee(dejaValideAvant, _journeeData.steps, getClient());
@@ -2959,7 +2959,7 @@ async function validerJourneeClientSupabase() {
     _showJourneeEnregistreeSupabase(xpGagne);
     if (typeof rafraichirProgressionEtDeblocages === 'function') rafraichirProgressionEtDeblocages();
   } catch(e) {
-    if (btn) { btn.disabled = false; btn.style.opacity = '1'; btn.textContent = '✅ Valider ma journée'; }
+    if (btn) { btn.disabled = false; btn.style.opacity = '1'; btn.textContent = _emo('✅ ') + 'Valider ma journée'; }
     alert('Erreur lors de la validation.');
   }
 }
@@ -2967,7 +2967,7 @@ function _showJourneeEnregistreeSupabase(xpGagne) {
   const flash = document.createElement('div');
   flash.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#1D9E75;color:#fff;padding:20px 32px;border-radius:18px;font-size:20px;font-weight:700;z-index:9999;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.4);pointer-events:none;';
   flash.innerHTML = (xpGagne && !modeSimplifieActif())
-    ? '🎉 +' + xpGagne + ' XP<div style="font-size:13px;margin-top:6px;font-weight:400;opacity:.85;">Journée validée !</div>'
+    ? _emo('🎉 ') + '+' + xpGagne + ' XP<div style="font-size:13px;margin-top:6px;font-weight:400;opacity:.85;">Journée validée !</div>'
     : '✓ Journée enregistrée !';
   document.body.appendChild(flash);
   setTimeout(() => { flash.style.transition = 'opacity .5s'; flash.style.opacity = '0'; setTimeout(() => flash.remove(), 500); }, 2200);
@@ -2975,15 +2975,15 @@ function _showJourneeEnregistreeSupabase(xpGagne) {
 function _showLevelUpModal(niveau) {
   const tier = typeof niveauToTier === 'function' ? niveauToTier(niveau) : 'debutant';
   const tc = typeof getTierColors === 'function' ? getTierColors(tier) : {c1:'#a8b0c8',c2:'#404858',bar:''};
-  const badgeSvg = typeof getBadgeSVG === 'function' ? getBadgeSVG(tier, 80, 'lu') : '🏆';
+  const badgeSvg = typeof getBadgeSVG === 'function' ? getBadgeSVG(tier, 80, 'lu') : _tuile('🏆', 'trophee', '#f0a500', 64);
   const modal = document.createElement('div');
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:10000;display:flex;align-items:center;justify-content:center;';
   modal.innerHTML = `
     <div style="background:linear-gradient(145deg,#131825,${tc.c2}cc);border:2px solid ${tc.c1}55;border-radius:24px;padding:36px 24px;max-width:300px;width:88%;text-align:center;box-shadow:0 0 60px ${tc.c1}44;">
-      <div style="font-size:36px;margin-bottom:14px;">🎊</div>
+      ${_emo('<div style="font-size:36px;margin-bottom:14px;">🎊</div>')}
       <div style="display:flex;justify-content:center;margin-bottom:16px;">${badgeSvg}</div>
       <div style="font-size:24px;font-weight:800;color:#f0f2ff;margin-top:4px;">Niveau ${niveau} !</div>
-      <div style="font-size:13px;color:${tc.c1};margin-top:8px;font-weight:600;">Tu viens de monter de niveau 🚀</div>
+      <div style="font-size:13px;color:${tc.c1};margin-top:8px;font-weight:600;">Tu viens de monter de niveau${_emo(' 🚀')}</div>
       <button onclick="this.closest('[style*=fixed]').remove()"
         style="margin-top:24px;padding:13px 36px;background:${tc.c1};border:none;border-radius:12px;color:#000;font-size:15px;font-weight:700;cursor:pointer;">
         Continuer →

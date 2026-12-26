@@ -85,7 +85,7 @@ async function slGarder() {
   }
   _slSave(d);
   if (S.page === 'seance-libre' && _slSub === 'seance') setPage('seance-libre');
-  showToast(garder ? (sid ? '★ Séance enregistrée' : '★ Elle sera enregistrée quand tu termines') : (sid ? 'Séance gardée seulement dans l\'historique' : 'Elle ira seulement dans l\'historique'), garder ? '#1D9E75' : undefined);
+  showToast(garder ? (sid ? _emo('★ ') + 'Séance enregistrée' : _emo('★ ') + 'Elle sera enregistrée quand tu termines') : (sid ? 'Séance gardée seulement dans l\'historique' : 'Elle ira seulement dans l\'historique'), garder ? '#1D9E75' : undefined);
 }
 // Depuis l'historique : enregistrer après coup une séance qu'on avait oublié d'enregistrer
 async function slGarderHisto(id) {
@@ -96,7 +96,7 @@ async function slGarderHisto(id) {
   const auto = _slNomAuto(Object.values(exos), id);
   const rep = prompt('Nom de la séance', auto); if (rep === null) return;
   const nom = _slSansNom(rep.trim()) ? auto : rep.trim();
-  try { await _slPatchNom(id, nom); showToast('★ Séance enregistrée', '#1D9E75'); }
+  try { await _slPatchNom(id, nom); showToast(_emo('★ ') + 'Séance enregistrée', '#1D9E75'); }
   catch (e) { showToast('Erreur : ' + e.message, '#c0392b'); return; }
   if (S.page === 'seance-libre' && _slSub === 'historique') setPage('seance-libre');
 }
@@ -120,7 +120,7 @@ function _slRenderSeance() {
     return `<div class="card sl-exo" style="padding:10px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;gap:8px;"><div class="sp-nom" style="flex:1;font-size:14px;font-weight:600;">${i + 1}. ${esc(ex.nom)}</div>
         ${[[-1, '▲', 'Monter', i === 0], [1, '▼', 'Descendre', i === d.exos.length - 1]].map(([sens, ic, lib, off]) => `<button class="sp-ed" onclick="slDeplacerExo(${i},${sens})" aria-label="${lib} l'exercice" ${off ? 'disabled' : ''} style="background:#0f1117;border:1px solid var(--border);border-radius:8px;width:36px;height:32px;color:var(--text);font-size:12px;cursor:pointer;opacity:${off ? '.25' : '1'};">${ic}</button>`).join('')}
-        <button class="sp-ed" onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">🗑</button></div>
+        <button class="sp-ed" onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">${_emo('🗑','corbeille')}</button></div>
       ${_macLien(ex, i, d)}${_hxHtml(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle))}
       <div style="margin-top:6px;">${_coteLigne(ex.nom, true)}${sets}</div>
       <textarea class="sp-txt" rows="1" placeholder="Commentaire…" onchange="slComExo(${i},this.value)" style="width:100%;margin-top:4px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(ex.com || '')}</textarea>
@@ -133,7 +133,7 @@ function _slRenderSeance() {
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slRetour()" style="width:auto;padding:8px 12px;">←</button>
       <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance' + (d.date && d.date !== _slIso() ? ' du ' + _slJJMM(d.date) : '')}</div>
-      <button class="btn-secondary" onclick="slGarder()" aria-pressed="${garde}" style="width:auto;padding:8px 12px;font-size:13px;flex-shrink:0;${garde ? 'color:#1D9E75;' : ''}">${garde ? '★ Enregistrée' : '☆ Enregistrer la séance'}</button>
+      <button class="btn-secondary" onclick="slGarder()" aria-pressed="${garde}" style="width:auto;padding:8px 12px;font-size:13px;flex-shrink:0;${garde ? 'color:#1D9E75;' : ''}">${garde ? _emo('★ ', 'coche') + 'Enregistrée' : _emo('☆ ') + 'Enregistrer la séance'}</button>
     </div>
     ${_salBandeau(d)}
     <div class="card" style="padding:10px;margin-bottom:8px;">
@@ -145,9 +145,9 @@ function _slRenderSeance() {
     <textarea class="sp-txt" rows="2" placeholder="Commentaire sur la séance (ressenti, énergie…)" onchange="slComSeance(this.value)" style="width:100%;margin-bottom:8px;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(d.com || '')}</textarea>
     <button class="btn-secondary" style="width:100%;margin-bottom:8px;" onclick="slAjouterExo()">+ Ajouter un exercice</button>
     ${_slEditId
-      ? `<button class="btn-primary" id="slFinBtn" onclick="slEnregistrerModif()">💾 Enregistrer les modifications</button>
+      ? `<button class="btn-primary" id="slFinBtn" onclick="slEnregistrerModif()">${_emo('💾 ')}Enregistrer les modifications</button>
     <button onclick="slAbandonner()" style="width:100%;margin-top:8px;background:none;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Annuler les modifications</button>`
-      : `<button class="btn-primary" id="slFinBtn" style="width:100%;" onclick="slTerminer()" ${nbOk ? '' : 'disabled'}>✅ Terminer la séance</button>
+      : `<button class="btn-primary" id="slFinBtn" style="width:100%;" onclick="slTerminer()" ${nbOk ? '' : 'disabled'}>${_emo('✅ ')}Terminer la séance</button>
     <button onclick="slAbandonner()" style="width:100%;margin-top:8px;background:none;border:none;color:#8892a4;font-size:13px;cursor:pointer;">Abandonner cette séance</button>`}
   </div>${renderNavBar('training')}</div>`;
 }
@@ -284,11 +284,11 @@ async function slEnregistrerModif() {
     _slSave(null); _slEditId = null;
     if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
     _hxInvalider();
-    showToast('✅ Séance modifiée', '#1D9E75');
+    showToast(_emo('✅ ') + 'Séance modifiée', '#1D9E75');
     await slOuvrirHisto();
   } catch (e) {
     showToast('Erreur : ' + e.message, '#c0392b');
-    if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les modifications'; }
+    if (btn) { btn.disabled = false; btn.textContent = _emo('💾 ') + 'Enregistrer les modifications'; }
   }
 }
 
@@ -464,7 +464,7 @@ async function _slDemasquer(nom) {
 }
 async function slRemettreEnregistree(id) {
   const src = (_slHisto || []).find(x => String(x.id) === String(id)); if (!src) return;
-  try { await _slDemasquer(src.nom); showToast('★ Séance enregistrée', '#1D9E75'); }
+  try { await _slDemasquer(src.nom); showToast(_emo('★ ') + 'Séance enregistrée', '#1D9E75'); }
   catch (e) { showToast('Enregistrement impossible, vérifie ta connexion.', '#c0392b'); return; }
   if (S.page === 'seance-libre' && _slSub === 'historique') setPage('seance-libre');
 }
@@ -532,7 +532,7 @@ async function slRefaire(id) {
   _slEditId = null;
   if (nb) {
     _slEnvoi = true;
-    try { const { msg } = await _slFinaliser(cours); showToast(msg || '✅ Séance précédente rangée dans l\'historique', msg ? '#f0a500' : '#1D9E75'); }
+    try { const { msg } = await _slFinaliser(cours); showToast(msg || _emo('✅ ') + 'Séance précédente rangée dans l\'historique', msg ? '#f0a500' : '#1D9E75'); }
     catch (e) { showToast('Séance en cours non enregistrée (' + e.message + '). Elle est gardée, réessaie.', '#c0392b'); return; }
     finally { _slEnvoi = false; }
   }
@@ -567,7 +567,7 @@ function _slRenderHisto() {
     const carte = `<div class="card" style="padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:10px;">
       <div style="flex:1;min-width:0;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
       <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${nb} exercice${nb > 1 ? 's' : ''} · faite ${fois} fois · dernière ${s.date.split('-').reverse().join('/')}</div></div>
-      <button class="btn-secondary" onclick="slRefaire('${s.id}')" style="width:auto;padding:8px 12px;flex-shrink:0;">🔁 Refaire</button></div>`;
+      <button class="btn-secondary" onclick="slRefaire('${s.id}')" style="width:auto;padding:8px 12px;flex-shrink:0;">${_emo('🔁 ')}Refaire</button></div>`;
     const sup = c => `<button class="sl-sup ${c}" onclick="slRetirerEnregistree('${s.id}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Supprimer</button>`;
     return _salAutorise() ? `<div class="sl-gl">${sup('sl-sg')}${sup('sl-sd')}${carte}</div>` : carte;
   }).join('');
@@ -582,26 +582,26 @@ function _slRenderHisto() {
       ser.sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, mac: x.machine_id, l: [] }).l.push(x));
       detail = Object.values(parExo).map(e => `<div style="margin-top:8px;"><div class="sp-e" style="font-size:13px;font-weight:600;">${esc(e.nom)}${_macTag(e.mac)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${e.l.map(x => `${x.reps || '?'}×${x.charge || '?'} kg`).join(' · ')}</div>${(e.l.find(x => x.commentaire) || {}).commentaire ? `<div style="font-size:12px;font-style:italic;margin-top:2px;">${esc(e.l.find(x => x.commentaire).commentaire)}</div>` : ''}</div>`).join('')
         + (s.commentaire ? `<div style="margin-top:10px;font-size:12px;font-style:italic;">${esc(s.commentaire)}</div>` : '')
-        + (_slSansNom(s.nom) || !_slMasquee(_slNorm(s.nom), s) || (s.ancienne && nomsPris.has(_slNorm(s.nom))) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();${nomsPris.has(_slNorm(s.nom)) ? 'slGarderHisto' : 'slRemettreEnregistree'}('${s.id}')" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
-        + (s.ancienne || !_slSansNom(s.nom) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slGarderHisto(${s.id})" style="margin-top:10px;width:100%;">☆ Enregistrer la séance</button>`)
-        + (s.ancienne ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">✏️ Modifier / ajouter des exercices</button>`)
-        + `<button class="btn-primary" onclick="event.stopPropagation();slRefaire('${s.id}')" style="margin-top:8px;">🔁 Refaire cette séance</button>`
+        + (_slSansNom(s.nom) || !_slMasquee(_slNorm(s.nom), s) || (s.ancienne && nomsPris.has(_slNorm(s.nom))) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();${nomsPris.has(_slNorm(s.nom)) ? 'slGarderHisto' : 'slRemettreEnregistree'}('${s.id}')" style="margin-top:10px;width:100%;">${_emo('☆ ')}Enregistrer la séance</button>`)
+        + (s.ancienne || !_slSansNom(s.nom) ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slGarderHisto(${s.id})" style="margin-top:10px;width:100%;">${_emo('☆ ')}Enregistrer la séance</button>`)
+        + (s.ancienne ? '' : `<button class="btn-secondary" onclick="event.stopPropagation();slModifier(${s.id})" style="margin-top:10px;width:100%;">${_emo('✏️ ','crayon')}Modifier / ajouter des exercices</button>`)
+        + `<button class="btn-primary" onclick="event.stopPropagation();slRefaire('${s.id}')" style="margin-top:8px;">${_emo('🔁 ')}Refaire cette séance</button>`
         + (s.ancienne ? '' : `<button onclick="event.stopPropagation();slSupprimerHisto(${s.id})" style="margin-top:10px;background:none;border:none;color:#c0392b;font-size:12px;cursor:pointer;">Supprimer</button>`);
     }
     return `<div class="card" style="padding:10px;margin-bottom:8px;cursor:pointer;" onclick="slToggleHisto('${s.id}')">
-      <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:14px;font-weight:600;">${_slSansNom(s.nom) || _slMasquee(_slNorm(s.nom), s) ? '' : '★ '}${esc(s.nom)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
-      ${_salActif() && !s.ancienne ? `<div class="sp-d" style="font-size:11.5px;color:var(--muted);margin-top:2px;">📍 ${esc(_salNom(_salDe(s.salle_id)))}</div>` : ''}
+      <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:14px;font-weight:600;">${_slSansNom(s.nom) || _slMasquee(_slNorm(s.nom), s) ? '' : _emo('★ ', 'etoile')}${esc(s.nom)}</div><div class="sp-d" style="font-size:12px;color:var(--muted);">${s.date.split('-').reverse().join('/')}</div></div>
+      ${_salActif() && !s.ancienne ? `<div class="sp-d" style="font-size:11.5px;color:var(--muted);margin-top:2px;">${_emo('📍 ','lieu')}${esc(_salNom(_salDe(s.salle_id)))}</div>` : ''}
       <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${nbExo} exercice${nbExo > 1 ? 's' : ''} · ${ser.length} série${ser.length > 1 ? 's' : ''} · ${Math.round(ton)} kg${s.duree_min ? ' · ' + s.duree_min + ' min' : ''}</div>${detail}</div>`;
   }).join('');
   return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="setPage('programme-client')" style="width:auto;padding:8px 12px;">←</button>
       <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">Mes séances perso</div>
-      <button class="btn-secondary" onclick="slOuvrirProgression()" aria-label="Progression par exercice" style="width:auto;padding:8px 12px;">📈</button></div>
-    ${_salAutorise() ? `<button class="sp-lien" onclick="slOuvrirSalles()" style="width:100%;margin-bottom:8px;background:none;border:none;color:#378ADD;font-size:13px;cursor:pointer;text-align:right;">🏋️ Mes salles${_salActif() ? ' (' + _salListe().length + ')' : ''}</button>` : ''}
-    <button class="btn-primary" onclick="slCreer()" style="width:100%;">${cours ? '▶️ Reprendre ma séance en cours' + (_slGarde(cours) ? ' · ' + esc(_slNomFinal(cours)) : '') : '+ Créer une séance'}</button>
+      <button class="btn-secondary" onclick="slOuvrirProgression()" aria-label="Progression par exercice" style="width:auto;padding:8px 12px;">${_emo('📈','courbe')}</button></div>
+    ${_salAutorise() ? `<button class="sp-lien" onclick="slOuvrirSalles()" style="width:100%;margin-bottom:8px;background:none;border:none;color:#378ADD;font-size:13px;cursor:pointer;text-align:right;">${_emo('🏋️ ')}Mes salles${_salActif() ? ' (' + _salListe().length + ')' : ''}</button>` : ''}
+    <button class="btn-primary" onclick="slCreer()" style="width:100%;">${cours ? _emo('▶️ ') + 'Reprendre ma séance en cours' + (_slGarde(cours) ? ' · ' + esc(_slNomFinal(cours)) : '') : '+ Créer une séance'}</button>
     ${cours ? `<div class="sp-d" style="font-size:12px;color:var(--muted);text-align:center;margin-top:6px;">${cours.date === _slIso() ? 'Commencée aujourd\'hui' : 'Commencée le ' + _slJJMM(cours.date)} · ${nbCours ? _slPl(nbCours) + ', rien n\'est perdu' : 'aucune série validée'}</div>` : ''}
-    ${nbCours ? `<button class="btn-secondary" id="slFinBtn" onclick="slTerminer()" style="width:100%;margin-top:8px;">✅ La terminer et garder ${nbCours > 1 ? 'mes ' + nbCours + ' séries' : 'ma série'}</button>` : ''}
+    ${nbCours ? `<button class="btn-secondary" id="slFinBtn" onclick="slTerminer()" style="width:100%;margin-top:8px;">${_emo('✅ ')}La terminer et garder ${nbCours > 1 ? 'mes ' + nbCours + ' séries' : 'ma série'}</button>` : ''}
     ${_slErreur ? `<div class="card" style="padding:12px;margin-top:12px;font-size:13px;">Impossible de charger tes séances. Vérifie ta connexion.<button class="btn-secondary" onclick="slOuvrirHisto()" style="margin-top:8px;width:100%;">Réessayer</button></div>` : ''}
     ${_slHisto === null ? '<div class="spinner" style="margin:30px auto;"></div>' : `
       ${refaire ? titre('Mes séances enregistrées') + refaire : ''}
@@ -731,11 +731,11 @@ function _hxIndice(nom, opts) {
   return n => ss.sets[n - 1] || ss.sets[ss.sets.length - 1];
 }
 function _hxPh(h, champ, defaut) { return h && h[champ] != null ? _slFmt(h[champ]) : defaut; }
-const _hxSrc = { libre: '📓 Perso', perso: '📓 Perso', prog: '📋 Programme' };
+const _hxSrc = s => s === 'prog' ? _emo('📋 ') + 'Programme' : s === 'libre' || s === 'perso' ? _emo('📓 ') + 'Perso' : '';
 function _hxHtml(nom, opts) {
   const ss = _hxDerniere(nom, opts); if (!ss) return _salRepere(nom, opts);
   return `<div class="sp-hx" style="font-size:11.5px;color:#8892a4;background:#378ADD12;border:1px solid #378ADD33;border-radius:8px;padding:5px 8px;margin-top:6px;">
-    <span style="color:#378ADD;font-weight:700;">↩ Dernière fois</span> · ${ss.date.split('-').reverse().slice(0, 2).join('/')} · ${_hxSrc[ss.src] || ''}${opts && opts.salle != null ? ' · 📍 ' + esc(_salNom(opts.salle)) : ''}<br>
+    <span style="color:#378ADD;font-weight:700;">${_emo('↩ ')}Dernière fois</span> · ${ss.date.split('-').reverse().slice(0, 2).join('/')} · ${_hxSrc(ss.src)}${opts && opts.salle != null ? ' · ' + _emo('📍 ') + esc(_salNom(opts.salle)) : ''}<br>
     <span style="color:var(--text);font-weight:600;">${ss.sets.map(x => `${_slFmt(x.reps)}×${_slFmt(x.charge)}${x.charge != null ? 'kg' : ''}`).join(' · ')}</span></div>`;
 }
 
@@ -800,7 +800,7 @@ function _slRenderProgression() {
   }
   const lignes = ss.slice().reverse().map(x => `<div class="card" style="padding:9px 12px;margin-bottom:6px;">
       <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:13px;font-weight:600;">${x.date.split('-').reverse().join('/')}</div>
-      <div class="sp-d" style="font-size:11px;color:var(--muted);">${_hxSrc[x.src] || ''} · ${esc(x.seance || '')}</div></div>
+      <div class="sp-d" style="font-size:11px;color:var(--muted);">${_hxSrc(x.src)} · ${esc(x.seance || '')}</div></div>
       <div class="sp-e" style="font-size:12px;margin-top:3px;">${x.sets.map(s => `${_slFmt(s.reps)}×${_slFmt(s.charge)}`).join(' · ')}</div>
       <div class="sp-d" style="font-size:11px;color:var(--muted);margin-top:2px;">1RM est. ${_slFmt(x.e1rm)} kg · ${Math.round(x.ton)} kg soulevés</div></div>`).join('');
   return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">${head(esc(ex.nom) + _salTag(ex))}
@@ -888,7 +888,7 @@ function _salDemander(titre) {
     ov.id = 'salPicker'; ov.className = typeof _spFen === 'function' ? _spFen() : '';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;display:flex;align-items:flex-end;';
     ov.innerHTML = `<div style="background:#151a28;border-radius:20px 20px 0 0;width:100%;max-width:520px;margin:0 auto;padding:16px 20px calc(12px + env(safe-area-inset-bottom));">
-      <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:12px;">📍 ${esc(titre || 'Dans quelle salle ?')}</div>
+      <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:12px;">${_emo('📍 ')}${esc(titre || 'Dans quelle salle ?')}</div>
       ${l.map(s => `<button data-sal="${s.id}" class="btn-secondary" style="width:100%;margin-bottom:8px;text-align:left;padding:12px;">${esc(s.nom)}${s.principale ? ' <span style="font-size:11px;color:#8892a4;">· principale</span>' : ''}</button>`).join('')}
       <button data-sal="" style="width:100%;padding:12px;background:#2d3142;border:none;border-radius:10px;color:#fff;font-size:14px;cursor:pointer;">Annuler</button></div>`;
     ov.addEventListener('click', e => {
@@ -949,14 +949,14 @@ function _salProgParSalle(liste) {
   });
   return out;
 }
-function _salTag(e) { return !e ? '' : (e.salle != null ? ` <span style="font-size:11.5px;font-weight:500;color:var(--muted);">· 📍 ${esc(_salNom(e.salle))}</span>` : '') + _macTag(e.machine); }
+function _salTag(e) { return !e ? '' : (e.salle != null ? ` <span style="font-size:11.5px;font-weight:500;color:var(--muted);">· ${_emo('📍 ')}${esc(_salNom(e.salle))}</span>` : '') + _macTag(e.machine); }
 function _salBandeau(d) {
   if (_salAutorise() && d.salle == null && (_salActif() || _salInconnu())) return `<div class="card" style="padding:8px 10px;margin-bottom:8px;display:flex;align-items:center;gap:8px;font-size:13px;border-color:#f0a50066;">
-    <div style="flex:1;">📍 <b style="color:#f0a500;">Salle non choisie</b> <span style="color:var(--muted);font-size:11.5px;">${_salInconnu() ? '· salles illisibles pour l\'instant (réseau)' : '· sinon comptée en salle principale'}</span></div>
+    <div style="flex:1;">${_emo('📍 ','lieu')}<b style="color:#f0a500;">Salle non choisie</b> <span style="color:var(--muted);font-size:11.5px;">${_salInconnu() ? '· salles illisibles pour l\'instant (réseau)' : '· sinon comptée en salle principale'}</span></div>
     ${_salActif() ? `<button class="btn-secondary" onclick="slChangerSalle()" style="width:auto;padding:6px 10px;font-size:12px;">Choisir</button>` : ''}</div>`;
   if (!_salActif() || d.salle == null) return '';
   return `<div class="card" style="padding:8px 10px;margin-bottom:8px;display:flex;align-items:center;gap:8px;font-size:13px;">
-    <div style="flex:1;">📍 <b>${esc(_salNom(d.salle) || 'Salle')}</b> <span style="color:var(--muted);font-size:11.5px;">· charges machines de cette salle</span></div>
+    <div style="flex:1;">${_emo('📍 ','lieu')}<b>${esc(_salNom(d.salle) || 'Salle')}</b> <span style="color:var(--muted);font-size:11.5px;">· charges machines de cette salle</span></div>
     <button class="btn-secondary" onclick="slChangerSalle()" style="width:auto;padding:6px 10px;font-size:12px;">Changer</button></div>`;
 }
 // Repère quand la machine n'a jamais été faite dans cette salle : « À <autre salle> : 60 kg »
@@ -1087,9 +1087,9 @@ function _slRenderSalles() {
   const l = _salListe();
   const lignes = l.map(s => `<div class="card" style="padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
       <div style="flex:1;min-width:0;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(s.nom)}</div>
-      ${s.principale ? '<div class="sp-pct up" style="font-size:11.5px;color:#1D9E75;margin-top:2px;">★ Salle principale</div>' : ''}</div>
-      ${s.principale || l.length < 2 ? '' : `<button class="btn-secondary" onclick="slSallePrincipale(${s.id})" style="width:auto;padding:6px 10px;font-size:12px;">★ Principale</button>`}
-      <button class="btn-secondary" onclick="slRenommerSalle(${s.id})" aria-label="Renommer" style="width:auto;padding:6px 10px;font-size:12px;">✏️</button></div>`).join('');
+      ${s.principale ? '<div class="sp-pct up" style="font-size:11.5px;color:#1D9E75;margin-top:2px;">' + _emo('★ ') + 'Salle principale</div>' : ''}</div>
+      ${s.principale || l.length < 2 ? '' : `<button class="btn-secondary" onclick="slSallePrincipale(${s.id})" style="width:auto;padding:6px 10px;font-size:12px;">${_emo('★ ')}Principale</button>`}
+      <button class="btn-secondary" onclick="slRenommerSalle(${s.id})" aria-label="Renommer" style="width:auto;padding:6px 10px;font-size:12px;">${_emo('✏️','crayon')}</button></div>`).join('');
   return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
       <button class="btn-secondary" onclick="slOuvrirHisto()" style="width:auto;padding:8px 12px;">←</button>

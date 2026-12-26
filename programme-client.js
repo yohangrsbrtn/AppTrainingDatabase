@@ -340,12 +340,12 @@ function _pcMachineHtml(exerciceId, nom, uid, readonly) {
         <img src="${esc(ph.url)}" style="width:100%;height:100%;object-fit:cover;display:block;" alt="Photo de la machine">
       </div>
       ${readonly ? '' : `<div class="sp-liens" style="display:flex;gap:14px;margin-top:4px;font-size:11px;color:#8892a4;">
-        <label style="cursor:pointer;">📷 Changer la photo${input}</label>
-        <span style="cursor:pointer;" onclick="pcMachineSupprimer('${cle.replace(/'/g, "\\'")}')">🗑 Retirer</span></div>`}
+        <label style="cursor:pointer;">${_emo('📷 ','photo')}Changer la photo${input}</label>
+        <span style="cursor:pointer;" onclick="pcMachineSupprimer('${cle.replace(/'/g, "\\'")}')">${_emo('🗑 ','corbeille')}Retirer</span></div>`}
     </div>`;
   }
   if (readonly) return '';
-  return `<label class="sp-plat" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;padding:7px;border:1px dashed #3a4157;border-radius:10px;color:#8892a4;font-size:12px;cursor:pointer;">📷 Photo de la machine${input}</label>`;
+  return `<label class="sp-plat" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;padding:7px;border:1px dashed #3a4157;border-radius:10px;color:#8892a4;font-size:12px;cursor:pointer;">${_emo('📷 ','photo')}Photo de la machine${input}</label>`;
 }
 function pcMachineToggle(uid) {
   const el = document.getElementById('pcMach_' + uid);
@@ -425,7 +425,7 @@ async function pcOuvrirCreerEquivalent(exerciceId) {
   overlay.innerHTML = `
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
       <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:10px auto 0;flex-shrink:0;"></div>
-      <div style="padding:14px 20px 4px;font-size:16px;font-weight:700;color:#fff;">🔁 Exercice équivalent</div>
+      <div style="padding:14px 20px 4px;font-size:16px;font-weight:700;color:#fff;">${_emo('🔁 ')}Exercice équivalent</div>
       <div style="padding:0 20px 10px;font-size:12px;color:#8892a4;">Même nombre de séries, reps, repos et tempo que l'exercice prévu — seul le nom change.</div>
       <div style="padding:0 20px 10px;">
         <input id="pcEquivSearch" type="text" placeholder="Chercher ou saisir un nom…" oninput="_pcFiltrerEquivLib()" style="width:100%;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid #2d3142;background:#0f1117;color:#fff;">
@@ -533,7 +533,7 @@ async function pcOuvrirPickerExo(mode) {
   const overlay = document.createElement('div');
   overlay.id = 'pcExoPickerOverlay'; overlay.className = _spFen();
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:flex-end;';
-  const titre = mode.type === 'remplacer' ? '🔁 Remplacer l\'exercice' : (_spCl() ? '+ ' : '➕ ') + 'Ajouter un exercice';
+  const titre = mode.type === 'remplacer' ? _emo('🔁 ') + 'Remplacer l\'exercice' : (_spCl() ? '+ ' : '➕ ') + 'Ajouter un exercice';
   overlay.innerHTML = `
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
       <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:10px auto 0;flex-shrink:0;"></div>
@@ -561,7 +561,7 @@ function _pcFiltrerExoPicker() {
   list.innerHTML = items.map(e => `
     <div class="sp-li" onclick="pcChoisirExoPicker(${e.id}, '${esc(e.nom).replace(/'/g, "\\'")}')" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">
       ${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}
-    </div>`).join('') || (q ? `<div class="sp-li sp-lib" onclick="pcChoisirExoPicker(null, null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">➕ Utiliser « ${esc(q)} »</div>` : '');
+    </div>`).join('') || (q ? `<div class="sp-li sp-lib" onclick="pcChoisirExoPicker(null, null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">${_emo('➕ ') || '+ '}Utiliser « ${esc(q)} »</div>` : '');
 }
 
 async function pcChoisirExoPicker(exerciceLibId, nom) {
@@ -679,7 +679,7 @@ function pcOuvrirReorganiserSeances() {
   overlay.innerHTML = `
     <div class="sheet-body" style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
       <div class="sheet-handle" style="width:36px;height:4px;background:#2d3142;border-radius:2px;margin:10px auto 0;flex-shrink:0;"></div>
-      <div style="padding:14px 20px 4px;font-size:16px;font-weight:700;color:#fff;">↕️ Réorganiser mes séances</div>
+      <div style="padding:14px 20px 4px;font-size:16px;font-weight:700;color:#fff;">${_emo('↕️ ')}Réorganiser mes séances</div>
       <div id="pcReorderSeancesList" style="flex:1;overflow-y:auto;padding:8px 20px 12px;"></div>
       <div style="padding:12px 20px calc(12px + env(safe-area-inset-bottom));">
         <button class="sp-go" onclick="document.getElementById('pcReorderSeancesOverlay').remove()" style="width:100%;padding:12px;background:#378ADD;border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">Terminé</button>
@@ -722,7 +722,7 @@ function renderProgrammeClientPage() {
   }
   if (_pcClientProgramme === 'brouillon') {
     return `<div id="app">${renderHeader('Programme','',false)}<div class="page${_spCl()}">
-      <div class="empty"><div class="empty-text">🛠️ Ton coach prépare ton programme, reviens bientôt !</div></div>
+      <div class="empty"><div class="empty-text">${_emo('🛠️ ')}Ton coach prépare ton programme, reviens bientôt !</div></div>
     </div>${renderNavBar('training')}</div>`;
   }
   if (!_pcClientProgramme) {
@@ -746,7 +746,7 @@ function _renderPcObjectifsBand() {
     ${items.length ? `<div style="display:flex;justify-content:space-around;">
       ${items.map(it => `<div style="text-align:center;"><div class="sp-obj-v" style="font-size:16px;font-weight:700;color:var(--accent);">${it.v}</div><div class="sp-obj-l" style="font-size:10px;color:#8892a4;text-transform:uppercase;letter-spacing:.5px;margin-top:2px;">${it.l}</div></div>`).join('')}
     </div>` : ''}
-    ${o.cardio_consigne ? `<div class="sp-obj-c" style="text-align:center;font-size:12px;color:#8892a4;${items.length?'margin-top:8px;padding-top:8px;border-top:1px solid var(--border);':''}">🏃 ${esc(o.cardio_consigne)}</div>` : ''}
+    ${o.cardio_consigne ? `<div class="sp-obj-c" style="text-align:center;font-size:12px;color:#8892a4;${items.length?'margin-top:8px;padding-top:8px;border-top:1px solid var(--border);':''}">${_emo('🏃 ')}${esc(o.cardio_consigne)}</div>` : ''}
   </div>`;
 }
 
@@ -777,11 +777,11 @@ function renderPcSelectorPage() {
         border:2px solid ${isSelected ? color : 'var(--border)'};
         background:${isSelected ? color + '22' : 'transparent'};
         color:${isSelected ? color : 'var(--text-muted)'};">
-        ${esc(label)}${isActif ? ' ⭐' : ''}
+        ${esc(label)}${isActif ? (_emo(' ⭐') || ' · en cours') : ''}
       </button>`;
     }).join('');
     const notice = isReadonly
-      ? `<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">👁 Lecture seule — ce bloc n'est pas actif</div>`
+      ? `<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">${_emo('👁 ')}Lecture seule — ce bloc n'est pas actif</div>`
       : '';
     blocSelectorHtml = `<div class="card">
       <div class="field-label">BLOC</div>
@@ -816,11 +816,11 @@ function renderPcSelectorPage() {
         <div class="field-label">SÉANCE</div>
         <select class="t-select" style="font-size:16px;" onchange="pcChangerSeance(this.value)">${optsSeances || '<option>—</option>'}</select>
       </div>
-      <button class="btn-primary" onclick="pcOuvrirSeance()" ${canGo ? '' : 'disabled'}>${isReadonly ? '👁 Voir la séance' : 'Commencer →'}</button>
-      <button class="btn-secondary" onclick="pcOuvrirSuivi()" style="margin-top:8px;width:100%;">📊 Suivi des charges</button>
-      ${(_pcAutoEdition() && !isReadonly && seances.length > 1) ? `<button class="btn-secondary" onclick="pcOuvrirReorganiserSeances()" style="margin-top:8px;width:100%;">↕️ Réorganiser mes séances</button>` : ''}
-      ${(typeof _slAccesAutorise === 'function' && _slAccesAutorise()) ? `<button class="btn-secondary" onclick="slOuvrir()" style="margin-top:8px;width:100%;">📓 Mes séances perso</button>` : ''}
-      ${(typeof _slAccesAutorise === 'function' && _slAccesAutorise()) ? `<button class="btn-secondary" onclick="slOuvrirProgression('programme')" style="margin-top:8px;width:100%;">📈 Progression par exercice</button>` : ''}
+      <button class="btn-primary" onclick="pcOuvrirSeance()" ${canGo ? '' : 'disabled'}>${isReadonly ? _emo('👁 ') + 'Voir la séance' : 'Commencer →'}</button>
+      <button class="btn-secondary" onclick="pcOuvrirSuivi()" style="margin-top:8px;width:100%;">${_emo('📊 ')}Suivi des charges</button>
+      ${(_pcAutoEdition() && !isReadonly && seances.length > 1) ? `<button class="btn-secondary" onclick="pcOuvrirReorganiserSeances()" style="margin-top:8px;width:100%;">${_emo('↕️ ')}Réorganiser mes séances</button>` : ''}
+      ${(typeof _slAccesAutorise === 'function' && _slAccesAutorise()) ? `<button class="btn-secondary" onclick="slOuvrir()" style="margin-top:8px;width:100%;">${_emo('📓 ')}Mes séances perso</button>` : ''}
+      ${(typeof _slAccesAutorise === 'function' && _slAccesAutorise()) ? `<button class="btn-secondary" onclick="slOuvrirProgression('programme')" style="margin-top:8px;width:100%;">${_emo('📈 ')}Progression par exercice</button>` : ''}
     </div>
     ${renderNavBar('training')}
   </div>`;
@@ -1001,7 +1001,7 @@ function renderPcSeancePage() {
     ].filter(Boolean).join(' ');
     const cibleLigne2 = [
       ex.rir    ? 'RIR ' + ex.rir     : '',
-      ex.repos  ? '⏱ ' + ex.repos    : '',
+      ex.repos  ? (_emo('⏱ ') || 'Repos ') + ex.repos    : '',
       ex.tempo  ? 'tempo ' + ex.tempo : ''
     ].filter(Boolean).join(' · ');
 
@@ -1011,7 +1011,7 @@ function renderPcSeancePage() {
       <textarea class="bilan-input" rows="3" placeholder="Note…"
         ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaire(${ex.id},this.value)"`}
         style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(commentaireLog.commentaire || '')}</textarea>
-      ${!equiv && !isReadonly ? `<button class="sp-plat sp-bleu" onclick="pcOuvrirCreerEquivalent(${ex.id})" style="margin-top:8px;width:100%;background:transparent;border:1px dashed #378ADD66;border-radius:8px;padding:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">🔁 Exercice indisponible ? Créer un équivalent</button>` : ''}`;
+      ${!equiv && !isReadonly ? `<button class="sp-plat sp-bleu" onclick="pcOuvrirCreerEquivalent(${ex.id})" style="margin-top:8px;width:100%;background:transparent;border:1px dashed #378ADD66;border-radius:8px;padding:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">${_emo('🔁 ','echange')}Exercice indisponible ? Créer un équivalent</button>` : ''}`;
 
     let bodyHtml;
     if (equiv) {
@@ -1043,7 +1043,7 @@ function renderPcSeancePage() {
             <textarea class="bilan-input" rows="3" placeholder="Note…"
               ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaireEquivalent(${equiv.id},this.value)"`}
               style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(equivCommentLog.commentaire || '')}</textarea>
-            ${!isReadonly ? `<button class="sp-plat sp-rouge" onclick="pcSupprimerEquivalent(${ex.id},${equiv.id})" style="margin-top:8px;width:100%;background:transparent;border:1px solid #e05c5c55;border-radius:8px;padding:8px;color:#e05c5c;font-size:12px;font-weight:600;cursor:pointer;">🗑 Supprimer cet exercice équivalent</button>` : ''}
+            ${!isReadonly ? `<button class="sp-plat sp-rouge" onclick="pcSupprimerEquivalent(${ex.id},${equiv.id})" style="margin-top:8px;width:100%;background:transparent;border:1px solid #e05c5c55;border-radius:8px;padding:8px;color:#e05c5c;font-size:12px;font-weight:600;cursor:pointer;">${_emo('🗑 ','corbeille')}Supprimer cet exercice équivalent</button>` : ''}
           </div>
         </div>`;
     } else {
@@ -1055,8 +1055,8 @@ function renderPcSeancePage() {
       <div style="display:flex;gap:6px;margin-top:8px;">
         <button class="sp-ed" onclick="pcDeplacerExo(${ex.id},-1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▲</button>
         <button class="sp-ed" onclick="pcDeplacerExo(${ex.id},1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▼</button>
-        <button class="sp-ed sp-bleu" onclick="pcOuvrirPickerExo({type:'remplacer',exId:${ex.id}})" style="flex:1;padding:7px;background:#378ADD22;border:1px solid #378ADD55;border-radius:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">🔁 Remplacer</button>
-        <button class="sp-ed sp-rouge" onclick="pcSupprimerExo(${ex.id})" style="padding:7px 10px;background:#e05c5c22;border:1px solid #e05c5c55;border-radius:8px;color:#e05c5c;font-size:13px;cursor:pointer;">🗑</button>
+        <button class="sp-ed sp-bleu" onclick="pcOuvrirPickerExo({type:'remplacer',exId:${ex.id}})" style="flex:1;padding:7px;background:#378ADD22;border:1px solid #378ADD55;border-radius:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">${_emo('🔁 ','echange')}Remplacer</button>
+        <button class="sp-ed sp-rouge" onclick="pcSupprimerExo(${ex.id})" style="padding:7px 10px;background:#e05c5c22;border:1px solid #e05c5c55;border-radius:8px;color:#e05c5c;font-size:13px;cursor:pointer;">${_emo('🗑','corbeille')}</button>
       </div>` : '';
 
     const gifUrl = ex.exercice_id != null ? (_pcGifMap || {})[ex.exercice_id] : null;
@@ -1069,12 +1069,12 @@ function renderPcSeancePage() {
           <div style="display:flex;align-items:center;gap:7px;">
             ${ss ? `<span class="sp-ss" style="font-size:10px;font-weight:700;color:#fff;background:${ss.couleur};border-radius:5px;padding:2px 6px;flex-shrink:0;" title="Superset — à enchaîner avec l'autre exercice ${ss.label[0]}">${ss.label}</span>` : ''}
             <div class="sp-nom" style="font-size:14px;font-weight:600;line-height:1.3;">${idx + 1}. ${esc(ex.nom)}</div>
-            ${ex.notes ? `<button class="sp-note" onclick="pcAfficherNoteCoach(${idx})" style="background:#4f8ef722;border:1px solid #4f8ef755;border-radius:50%;width:24px;height:24px;padding:0;font-size:13px;cursor:pointer;line-height:24px;text-align:center;flex-shrink:0;">💬</button>` : ''}
+            ${ex.notes ? `<button class="sp-note" onclick="pcAfficherNoteCoach(${idx})" style="background:#4f8ef722;border:1px solid #4f8ef755;border-radius:50%;width:24px;height:24px;padding:0;font-size:13px;cursor:pointer;line-height:24px;text-align:center;flex-shrink:0;${_pcAnimExos() ? 'color:#7db0ff;' : ''}">${_emo('💬','bulle')}</button>` : ''}
           </div>
           ${cibleLigne1 ? `<div class="sp-cible" style="font-size:11px;color:var(--muted);margin-top:2px;">${cibleLigne1}</div>` : ''}
           ${cibleLigne2 ? `<div class="sp-cible sp-cible2" style="font-size:11px;color:#5a8aaa;margin-top:1px;">${cibleLigne2}</div>` : ''}
         </div>
-        ${ex.repos ? `<button class="chrono-btn-trigger" data-repos="${esc(ex.repos).replace(/"/g,'&quot;')}" style="min-width:44px;min-height:44px;border-radius:10px;background:#2d3142;border:none;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">⏱</button>` : ''}
+        ${ex.repos ? `<button class="chrono-btn-trigger" data-repos="${esc(ex.repos).replace(/"/g,'&quot;')}" style="min-width:44px;min-height:44px;border-radius:10px;background:#2d3142;border:none;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">${_emo('⏱','chrono')}</button>` : ''}
       </div>
       ${bodyHtml}
       ${editToolbar}
@@ -1126,9 +1126,9 @@ function renderPcSeancePage() {
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSeanceNav(this.value)">${optsSeances}</select>
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSemaineNav(this.value)">${optsSemaines}</select>
       </div>
-      ${isReadonly ? `<div style="font-size:12px;color:var(--text-muted);background:var(--surface-2);border-radius:8px;padding:8px 12px;margin-bottom:12px;">👁 Lecture seule — ce bloc n'est pas actif. Aucune saisie possible.</div>` : ''}
-      ${_pcOfflinePendingCount() > 0 ? `<div class="sp-alerte" style="font-size:12px;color:#f0a500;background:#f0a50018;border:1px solid #f0a50044;border-radius:8px;padding:8px 12px;margin-bottom:12px;">⏳ Sauvegarde en attente de connexion — tes saisies (${_pcOfflinePendingCount()}) sont gardées sur ton téléphone et s'enverront automatiquement dès que le réseau revient. Ne quitte pas la page.</div>` : ''}
-      ${(_pcAutoEdition() && !isReadonly) ? `<button class="btn-secondary" onclick="pcToggleEdition()" style="margin-bottom:12px;width:100%;">${_pcEditMode ? '✅ Terminer la modification' : '✏️ Modifier cette séance'}</button>` : ''}
+      ${isReadonly ? `<div style="font-size:12px;color:var(--text-muted);background:var(--surface-2);border-radius:8px;padding:8px 12px;margin-bottom:12px;">${_emo('👁 ')}Lecture seule — ce bloc n'est pas actif. Aucune saisie possible.</div>` : ''}
+      ${_pcOfflinePendingCount() > 0 ? `<div class="sp-alerte" style="font-size:12px;color:#f0a500;background:#f0a50018;border:1px solid #f0a50044;border-radius:8px;padding:8px 12px;margin-bottom:12px;">${_emo('⏳ ')}Sauvegarde en attente de connexion — tes saisies (${_pcOfflinePendingCount()}) sont gardées sur ton téléphone et s'enverront automatiquement dès que le réseau revient. Ne quitte pas la page.</div>` : ''}
+      ${(_pcAutoEdition() && !isReadonly) ? `<button class="btn-secondary" onclick="pcToggleEdition()" style="margin-bottom:12px;width:100%;">${_pcEditMode ? _emo('✅ ', 'coche') + 'Terminer la modification' : _emo('✏️ ', 'crayon') + 'Modifier cette séance'}</button>` : ''}
       ${rightPanel ? `<div style="margin-bottom:12px;">${rightPanel}</div>` : ''}
       ${exosHtmlFinal}
       ${!isReadonly ? `<button id="pcValiderSeanceBtn" class="btn-primary" onclick="pcValiderSeance()" style="margin-top:8px;width:100%;">${_pcLibelleFin()}</button>` : ''}
@@ -1217,7 +1217,7 @@ async function pcValiderSeance() {
 function _pcFlashSeanceValidee(xpGagne) {
   const flash = document.createElement('div');
   flash.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#1D9E75;color:#fff;padding:20px 32px;border-radius:18px;font-size:20px;font-weight:700;z-index:9999;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.4);pointer-events:none;';
-  flash.innerHTML = '🏆 Séance validée !' + ((xpGagne && !(typeof modeSimplifieActif === 'function' && modeSimplifieActif())) ? `<div style="font-size:15px;margin-top:6px;">🎉 +${xpGagne} XP</div>` : '');
+  flash.innerHTML = _emo('🏆 ') + 'Séance validée !' + ((xpGagne && !(typeof modeSimplifieActif === 'function' && modeSimplifieActif())) ? `<div style="font-size:15px;margin-top:6px;">${_emo('🎉 ')}+${xpGagne} XP</div>` : '');
   document.body.appendChild(flash);
   setTimeout(() => { flash.style.transition = 'opacity .5s'; flash.style.opacity = '0'; setTimeout(() => flash.remove(), 500); }, 2200);
 }
@@ -1501,7 +1501,7 @@ function pcAfficherNoteCoach(idx) {
   const modal = document.createElement('div'); modal.className = _spFen();
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;';
   modal.innerHTML = `<div style="background:#1a1d29;border-radius:16px;padding:24px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);">
-    <div class="sp-note-t" style="font-size:13px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">💬 Note du coach</div>
+    <div class="sp-note-t" style="font-size:13px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">${_emo('💬 ')}Note du coach</div>
     <div style="font-size:15px;font-weight:600;margin-bottom:12px;">${esc(exo.nom)}</div>
     <div style="font-size:14px;color:#b4b8c4;line-height:1.6;white-space:pre-wrap;">${esc(exo.note)}</div>
     <button onclick="this.closest('div[style*=fixed]').remove()" style="margin-top:20px;width:100%;padding:12px;background:#2d3142;border:none;border-radius:10px;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;">Fermer</button>
@@ -1581,7 +1581,7 @@ function _pcAfficherReglageChrono() {
       ${[60,90,120,180].map(v => `<button class="${_pcTemps===v?'on':''}" onclick="pcSetChrono(${v})" style="padding:6px 10px;border-radius:12px;background:${_pcTemps===v?'#378ADD':'#2d3142'};color:white;border:none;font-size:12px;cursor:pointer;">${v<60?v+'s':Math.floor(v/60)+'min'+(v%60?String(v%60).padStart(2,'0'):'')}</button>`).join('')}
     </div>
     <div style="display:flex;gap:10px;">
-      <button class="sp-go" onclick="pcDemarrerChrono()" style="flex:1;padding:14px;background:#378ADD;color:white;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;">▶ Lancer</button>
+      <button class="sp-go" onclick="pcDemarrerChrono()" style="flex:1;padding:14px;background:#378ADD;color:white;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;">${_emo('▶ ')}Lancer</button>
       <button onclick="pcStopChrono()" style="padding:14px 20px;background:#2d3142;color:white;border:none;border-radius:8px;font-size:16px;cursor:pointer;">✕</button>
     </div>`;
 }
@@ -1605,7 +1605,7 @@ function _pcTickChrono() {
     clearInterval(_pcChronoInterval);
     _pcChronoInterval = null;
     overlay.style.background = '#1D9E75';
-    overlay.innerHTML = `<div style="font-size:32px;font-weight:700;">✅ Repos terminé !</div>
+    overlay.innerHTML = `<div style="font-size:32px;font-weight:700;">${_emo('✅ ')}Repos terminé !</div>
       <div style="font-size:14px;margin-top:10px;cursor:pointer;opacity:.8;" onclick="pcStopChrono()">Fermer ✕</div>`;
     if (navigator.vibrate) navigator.vibrate([300,100,300,100,300]);
     _pcJouerBeepFin();
@@ -1659,8 +1659,8 @@ async function pcDemarrerChrono() {
       headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
       body: JSON.stringify({
         client_id: S.client,
-        title: '⏱ Repos terminé !',
-        body: 'C\'est reparti 💪',
+        title: _emo('⏱ ') + 'Repos terminé !',
+        body: 'C\'est reparti' + (_emo(' 💪') || ' !'),
         urgent: true,
         delay_ms: _pcTemps * 1000,
         // Deep-link : ramène le client exactement sur la séance/semaine affichée au moment du
@@ -1711,7 +1711,7 @@ let _pcValideCol = false; // la colonne existe-t-elle ? (vérifié au chargement
 const _pcSuitValidation = () => typeof NV_SERIES_VALIDEES_COMPTES !== 'undefined' && NV_SERIES_VALIDEES_COMPTES.includes(getClient());
 const _pcValideActif = () => _pcValideCol && _pcSuitValidation();
 const _pcCompte = log => !log || log.valide !== false;
-const _pcLibelleFin = () => _pcSuitValidation() ? '✅ Terminer la séance' : '✅ Valider la séance';
+const _pcLibelleFin = () => _emo('✅ ') + (_pcSuitValidation() ? 'Terminer la séance' : 'Valider la séance');
 async function _pcSonderValide() {
   if (!_pcSuitValidation() || _pcValideCol) return;
   try {
@@ -1848,7 +1848,7 @@ function _pcFenetreFin(b) {
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;';
     overlay.innerHTML = `
       <div style="background:#151a28;border-radius:18px;width:100%;max-width:420px;max-height:80vh;display:flex;flex-direction:column;padding:18px;box-sizing:border-box;">
-        <div style="font-size:16px;font-weight:700;color:#fff;">⚠️ Toutes les séries n'ont pas été validées</div>
+        <div style="font-size:16px;font-weight:700;color:#fff;">${_emo('⚠️ ')}Toutes les séries n'ont pas été validées</div>
         <div style="font-size:13px;color:#8892a4;margin-top:6px;">${b.faites} série${b.faites > 1 ? 's' : ''} validée${b.faites > 1 ? 's' : ''} sur ${b.total}.${b.note ? ' ' + b.note : ''}${sansCompter ? ` ${sansCompter > 1 ? sansCompter + ' séries remplies mais pas validées ne compteront pas' : '1 série remplie mais pas validée ne comptera pas'} dans ta progression.` : ''}</div>
         <div style="overflow-y:auto;margin:12px 0;">${b.exos.map(e => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #1e2235;font-size:14px;color:#e8eaf0;"><span>${esc(e.nom)}</span><span style="color:#f0a500;white-space:nowrap;">${e.ok}/${e.nb}</span></div>`).join('')}</div>
         <div style="font-size:14px;color:#e8eaf0;margin-bottom:12px;">Tu veux quand même terminer ta séance ?</div>
@@ -1870,6 +1870,21 @@ function _pcFenetreFin(b) {
 const _pcAnimExos = () => _pcSuitValidation() && typeof nvAnimSeance === 'function' && typeof nvExosSeance === 'function';
 // ── Style « aplats » (mêmes comptes) : classe des pages, des fenêtres et du chrono. CSS dans index.html (.sp, .sp-fen, .sp-chr) ──
 function _spCl() { return _pcAnimExos() ? ' sp' : ''; }
+// Nouvelle interface : pas d'emoji. _emo rend l'emoji tel quel pour les autres comptes, une icône au trait (ou rien) pour les comptes autorisés.
+const _ICO_TRAITS = {
+  corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', crayon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', bulle: 'M4 5h16v11H11l-5 4v-4H4z',
+  chrono: 'M12 8v5l3 2M9 2h6M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', courbe: 'M3 17l6-6 4 4 8-8M15 7h6v6', etoile: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.7l6.2-.9z',
+  medaille: 'M8 3l3 6M16 3l-3 6M12 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 13v4', coche: 'M5 12.5l4.5 4.5L19 7.5', lieu: 'M12 21s7-6.5 7-11.5a7 7 0 0 0-14 0C5 14.5 12 21 12 21zM12 7.5a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6z',
+  trophee: 'M7 4h10v5a5 5 0 0 1-10 0zM7 5H4c0 4 1 5 3.5 5.5M17 5h3c0 4-1 5-3.5 5.5M12 14v4M8 20.5h8', couverts: 'M7 3v7a3 3 0 0 0 3 0V3M8.5 11v10M17 21V3c-3 2-3 6-3 9h3',
+  haltere: 'M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8', calendrier: 'M5 5h14v16H5zM9 3v4M15 3v4M9 14l2 2 4-4', photo: 'M4 7h4l2-3h4l2 3h4v13H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  echange: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4', carnet: 'M6 3h13v18H6zM6 8H4M6 12H4M6 16H4M10 8h5M10 12h5', cloche: 'M6 17V11a6 6 0 0 1 12 0v6l2 1H4zM10 21h4', regle: 'M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2', alerte: 'M12 4l9 16H3zM12 10v5M12 17.5v.5',
+};
+function _icoTrait(nom, css) { return `<svg class="sp-svg" aria-hidden="true" viewBox="0 0 24 24" fill="${nom === 'etoile' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1.15em;height:1.15em;vertical-align:-.22em;flex-shrink:0;${css || ''}"><path d="${_ICO_TRAITS[nom]}"/></svg>`; }
+function _emo(emoji, ico) { return !_pcAnimExos() ? emoji : ico ? _icoTrait(ico, / $/.test(emoji) ? 'margin-right:7px;' : '') : ''; }
+// Pastille colorée avec icône blanche, comme sur l'accueil ; « ancien » reste tel quel pour les autres comptes
+function _tuile(ancien, ico, couleur, taille) { return !_pcAnimExos() ? ancien : `<span style="display:inline-flex;align-items:center;justify-content:center;width:${taille}px;height:${taille}px;border-radius:${Math.round(taille * 0.3)}px;background:${couleur};color:#fff;font-size:${Math.round(taille * 0.5)}px;line-height:1;flex-shrink:0;">${_icoTrait(ico, 'vertical-align:0;')}</span>`; }
+// Textes d'aide écrits par nous uniquement (jamais un texte saisi par quelqu'un)
+function _sansEmo(html) { return !_pcAnimExos() ? html : html.replace(/ ?\(🔒\)/gu, '').replace(/(?:\p{Extended_Pictographic}\uFE0F?)+ ?/gu, ''); }
 function _spFen() { return _pcAnimExos() ? 'sp-fen' : ''; }
 // Exercice auquel appartient la série : nom, séries faites (prévu ou équivalent) et prévues
 function _pcInfoSerie(exId, sem) {
@@ -1932,11 +1947,11 @@ function _pcNvAnnoncer(avant, apres, serie) {
   Object.keys(apres.zones).forEach(z => {
     const n = apres.zones[z].niv, a = avant.zones[z] ? avant.zones[z].niv : 0;
     if (n <= a + 0.004) return;
-    if (nvPalier(n) > nvPalier(a) && a > 0) { if (typeof nvAnimDebloque === 'function' && Math.floor(n) > Math.floor(a)) nvAnimDebloque({ zone: z, niv: n, avant: a }); else { _pcToastNv(`🏆 <b>${NV_ZONE_NOM[z]}</b> : <b style="color:${nvCouleur(n)}">${nvRangComplet(n)}</b> !`, true); if (typeof nvHaptic === 'function') nvHaptic('succes'); } }
+    if (nvPalier(n) > nvPalier(a) && a > 0) { if (typeof nvAnimDebloque === 'function' && Math.floor(n) > Math.floor(a)) nvAnimDebloque({ zone: z, niv: n, avant: a }); else { _pcToastNv(`${_emo('🏆 ')}<b>${NV_ZONE_NOM[z]}</b> : <b style="color:${nvCouleur(n)}">${nvRangComplet(n)}</b> !`, true); if (typeof nvHaptic === 'function') nvHaptic('succes'); } }
     else lignes.push(`${NV_ZONE_NOM[z]} <b style="color:${nvCouleur(n)}">+${Math.max(1, Math.round((n - a) * 300))} XP</b> <span style="color:#8b93a7;">(${nvRangComplet(n)} ${Math.round(nvFracPalier(n) * 100)} %)</span>`);
   });
   const recs = _nvRecords(avant, apres);
   if (recs.length && typeof nvAnimRecord === 'function') nvAnimRecord({ exo: recs[0].exo, charge: recs[0].charge, reps: recs[0].reps, detail: recs[0].detail });
-  if (lignes.length) _pcToastNv('💪 ' + lignes.slice(0, 3).join('<br>'));
+  if (lignes.length) _pcToastNv(_emo('💪 ') + lignes.slice(0, 3).join('<br>'));
   else if (!Object.keys(apres.zones).length) _pcToastNv('✓ Série validée');
 }
