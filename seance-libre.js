@@ -721,9 +721,9 @@ function _hcLigne(source, ref, nom, seanceNom, serie, log, date, salle) {
 function _hcPost(rows) {
   return fetch(`${SUPABASE_URL}/rest/v1/historique_charges?on_conflict=client_id,source_ref,numero_serie`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal,resolution=merge-duplicates' }), body: JSON.stringify(rows) }).catch(() => {});
 }
-function _hcEnregistrer(source, ref, nom, seanceNom, serie, log, date) {
+function _hcEnregistrer(source, ref, nom, seanceNom, serie, log, date, salle) {
   if (!nom) return;
-  const ligne = _hcLigne(source, ref, nom, seanceNom, serie, log, date);
+  const ligne = _hcLigne(source, ref, nom, seanceNom, serie, log, date, salle);
   const k = ref + '|' + serie;
   _hcQueues[k] = (_hcQueues[k] || Promise.resolve()).then(() => _hcPost([ligne]));
 }
@@ -1149,18 +1149,29 @@ async function slChangerMachine(i) {
 }
 
 // ── Page « Mes salles » : créer, renommer, choisir la principale ──
-function slOuvrirSalles() { _slSub = 'salles'; setPage('seance-libre'); _salCharger(true).then(() => { if (S.page === 'seance-libre' && _slSub === 'salles') setPage('seance-libre'); }); }
+let _slSallesRetour = null; // page d'où on vient (null = séances perso)
+function slSallesRetour() { if (_slSallesRetour) { const p = _slSallesRetour; _slSallesRetour = null; _slSub = null; return setPage(p); } slOuvrirHisto(); }
+function slOuvrirSalles(retour) { _slSallesRetour = retour || null; _slSub = 'salles'; setPage('seance-libre'); _salCharger(true).then(() => { if (S.page === 'seance-libre' && _slSub === 'salles') setPage('seance-libre'); }); }
 async function _salEcrire(url, method, body) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${url}`, { method, headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(body) });
   if (!r.ok) throw new Error('enregistrement impossible');
 }
-async function slAjouterSalle() {
-  const nom = (prompt('Nom de la salle (ex : Fitness Park)') || '').trim(); if (!nom) return;
+// Crée une salle (la première devient la principale). Sert aussi à la page du programme. Renvoie true si c'est enregistré.
+async function _salCreer(nom) {
+  nom = (nom || '').trim().slice(0, 60); if (!nom) return false;
   const l = await _salCharger(true);
+  // Liste illisible (réseau) : on n'écrit rien, sinon on créerait une 2e salle « principale »
+  if (_salInconnu()) { showToast('Réseau indisponible, réessaie dans un instant.', '#c0392b'); return false; }
+  if (l.some(s => s.nom.trim().toLowerCase() === nom.toLowerCase())) { showToast('Cette salle est déjà dans ta liste.', '#c0392b'); return false; }
   try { await _salEcrire('client_salles', 'POST', { client_id: getClient(), nom, principale: !l.length, ordre: l.length }); }
-  catch (e) { showToast('Erreur : ' + e.message, '#c0392b'); return; }
-  await _salCharger(true); if (_slSub === 'salles') setPage('seance-libre');
+  catch (e) { showToast('Erreur : ' + e.message, '#c0392b'); return false; }
+  if (typeof _pcNvData !== 'undefined') _pcNvPromise = null;
+  await _salCharger(true);
   if (_salListe().length === 2) showToast('À chaque séance, tu choisiras la salle.', '#1D9E75');
+  return true;
+}
+async function slAjouterSalle() {
+  if (await _salCreer(prompt('Nom de la salle (ex : Fitness Park)')) && _slSub === 'salles') setPage('seance-libre');
 }
 async function slRenommerSalle(id) {
   const nom = (prompt('Nouveau nom', _salNom(id)) || '').trim(); if (!nom) return;
@@ -1187,7 +1198,7 @@ function _slRenderSalles() {
       <button class="btn-secondary" onclick="slRenommerSalle(${s.id})" aria-label="Renommer" style="width:auto;padding:6px 10px;font-size:12px;">${_emo('✏️','crayon')}</button></div>`).join('');
   return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-top:calc(env(safe-area-inset-top) + 14px);">
-      <button class="btn-secondary" onclick="slOuvrirHisto()" style="width:auto;padding:8px 12px;">←</button>
+      <button class="btn-secondary" onclick="slSallesRetour()" style="width:auto;padding:8px 12px;">←</button>
       <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">Mes salles</div></div>
     <div class="sp-d" style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Tu t'entraînes dans plusieurs salles ? Ajoute-les : à chaque séance tu choisis la salle, et les charges des machines et poulies sont gardées salle par salle. Barre, haltères et poids du corps restent communs.</div>
     ${_salCache === null ? '<div class="spinner" style="margin:30px auto;"></div>' : lignes}

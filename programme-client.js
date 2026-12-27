@@ -46,14 +46,14 @@ function _pcFlushOfflineQueue(){
     if (entry.kind === 'log') {
       const key = entry.id + '|' + entry.semaine + '|' + entry.serie;
       const current = _pcLogs[key] || { client_programme_exercice_id: entry.id, semaine: entry.semaine, numero_serie: entry.serie, charge:null, reps:null, rir:null, commentaire:null };
-      _pcLogs[key] = Object.assign({}, current, { [entry.field]: entry.value });
+      _pcLogs[key] = _pcAvecSalle(Object.assign({}, current, { [entry.field]: entry.value }), _pcSalleExo(entry.id, entry.semaine));
       _pcSaveQueues[key] = (_pcSaveQueues[key] || Promise.resolve()).then(() => _pcEnvoyerLogAvecRetry(entry.id, entry.semaine, entry.serie, entry.field, key));
     } else if (entry.kind === 'log_equiv') {
       const key = entry.id + '|' + entry.semaine + '|' + entry.serie;
       const current = _pcEquivLogs[key] || { equivalent_id: entry.id, semaine: entry.semaine, numero_serie: entry.serie, charge:null, reps:null, rir:null, commentaire:null };
-      _pcEquivLogs[key] = Object.assign({}, current, { [entry.field]: entry.value });
+      _pcEquivLogs[key] = _pcAvecSalle(Object.assign({}, current, { [entry.field]: entry.value }), _pcSalleExo(entry.id, entry.semaine, true));
       _pcEquivSaveQueues[key] = (_pcEquivSaveQueues[key] || Promise.resolve()).then(() => _pcEnvoyerLogEquivAvecRetry(entry.id, entry.semaine, entry.serie, entry.field, key));
-    }
+    } else if (entry.kind === 'hist_salle') _pcHistSalle(entry.id, entry.semaine);
   });
 }
 if (typeof window !== 'undefined') window.addEventListener('online', _pcFlushOfflineQueue);
@@ -156,7 +156,8 @@ async function loadProgrammeClient(deepLink) {
     // Logs chargés AVANT la sélection par défaut de semaine/séance — la détection du "premier
     // créneau vide" (_pcTrouverPremierTrou) en a besoin pour savoir ce qui est déjà rempli.
     const exoIds = _pcAllSeances().flatMap(s => (s.client_programme_exercices || []).map(ex => ex.id));
-    await Promise.all([chargerLogsProgramme(), _pcChargerEquivalents(exoIds), _pcChargerGifMap(), _pcChargerMachinePhotos(), _pcSonderValide()]);
+    await Promise.all([chargerLogsProgramme(), _pcChargerEquivalents(exoIds), _pcChargerGifMap(), _pcChargerMachinePhotos(), _pcSonderValide(), _pcSonderSalle(),
+      typeof _salAssure === 'function' ? _salAssure().catch(() => {}) : null]);
     // Rejoue toute saisie restée en attente d'une session précédente (app fermée avant confirmation
     // serveur, ou hors-ligne prolongé) — _pcLogs/_pcEquivLogs viennent d'être chargés, donc les
     // entrées avec un id existant repartent en PATCH plutôt qu'en POST doublon.
@@ -804,6 +805,7 @@ function renderPcSelectorPage() {
     ${renderHeader('Programme', '', false)}
     <div class="page${_spCl()}">
       ${_renderPcObjectifsBand()}
+      ${_pcDemandeSalle()}
       <div class="card">
         <div class="field-label">PROGRAMME</div>
         <div class="sp-prog" style="font-size:15px;font-weight:600;color:var(--accent);padding:6px 0;">${esc(cp.nom)}</div>
@@ -817,6 +819,7 @@ function renderPcSelectorPage() {
         <div class="field-label">SÉANCE</div>
         <select class="t-select" style="font-size:16px;" onchange="pcChangerSeance(this.value)">${optsSeances || '<option>—</option>'}</select>
       </div>
+      ${_pcCarteSalles()}
       <button class="btn-primary" onclick="pcOuvrirSeance()" ${canGo ? '' : 'disabled'}>${isReadonly ? _emo('👁 ') + 'Voir la séance' : 'Commencer →'}</button>
       <button class="btn-secondary" onclick="pcOuvrirSuivi()" style="margin-top:8px;width:100%;">${_emo('📊 ')}Suivi des charges</button>
       ${(_pcAutoEdition() && !isReadonly && seances.length > 1) ? `<button class="btn-secondary sp-seul" onclick="pcOuvrirReorganiserSeances()" style="margin-top:8px;width:100%;">${_emo('↕️ ')}Réorganiser mes séances</button>` : ''}
@@ -927,12 +930,12 @@ function _pcRightPanel(seance) {
 }
 
 // « Dernière fois » du programme : date et salle réelle, sans les charges (déjà dans « Sem N-1 »).
-// Séance de programme sans salle enregistrée → salle principale (pas de choix de salle dans le programme).
-function _pcDerniereFois(nom, exclure) {
-  const last = _hxDerniere(nom, { exclure, toutesMachines: true });
+// Machine ou poulie : dernière fois dans la salle de la séance (rien si jamais faite ici). Le reste est commun à toutes les salles.
+function _pcDerniereFois(nom, exclure, libId, salle) {
+  const last = _hxDerniere(nom, _salOpts({ exclure, toutesMachines: true }, { nom, exId: libId }, salle));
   if (!last) return '';
-  const salle = _salActif() ? _salNom(_salDe(last.salle)) : '';
-  return `<div class="sp-hx"><span style="color:#378ADD;font-weight:700;">Dernière fois</span> · ${last.date.split('-').reverse().slice(0, 2).join('/')}${salle ? ' · ' + esc(salle) : ''}</div>`;
+  const lieu = _salActif() ? _salNom(_salDe(last.salle)) : '';
+  return `<div class="sp-hx"><span style="color:#378ADD;font-weight:700;">Dernière fois</span> · ${last.date.split('-').reverse().slice(0, 2).join('/')}${lieu ? ' · ' + esc(lieu) : ''}</div>`;
 }
 
 // Rendu des lignes de séries, factorisé pour être utilisé identiquement côté
@@ -951,7 +954,7 @@ function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchange
       if (prevLog.reps)   parts.push(prevLog.reps + ' reps');
       if (prevLog.charge) parts.push(prevLog.charge + ' kg');
       if (prevLog.rir)    parts.push('RIR ' + prevLog.rir);
-      refPrec = `<div class="sp-prec" style="font-size:11px;color:#5a6172;margin-bottom:2px;padding-left:38px;">Sem ${semaine - 1} : ${parts.join(' · ')}</div>`;
+      refPrec = `<div class="sp-prec" style="font-size:11px;color:#5a6172;margin-bottom:2px;padding-left:38px;">${prevLog._quand || 'Sem ' + (semaine - 1)} : ${parts.join(' · ')}</div>`;
     }
     const roAttr = isReadonly ? 'disabled style="opacity:.55;padding:6px 2px;"' : 'style="padding:6px 2px;"';
     const valOn = validExId && _pcSerieValidee(validExId, semaine, s);
@@ -982,11 +985,12 @@ function renderPcSeancePage() {
   const optsSeances = blocSeances.map(s => `<option value="${s.id}" ${s.id === _pcSeanceId ? 'selected' : ''}>${esc(s.titre)}</option>`).join('');
 
   if (typeof _hxAssure === 'function') _hxAssure('programme-client');
+  const salleSeance = _pcSalleSeance(seance.id, _pcSemaine);
   // « Dernière fois » toutes sources (séance libre, perso, autre programme) — masqué si c'est déjà la Sem N-1 affichée série par série
   const hxDerniereFois = ex => {
     if (typeof _hxDerniere !== 'function') return '';
     const cur = 'g' + ex.id + '|' + _pcSemaine, prev = 'g' + ex.id + '|' + (_pcSemaine - 1);
-    if (_pcAnimExos()) return _pcDerniereFois(ex.nom, cur);
+    if (_pcAnimExos()) return _pcDerniereFois(ex.nom, cur, ex.exercice_id, salleSeance);
     // Comptes « plusieurs salles » : pas encore de choix de salle dans le programme → machines = salle principale
     const o = typeof _salOpts === 'function' && _salAutorise() ? _salOpts({ exclure: cur }, { nom: ex.nom, exId: ex.exercice_id }, _salPrincipale()) : { exclure: cur };
     const last = _hxDerniere(ex.nom, o);
@@ -1000,7 +1004,7 @@ function renderPcSeancePage() {
     const equiv = _pcEquivalents[ex.id];
     const setsHtml = _pcSetsHtml(nbSeries, _pcSemaine,
       s => _pcLogs[ex.id + '|' + _pcSemaine + '|' + s],
-      s => _pcLogs[ex.id + '|' + (_pcSemaine - 1) + '|' + s],
+      _pcPrecSalle(ex.nom, ex.exercice_id, 'g' + ex.id + '|' + _pcSemaine, salleSeance, nbSeries, s => _pcLogs[ex.id + '|' + (_pcSemaine - 1) + '|' + s]),
       isReadonly,
       (s, field) => `pcSauverLog(${ex.id},${s},'${field}',this.value)`,
       ex.id,
@@ -1029,7 +1033,7 @@ function renderPcSeancePage() {
       exercicesAvecEquiv.push(ex.id);
       const setsHtmlEquiv = _pcSetsHtml(nbSeries, _pcSemaine,
         s => _pcEquivLogs[equiv.id + '|' + _pcSemaine + '|' + s],
-        s => _pcEquivLogs[equiv.id + '|' + (_pcSemaine - 1) + '|' + s],
+        _pcPrecSalle(equiv.nom, equiv.exercice_id, 'e' + equiv.id + '|' + _pcSemaine, salleSeance, nbSeries, s => _pcEquivLogs[equiv.id + '|' + (_pcSemaine - 1) + '|' + s]),
         isReadonly,
         (s, field) => `pcSauverLogEquivalent(${equiv.id},${s},'${field}',this.value)`,
         'e' + equiv.id,
@@ -1137,6 +1141,7 @@ function renderPcSeancePage() {
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSeanceNav(this.value)">${optsSeances}</select>
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSemaineNav(this.value)">${optsSemaines}</select>
       </div>
+      ${_pcBandeauSalle(seance.id)}
       ${isReadonly ? `<div style="font-size:12px;color:var(--text-muted);background:var(--surface-2);border-radius:8px;padding:8px 12px;margin-bottom:12px;">${_emo('👁 ')}Lecture seule — ce bloc n'est pas actif. Aucune saisie possible.</div>` : ''}
       ${_pcOfflinePendingCount() > 0 ? `<div class="sp-alerte" style="font-size:12px;color:#f0a500;background:#f0a50018;border:1px solid #f0a50044;border-radius:8px;padding:8px 12px;margin-bottom:12px;">${_emo('⏳ ')}Sauvegarde en attente de connexion — tes saisies (${_pcOfflinePendingCount()}) sont gardées sur ton téléphone et s'enverront automatiquement dès que le réseau revient. Ne quitte pas la page.</div>` : ''}
       ${(_pcAutoEdition() && !isReadonly) ? `<button class="btn-secondary sp-seul" onclick="pcToggleEdition()" style="margin-bottom:12px;width:100%;">${_pcEditMode ? _emo('✅ ', 'coche') + 'Terminer la modification' : _emo('✏️ ', 'crayon') + 'Modifier cette séance'}</button>` : ''}
@@ -1246,17 +1251,19 @@ async function pcSauverLog(exerciceId, serie, field, value, sem) {
   const parsed = field === 'charge' ? (parseFloat((value + '').replace(',', '.')) || null)
     : field === 'reps'   ? (parseInt(value)   || null)
     : field === 'valide' ? !!value
+    : field === 'salle_id' ? value
     : (value || null);
   // Mise à jour optimiste avant le fetch pour que les appels rapides successifs
   // lisent toujours l'état le plus récent (évite race condition reps/charge)
-  _pcLogs[key] = Object.assign({}, current, { [field]: parsed });
+  const salle = _pcSalleExo(exerciceId, semaine);
+  _pcLogs[key] = _pcAvecSalle(Object.assign({}, current, { [field]: parsed }), salle);
   const bascule = _pcBasculeAuto(current, field, parsed); // série tapée mais pas encore validée, ou validée puis vidée
   if (bascule) _pcLogs[key].valide = false;
   const hist = _pcPourHistorique(current, _pcLogs[key]);
-  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && hist) {
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && field !== 'salle_id' && hist) {
     const se = _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === exerciceId));
     const ex = se && se.client_programme_exercices.find(e => e.id === exerciceId);
-    if (ex) _hcEnregistrer('prog', 'g' + exerciceId + '|' + semaine, ex.nom, (se.titre || '') + ' · S' + semaine, serie, hist);
+    if (ex) _hcEnregistrer('prog', 'g' + exerciceId + '|' + semaine, ex.nom, (se.titre || '') + ' · S' + semaine, serie, hist, undefined, salle);
   }
   // Persisté en local AVANT toute tentative réseau — si la connexion coupe ou que l'app se
   // ferme avant confirmation serveur, la valeur n'est jamais perdue (rejouée au prochain
@@ -1293,6 +1300,7 @@ async function _pcEnvoyerLogAvecRetry(exerciceId, semaine, serie, field, key, at
       if (log.rir         != null) body.rir         = log.rir;
       if (log.commentaire != null) body.commentaire = log.commentaire;
       if (log.valide      != null) body.valide      = log.valide;
+      if (log.salle_id    != null) body.salle_id    = log.salle_id;
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/client_programme_logs?on_conflict=client_programme_exercice_id,semaine,numero_serie`,
         { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation,resolution=merge-duplicates' }), body: JSON.stringify(body) }
@@ -1328,15 +1336,17 @@ async function pcSauverLogEquivalent(equivalentId, serie, field, value, sem) {
   const parsed = field === 'charge' ? (parseFloat((value + '').replace(',', '.')) || null)
     : field === 'reps'   ? (parseInt(value)   || null)
     : field === 'valide' ? !!value
+    : field === 'salle_id' ? value
     : (value || null);
-  _pcEquivLogs[key] = Object.assign({}, current, { [field]: parsed });
+  const salle = _pcSalleExo(equivalentId, semaine, true);
+  _pcEquivLogs[key] = _pcAvecSalle(Object.assign({}, current, { [field]: parsed }), salle);
   const bascule = _pcBasculeAuto(current, field, parsed); // série tapée mais pas encore validée, ou validée puis vidée
   if (bascule) _pcEquivLogs[key].valide = false;
   const hist = _pcPourHistorique(current, _pcEquivLogs[key]);
-  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && hist) {
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && field !== 'salle_id' && hist) {
     const eq = Object.values(_pcEquivalents).find(e => e.id === equivalentId);
     const se = eq && _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === eq.programme_exercice_id));
-    if (eq) _hcEnregistrer('equiv', 'e' + equivalentId + '|' + semaine, eq.nom, se ? (se.titre || '') + ' · S' + semaine : '', serie, hist);
+    if (eq) _hcEnregistrer('equiv', 'e' + equivalentId + '|' + semaine, eq.nom, se ? (se.titre || '') + ' · S' + semaine : '', serie, hist, undefined, salle);
   }
   _pcOfflineUpsert({ kind:'log_equiv', id: equivalentId, semaine, serie, field, value: parsed });
 
@@ -1364,6 +1374,7 @@ async function _pcEnvoyerLogEquivAvecRetry(equivalentId, semaine, serie, field, 
       if (log.rir         != null) body.rir         = log.rir;
       if (log.commentaire != null) body.commentaire = log.commentaire;
       if (log.valide      != null) body.valide      = log.valide;
+      if (log.salle_id    != null) body.salle_id    = log.salle_id;
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/client_programme_logs_equivalents?on_conflict=equivalent_id,semaine,numero_serie`,
         { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation,resolution=merge-duplicates' }), body: JSON.stringify(body) }
@@ -1402,7 +1413,7 @@ function renderPcSuiviPage() {
   // semaines des blocs précédents).
   const blocMaxSem = blocs.map(b => b.nombre_semaines || _pcSemainesForBloc(b.id));
   const blocOffset = blocs.map((_, bi) => { let off = 0; for (let i = 0; i < bi; i++) off += blocMaxSem[i]; return off; });
-  const progByEx = {}, progByExReps = {}, progByExRir = {};
+  const progByEx = {}, progByExReps = {}, progByExRir = {}, progByExSalle = {};
   Object.entries(_pcLogs).forEach(([key, l]) => {
     const parts = key.split('|');
     const exId = parseInt(parts[0]), sem = parseInt(parts[1]);
@@ -1418,6 +1429,7 @@ function renderPcSuiviPage() {
       progByExReps[exId][globalSem] = l.reps != null ? l.reps : null;
       if (!progByExRir[exId]) progByExRir[exId] = {};
       progByExRir[exId][globalSem] = l.rir != null ? l.rir : null;
+      (progByExSalle[exId] = progByExSalle[exId] || {})[globalSem] = _pcAutorise('_salDe') ? _salDe(l.salle_id) : null;
     }
   });
 
@@ -1444,7 +1456,14 @@ function renderPcSuiviPage() {
     const groupesHtml = groupes.map(g => {
       const rows = g.exos.map(ex => {
         const pts = progByEx[ex.id] || {};
-        const semRenseignees = semaines.filter(sLoc => pts[sLoc+offset] != null);
+        // Machine avec plusieurs salles : la progression se mesure entre semaines de la même salle (la plus récente)
+        const parSalle = _pcAutorise('_salActif') && _salActif() && _salMachine(ex.nom, ex.exercice_id) ? progByExSalle[ex.id] || {} : null;
+        let semRenseignees = semaines.filter(sLoc => pts[sLoc+offset] != null);
+        if (parSalle && semRenseignees.length) {
+          const toutes = semRenseignees.length, der = parSalle[semRenseignees[toutes-1]+offset];
+          semRenseignees = semRenseignees.filter(sLoc => parSalle[sLoc+offset] === der);
+          if (semRenseignees.length < 2 && toutes > 1) semRenseignees = [];
+        }
         const first = semRenseignees.length ? pts[semRenseignees[0]+offset] : null;
         const last = semRenseignees.length ? pts[semRenseignees[semRenseignees.length-1]+offset] : null;
         const delta = (first != null && last != null) ? last - first : null;
@@ -1458,6 +1477,7 @@ function renderPcSuiviPage() {
           return `<td style="text-align:center;white-space:nowrap;padding:6px 10px;">
             <div class="sp-tab-n" style="font-size:12.5px;font-weight:700;">${c}kg</div>
             ${r != null ? `<div class="sp-tab-r" style="font-size:10px;color:#8892a4;">${esc(String(r))} reps${rir!=null?' · RIR '+esc(String(rir)):''}</div>` : ''}
+            ${parSalle && parSalle[sLoc+offset] !== _salPrincipale() ? `<div class="sp-tab-r" style="font-size:10px;color:#8892a4;">${esc(_salNom(parSalle[sLoc+offset]))}</div>` : ''}
           </td>`;
         }).join('');
         return `<tr>
@@ -1714,6 +1734,132 @@ function pcStopChrono() {
 }
 
 
+// ── Salle de sport (comptes « plusieurs salles », helpers _sal* de seance-libre.js) ──
+// Toute la séance suit sa salle : chaque série porte salle_id (sql/2026-12-27_salle_programme.sql), vide = salle principale.
+let _pcSalleCol = false; // la colonne existe-t-elle ? (vérifié au chargement du programme)
+let _pcAjoutSalle = false; // champ « ajouter une salle » ouvert
+const _pcAutorise = f => typeof window[f] === 'function' && typeof _salAutorise === 'function' && _salAutorise();
+async function _pcSonderSalle() {
+  if (!_pcAutorise('_salDe') || _pcSalleCol) return;
+  try {
+    if (localStorage.getItem('at_pc_salle_col')) { _pcSalleCol = true; return; }
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/client_programme_logs_equivalents?select=salle_id&limit=1`, { headers: supaHeaders() });
+    if (r.ok) { _pcSalleCol = true; localStorage.setItem('at_pc_salle_col', '1'); }
+  } catch (e) {}
+}
+const _pcCleSalle = (seanceId, sem) => 'at_pc_salle_' + getClient() + '_' + seanceId + '_' + sem;
+// Séries déjà notées de la séance cette semaine-là (exercices prévus et équivalents)
+function _pcLogsSeance(seanceId, sem) {
+  const se = _pcAllSeances().find(x => x.id === seanceId), out = [];
+  ((se && se.client_programme_exercices) || []).forEach(ex => {
+    const eq = _pcEquivalents[ex.id];
+    Object.values(_pcLogs).forEach(l => { if (l.client_programme_exercice_id === ex.id && l.semaine === sem) out.push({ id: ex.id, log: l }); });
+    if (eq) Object.values(_pcEquivLogs).forEach(l => { if (l.equivalent_id === eq.id && l.semaine === sem) out.push({ id: eq.id, equiv: true, log: l }); });
+  });
+  return out;
+}
+// Salle de la séance : celle des séries déjà notées, sinon celle choisie, sinon la principale.
+function _pcSalleSeance(seanceId, sem) {
+  if (!_pcAutorise('_salDe')) return null;
+  const l = _pcLogsSeance(seanceId, sem).find(x => x.log.salle_id != null);
+  if (l) return +l.log.salle_id;
+  let c = null; try { c = localStorage.getItem(_pcCleSalle(seanceId, sem)); } catch (e) {}
+  return c ? +c : _salPrincipale();
+}
+function _pcSalleExo(id, sem, equiv) {
+  if (!_pcAutorise('_salDe')) return null;
+  const eq = equiv && Object.values(_pcEquivalents).find(e => e.id === id), exId = equiv ? eq && eq.programme_exercice_id : id;
+  const se = _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === exId));
+  return se ? _pcSalleSeance(se.id, sem) : null;
+}
+// Nouvelle série : elle prend la salle de la séance. Série déjà en base : on n'y touche pas.
+function _pcAvecSalle(log, salle) { return _pcSalleCol && !log.id && log.salle_id == null && salle != null ? Object.assign(log, { salle_id: salle }) : log; }
+// Repère au-dessus des cases : semaine d'avant si elle a été faite dans cette salle, sinon la dernière fois ici, sinon rien.
+// Seulement pour les machines et poulies, à partir de 2 salles.
+function _pcPrecSalle(nom, libId, cur, salle, nb, getPrev) {
+  if (salle == null || !_pcAutorise('_salDe') || !_salActif() || !_salMachine(nom, libId)) return getPrev;
+  for (let s = 1; s <= nb; s++) { const l = getPrev(s); if (l && l.reps != null && _pcCompte(l) && _salDe(l.salle_id) === salle) return getPrev; }
+  const last = typeof _hxDerniere === 'function' && _hxDerniere(nom, { exclure: cur, salle, toutesMachines: true });
+  if (!last) return () => null;
+  const quand = last.date.split('-').reverse().slice(0, 2).join('/');
+  return s => last.sets[s - 1] ? Object.assign({}, last.sets[s - 1], { _quand: quand }) : null;
+}
+function _pcBandeauSalle(seanceId) {
+  if (!_pcAutorise('_salDe') || _salInconnu()) return '';
+  const l = _salListe(), b = (txt, act) => `<button class="btn-secondary" onclick="${act}" style="width:auto;padding:6px 12px;font-size:12px;flex-shrink:0;margin:0;">${txt}</button>`;
+  return `<div class="card" style="padding:8px 10px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px;"><div style="flex:1;min-width:0;">${_emo('📍 ', 'lieu')}${l.length
+    ? `<b>${esc(_salNom(_pcSalleSeance(seanceId, _pcSemaine)))}</b>` : 'Ta salle de sport n\'est pas renseignée'}</div>${!l.length ? b('Renseigner', 'pcRetourSelector()') : l.length > 1 && _pcSalleCol ? b('Changer', 'pcChangerSalle()') : ''}</div>`;
+}
+async function pcChangerSalle() {
+  const seanceId = _pcSeanceId, sem = _pcSemaine;
+  await _salAssure();
+  const id = await _salDemander('Dans quelle salle ?');
+  if (id == null || id === _pcSalleSeance(seanceId, sem)) return;
+  try { localStorage.setItem(_pcCleSalle(seanceId, sem), id); } catch (e) {}
+  // Séries déjà notées : toute la séance passe dans la nouvelle salle (charges, reps et dates inchangées)
+  const deja = _pcLogsSeance(seanceId, sem);
+  deja.forEach(x => (x.equiv ? pcSauverLogEquivalent : pcSauverLog)(x.id, x.log.numero_serie, 'salle_id', id, sem));
+  if (deja.length) {
+    _pcOfflineUpsert({ kind: 'hist_salle', id: seanceId, semaine: sem, serie: 0, field: 'salle_id', value: id });
+    _pcHistSalle(seanceId, sem).then(() => { if (typeof _hxInvalider === 'function') _hxInvalider(); if (S.page === 'programme-client' && _pcSubPage === 'seance' && !document.querySelector('.set-input:focus')) setPage('programme-client'); });
+    if (_pcNvData) deja.forEach(x => { if (!x.equiv) (_pcNvData.logsParExo[x.id] || []).forEach(l => { if (l.semaine === sem) l.salle_id = id; }); });
+    else _pcNvPromise = null;
+    if (typeof _nvCache !== 'undefined') _nvCache = null;
+  }
+  setPage('programme-client');
+}
+// Même changement dans l'historique des charges (après les écritures en cours), rejoué au retour du réseau comme les séries.
+async function _pcHistSalle(seanceId, sem, essai) {
+  try {
+    if (typeof _hcQueues !== 'undefined') await Promise.all(Object.values(_hcQueues));
+    const refs = [...new Set(_pcLogsSeance(seanceId, sem).map(x => `"${x.equiv ? 'e' : 'g'}${x.id}|${sem}"`))], salle = _pcSalleSeance(seanceId, sem);
+    if (refs.length && salle != null) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${encodeURIComponent(getClient())}&source_ref=in.(${encodeURIComponent(refs.join(','))})`,
+        { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ salle_id: salle }) });
+      if (!r.ok) throw new Error('save_failed_' + r.status);
+    }
+    _pcOfflineRemove('hist_salle', seanceId, sem, 0, 'salle_id');
+  } catch (e) {
+    essai = essai || 0; if (essai >= 6) return;
+    await new Promise(r => setTimeout(r, Math.min(30000, 1000 * Math.pow(2, essai))));
+    return _pcHistSalle(seanceId, sem, essai + 1);
+  }
+}
+// Page de choix (semaine, séance) : on demande la salle tant qu'aucune n'est renseignée, puis on les liste.
+const _pcChampSalle = libelle => `<div style="display:flex;gap:8px;margin-top:10px;">
+    <input id="pcNomSalle" class="bilan-input" type="text" maxlength="60" autocomplete="off" placeholder="Nom de la salle" onkeydown="if(event.key==='Enter')pcAjouterSalle()" style="flex:1;min-width:0;font-size:16px;margin:0;">
+    <button id="pcNomSalleBtn" class="btn-primary" onclick="pcAjouterSalle()" style="width:auto;padding:10px 16px;margin:0;">${libelle}</button></div>`;
+function _pcDemandeSalle() {
+  if (!_pcAutorise('_salDe') || _salInconnu() || _salListe().length) return '';
+  return `<div class="card">
+      <div class="sp-n" style="font-size:15px;font-weight:700;text-transform:none;">${_emo('📍 ', 'lieu')}Dans quelle salle est-ce que tu t'entraînes ?</div>
+      ${_pcChampSalle('Valider')}
+    </div>`;
+}
+function _pcCarteSalles() {
+  if (!_pcAutorise('_salDe') || _salInconnu()) return '';
+  const l = _salListe(); if (!l.length) return '';
+  return `<div class="card">
+      <div style="display:flex;align-items:center;gap:8px;"><div class="field-label" style="flex:1;">${l.length > 1 ? 'TES SALLES DE SPORT' : 'TA SALLE DE SPORT'}</div>
+        <button class="sp-lien" onclick="slOuvrirSalles('programme-client')" style="background:none;border:none;color:#378ADD;font-size:13px;cursor:pointer;padding:0;">Modifier</button></div>
+      ${l.map(x => `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;"><div class="sp-n" style="flex:1;min-width:0;font-size:15px;font-weight:600;">${esc(x.nom)}</div>${x.principale && l.length > 1 ? '<span class="sp-pct up" style="font-size:11.5px;color:#1D9E75;">principale</span>' : ''}</div>`).join('')}
+      ${_pcAjoutSalle ? _pcChampSalle('Ajouter') : `<div class="sp-d" style="font-size:12.5px;color:var(--muted);margin-top:8px;">${l.length > 1 ? 'Pense à choisir la bonne salle en haut de ta séance.' : 'Tu t\'entraînes aussi dans une deuxième salle ? Ajoute-la : tes charges sur machine seront gardées salle par salle.'}</div>
+      <button class="btn-secondary" onclick="pcOuvrirAjoutSalle()" style="margin-top:8px;width:100%;">+ Ajouter une salle</button>`}
+    </div>`;
+}
+function pcOuvrirAjoutSalle() { _pcAjoutSalle = true; setPage('programme-client'); const i = document.getElementById('pcNomSalle'); if (i) i.focus(); }
+async function pcAjouterSalle() {
+  const i = document.getElementById('pcNomSalle'), b = document.getElementById('pcNomSalleBtn');
+  if (!i || (b && b.disabled)) return;
+  if (!i.value.trim()) { showToast('Écris le nom de ta salle.', '#f0a500'); i.focus(); return; }
+  if (b) b.disabled = true;
+  const ok = await _salCreer(i.value);
+  if (b) b.disabled = false;
+  if (!ok) return;
+  _pcAjoutSalle = false;
+  if (S.page === 'programme-client') setPage('programme-client');
+}
+
 // ── Validation de série + niveaux par muscle en direct (test : comptes autorisés par _nvAutorise) ──
 // Séries validées : enregistrées avec la série (colonne valide, sql/2026-12-25_series_validees_programme.sql) pour les comptes de
 // NV_SERIES_VALIDEES_COMPTES. valide null = ancienne série → compte. false = remplie mais pas validée → ne compte nulle part.
@@ -1761,7 +1907,7 @@ function _pcNvCharger() {
 // Remplace (ou ajoute) la série dans les données en mémoire, ou la retire si log == null.
 function _pcNvPoser(exId, sem, serie, log) {
   const l = (_pcNvData.logsParExo[exId] = (_pcNvData.logsParExo[exId] || []).filter(x => !(x.semaine === sem && x.numero_serie === serie)));
-  if (log) l.push({ client_programme_exercice_id: exId, semaine: sem, numero_serie: serie, charge: log.charge, reps: log.reps, rir: log.rir });
+  if (log) l.push({ client_programme_exercice_id: exId, semaine: sem, numero_serie: serie, charge: log.charge, reps: log.reps, rir: log.rir, salle_id: log.salle_id });
 }
 function _pcToastNv(html, long) {
   let box = document.getElementById('pcNvToasts');

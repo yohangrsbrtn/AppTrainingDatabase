@@ -59,7 +59,7 @@ async function nvChargerClient(clientId) {
   // Plusieurs salles (comptes de test seulement) : on lit en plus la salle de chaque séance et le type de charge des exos.
   // Repli sur la lecture habituelle si sql/2026-12-23_salles.sql n'est pas encore exécuté.
   const salles = NV_SALLES_COMPTES.includes(clientId);
-  const getOu = async (avec, sans) => { if (salles || NV_SERIES_VALIDEES_COMPTES.includes(clientId)) { const r = await fetch(`${SUPABASE_URL}/rest/v1/${avec}`, { headers: supaHeaders() }); if (r.ok) return r.json(); } return get(sans); };
+  const getOu = async (avec, sans) => { if (salles || NV_SERIES_VALIDEES_COMPTES.includes(clientId)) { const r = await fetch(`${SUPABASE_URL}/rest/v1/${avec}`, { headers: supaHeaders() }); if (r.ok) return r.json(); } return sans ? get(sans) : null; };
   const libresSel = (x, m) => `client_seances_libres_series?select=exercice_id,exercice_nom,charge,reps,rir${m || ''},client_seances_libres!inner(client_id,date${x})&client_seances_libres.client_id=eq.${encodeURIComponent(clientId)}&charge=not.is.null&limit=5000`;
   const [exercices, profil, mens, libres, progs, calibrations, sallesCli] = await Promise.all([
     getOu('exercices?select=id,nom,groupe_musculaire,type_charge&limit=1000', 'exercices?select=id,nom,groupe_musculaire&limit=1000'),
@@ -77,7 +77,8 @@ async function nvChargerClient(clientId) {
     const ids = idsParExo.slice(i, i + 150).join(',');
     for (let off = 0; ; off += 1000) {
       const req = plus => `client_programme_logs?client_programme_exercice_id=in.(${ids})&charge=not.is.null&select=client_programme_exercice_id,semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
-      const rows = NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
+      const rows = salles ? await getOu(req(',valide,salle_id'), null) || await getOu(req(',valide'), req(''))
+        : NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
       // valide === false : série remplie mais pas validée par le client → ne compte pas
       rows.forEach(l => { if (l.valide === false) return; (logsParExo[l.client_programme_exercice_id] = logsParExo[l.client_programme_exercice_id] || []).push(l); });
       if (rows.length < 1000) break;
@@ -94,6 +95,11 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
   const parEx = {};
   // Tractions : la charge saisie est le lest, le poids du corps compte toujours (0 kg de lest = tractions au poids de corps)
   const chargeTotale = (nom, c) => (NV_ETALONS[nom] && NV_ETALONS[nom].pdc) ? (poids ? poids * (NV_ETALONS[nom].part || 1) + (parseFloat(c) || 0) : 0) : parseFloat(c);
+  // Machine ou poulie faite dans une autre salle que la principale : progression comptée à part (autre machine, autre charge),
+  // pour qu'un changement de salle ne compte ni comme un progrès ni comme une baisse. Séries sans salle = salle principale.
+  // Autre machine pour le même exercice : à part aussi.
+  const cleExo = (lib, salle, machine) => lib.nom + (lib.type_charge === 'machine' && donnees.nbSalles >= 2 && salle != null && +salle !== +donnees.sallePrincipale ? '@' + salle : '')
+    + (lib.type_charge === 'machine' && machine != null ? '#' + machine : '');
   (donnees.progs || []).forEach((prog, pi) => (prog.client_programme_blocs || []).forEach((b, bi) => (b.client_programme_seances || []).forEach(se => (se.client_programme_exercices || []).forEach(ex => {
     const lib = donnees.exercices.find(l => l.id === ex.exercice_id) || donnees.exercices.find(l => l.nom.toLowerCase() === (ex.nom || '').toLowerCase());
     if (!lib) return;
@@ -102,7 +108,8 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
       const charge = chargeTotale(lib.nom, l.charge), reps = parseFloat(l.reps);
       if (!(charge > 0) || !(reps > 0)) return;
       const eff = Math.min(30, reps + (parseFloat(l.rir) || 0));
-      (parEx[lib.nom] = parEx[lib.nom] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre: pi * 1e6 + (b.ordre || bi) * 1e4 + (l.semaine || 0), t: l.updated_at ? new Date(l.updated_at).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
+      const cle = cleExo(lib, l.salle_id, null);
+      (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre: pi * 1e6 + (b.ordre || bi) * 1e4 + (l.semaine || 0), t: l.updated_at ? new Date(l.updated_at).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
     });
   }))));
   // Séances libres (enregistrées + série en cours validée à la salle) : mêmes calculs, rangées après les programmes
@@ -114,11 +121,8 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     if (!(charge > 0) || !(reps > 0)) return;
     if (cutoff && date && new Date(date).getTime() > cutoff) return;
     const eff = Math.min(30, reps + (parseFloat(l.rir) || 0));
-    // Machine ou poulie faite dans une autre salle que la principale : progression comptée à part (autre machine, autre charge),
-    // pour qu'un changement de salle ne compte ni comme un progrès ni comme une baisse. Séries sans salle = salle principale.
     const salle = l.salle_id != null ? l.salle_id : (l.client_seances_libres && l.client_seances_libres.salle_id);
-    const cle = lib.nom + (lib.type_charge === 'machine' && donnees.nbSalles >= 2 && salle != null && +salle !== +donnees.sallePrincipale ? '@' + salle : '')
-      + (lib.type_charge === 'machine' && l.machine_id != null ? '#' + l.machine_id : ''); // autre machine pour le même exercice : à part aussi
+    const cle = cleExo(lib, salle, l.machine_id);
     (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre: 1e8 + Math.floor((date ? new Date(date).getTime() : Date.now()) / 6048e5), t: date ? new Date(date).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
   });
   // Calibrations manuelles (kg × reps saisis par le client) : la plus récente par exercice fait foi — les séries antérieures sont ignorées
