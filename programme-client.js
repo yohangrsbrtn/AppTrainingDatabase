@@ -867,7 +867,7 @@ function _pcRenderChart(seance) {
       const vals = [];
       for (let s = 1; s <= (parseInt(ex.series) || 3); s++) {
         const log = _pcLogs[ex.id + '|' + sem + '|' + s];
-        if (log?.charge && _pcCompte(log)) {
+        if (log?.charge && _pcCompte(log) && !nvDeleste(ex.nom)) {
           const v = _e1rm(log.charge, log.reps, log.rir);
           if (v) vals.push(v);
         }
@@ -952,7 +952,7 @@ function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchange
     if (prevLog && _pcCompte(prevLog) && (prevLog.charge || prevLog.reps || prevLog.rir)) {
       const parts = [];
       if (prevLog.reps)   parts.push(prevLog.reps + ' reps');
-      if (prevLog.charge) parts.push(prevLog.charge + ' kg');
+      if (prevLog.charge) parts.push(prevLog.charge + ' kg'); else if (prevLog.charge === 0 && _pcDeleste(prevLog.client_programme_exercice_id || 'e' + prevLog.equivalent_id)) parts.push('sans aide');
       if (prevLog.rir)    parts.push('RIR ' + prevLog.rir);
       refPrec = `<div class="sp-prec" style="font-size:11px;color:#5a6172;margin-bottom:2px;padding-left:38px;">${prevLog._quand || 'Sem ' + (semaine - 1)} : ${parts.join(' · ')}</div>`;
     }
@@ -1248,7 +1248,7 @@ async function pcSauverLog(exerciceId, serie, field, value, sem) {
     numero_serie: serie,
     charge: null, reps: null, rir: null, commentaire: null
   };
-  const parsed = field === 'charge' ? (parseFloat((value + '').replace(',', '.')) || null)
+  const parsed = field === 'charge' ? _pcKg(exerciceId, value)
     : field === 'reps'   ? (parseInt(value)   || null)
     : field === 'valide' ? !!value
     : field === 'salle_id' ? value
@@ -1333,7 +1333,7 @@ async function pcSauverLogEquivalent(equivalentId, serie, field, value, sem) {
     numero_serie: serie,
     charge: null, reps: null, rir: null, commentaire: null
   };
-  const parsed = field === 'charge' ? (parseFloat((value + '').replace(',', '.')) || null)
+  const parsed = field === 'charge' ? _pcKg('e' + equivalentId, value)
     : field === 'reps'   ? (parseInt(value)   || null)
     : field === 'valide' ? !!value
     : field === 'salle_id' ? value
@@ -1414,16 +1414,20 @@ function renderPcSuiviPage() {
   const blocMaxSem = blocs.map(b => b.nombre_semaines || _pcSemainesForBloc(b.id));
   const blocOffset = blocs.map((_, bi) => { let off = 0; for (let i = 0; i < bi; i++) off += blocMaxSem[i]; return off; });
   const progByEx = {}, progByExReps = {}, progByExRir = {}, progByExSalle = {};
+  // Tractions et dips délestés : on garde le plus petit délestage de la semaine, et une baisse est un progrès
+  const delestes = new Set(blocs.flatMap(b => (b.client_programme_seances||[]).flatMap(s => (s.client_programme_exercices||[]).filter(ex => nvDeleste(ex.nom)).map(ex => ex.id))));
   Object.entries(_pcLogs).forEach(([key, l]) => {
     const parts = key.split('|');
     const exId = parseInt(parts[0]), sem = parseInt(parts[1]);
     const charge = parseFloat(l.charge);
-    if (isNaN(charge) || charge <= 0 || !_pcCompte(l)) return;
+    const moins = delestes.has(exId);
+    if (isNaN(charge) || (moins ? charge < 0 : charge <= 0) || !_pcCompte(l)) return;
     const bi = blocs.findIndex(b => (b.client_programme_seances||[]).some(s => (s.client_programme_exercices||[]).some(ex => ex.id === exId)));
     if (bi < 0) return;
     const globalSem = sem + (blocOffset[bi] || 0);
     if (!progByEx[exId]) progByEx[exId] = {};
-    if (!progByEx[exId][globalSem] || charge > progByEx[exId][globalSem]) {
+    const cur = progByEx[exId][globalSem];
+    if (cur == null || (moins ? charge < cur : charge > cur)) {
       progByEx[exId][globalSem] = charge;
       if (!progByExReps[exId]) progByExReps[exId] = {};
       progByExReps[exId][globalSem] = l.reps != null ? l.reps : null;
@@ -1468,7 +1472,8 @@ function renderPcSuiviPage() {
         const last = semRenseignees.length ? pts[semRenseignees[semRenseignees.length-1]+offset] : null;
         const delta = (first != null && last != null) ? last - first : null;
         const deltaStr = delta == null ? '—' : (delta >= 0 ? '+' : '') + delta.toFixed(1) + 'kg';
-        const deltaColor = delta > 0 ? '#1D9E75' : delta < 0 ? '#e05c5c' : '#8892a4';
+        const mieux = delestes.has(ex.id) ? -delta : delta;
+        const deltaColor = mieux > 0 ? '#1D9E75' : mieux < 0 ? '#e05c5c' : '#8892a4';
         const cells = semaines.map(sLoc => {
           const c = pts[sLoc+offset];
           if (c == null) return `<td style="text-align:center;color:#5a6172;font-size:12px;padding:6px 10px;">—</td>`;
@@ -1485,7 +1490,7 @@ function renderPcSuiviPage() {
             <div class="sp-tab-e" style="font-size:12.5px;font-weight:600;">${esc(ex.nom)}</div>
           </td>
           ${cells}
-          <td class="sp-tab-d${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}" style="text-align:center;white-space:nowrap;font-weight:700;font-size:12.5px;color:${deltaColor};padding:6px 10px;">${deltaStr}</td>
+          <td class="sp-tab-d${mieux > 0 ? ' up' : mieux < 0 ? ' down' : ''}" style="text-align:center;white-space:nowrap;font-weight:700;font-size:12.5px;color:${deltaColor};padding:6px 10px;">${deltaStr}</td>
         </tr>`;
       }).join('');
       return `<tr>
@@ -1918,6 +1923,14 @@ function _pcToastNv(html, long) {
   t.innerHTML = html; box.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 450); }, long ? 4500 : 2500);
 }
+// L'exercice de cette ligne (prévu ou équivalent) se note-t-il en délestage ?
+function _pcDeleste(exId) {
+  exId = String(exId);
+  const ex = exId[0] === 'e' ? Object.values(_pcEquivalents).find(q => q && String(q.id) === exId.slice(1)) : _pcAllSeances().flatMap(s => s.client_programme_exercices || []).find(x => String(x.id) === exId);
+  return !!ex && nvDeleste(ex.nom);
+}
+// Kg tapés : 0 = vide, sauf pour un exercice délesté où 0 veut dire « sans aide »
+function _pcKg(exId, v) { const n = parseFloat((v + '').replace(',', '.')); return n || (n === 0 && _pcDeleste(exId) ? 0 : null); }
 async function pcValiderSerie(exId, s) {
   if (typeof nvHaptic === 'function') nvHaptic('tick'); // dans le geste du doigt : seul moment où iOS accepte le retour haptique à coup sûr
   exId = String(exId);
@@ -1943,10 +1956,10 @@ async function pcValiderSerie(exId, s) {
     if (!(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne au moins les reps avant de valider.'); return; }
     // Pas de kg : demandé une seconde fois, pour les exos au poids du corps
     if (!(parseFloat(log.charge) > 0) && !(inputs[1] && inputs[1].value.trim() === '0') && _pcSansKg !== key) {
-      _pcSansKg = key; _pcToastNv('Pas de kg sur cette série. Au poids du corps ? Appuie encore sur ✓.', true); return;
+      _pcSansKg = key; _pcToastNv(_pcDeleste(exId) ? 'Note le délestage de la machine, ou 0 sans aide. Tu ne sais pas ? Appuie encore sur ✓.' : 'Pas de kg sur cette série. Au poids du corps ? Appuie encore sur ✓.', true); return;
     }
     _pcSansKg = null;
-  } else if (!(parseFloat(log.charge) > 0) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
+  } else if (!(parseFloat(log.charge) > 0 || (parseFloat(log.charge) === 0 && _pcDeleste(exId))) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
   local(true);
   if (_pcValideActif()) sauver('valide', true);
   const info = _pcAnimExos() ? _pcInfoSerie(exId, sem) : null;
@@ -2065,7 +2078,7 @@ async function _pcRecapSeance() {
     logs[ex.id] = prevu;
     [[prevu, ex.nom, false], [autre, eq && eq.nom, true]].forEach(([sets, nom, sansNiveau]) => {
       if (!sets.length) return;
-      series += sets.length; volume += sets.reduce((n, l) => n + (parseFloat(l.charge) || 0) * parseFloat(l.reps), 0);
+      series += sets.length; volume += sets.reduce((n, l) => n + nvKgSouleves(nom, l.charge) * parseFloat(l.reps), 0);
       liste.push({ nom, exId: ex.exercice_id, faites: sets.length, nb: prevu.length && autre.length ? 0 : nb, sets, sansNiveau });
     });
   });
@@ -2090,7 +2103,8 @@ function _nvRecords(avant, apres) {
   (apres.exos || []).forEach(e => {
     const a = (avant.exos || []).find(x => (x.cle || x.nom) === (e.cle || e.nom)); if (!a || !(a.best > 0) || !(e.best > a.best * 1.005)) return;
     const s = e.sets.reduce((m, x) => x.e1rm > m.e1rm ? x : m, e.sets[0]), sa = a.sets.reduce((m, x) => x.e1rm > m.e1rm ? x : m, a.sets[0]);
-    r.push({ exo: e.nom, charge: Math.round(s.charge * 10) / 10, reps: s.reps, detail: `Ancien : ${Math.round(sa.charge * 10) / 10} kg × ${sa.reps}` });
+    const moins = nvDeleste(e.nom), kg = x => Math.round((moins ? x.kg : x.charge) * 10) / 10;
+    r.push({ exo: e.nom, moins, charge: kg(s), reps: s.reps, detail: `Ancien : ${kg(sa)} kg${moins ? ' de délestage' : ''} × ${sa.reps}` });
   });
   return r;
 }

@@ -178,7 +178,7 @@ function nvAnimRecap(opts) {
   _nvaStyle();
   const ov = document.createElement('div'); ov.className = 'nva-ov'; ov.style.setProperty('--c', '#ffd76a');
   const lignes = (opts.muscles || []).map((m, i) => `<div class="ligne" style="animation-delay:${0.5 + i * 0.35}s;"><span style="flex:1;">${NV_ZONE_NOM[m.zone] || m.zone}</span><div class="nvr-b" data-i="${i}" style="width:48%;"></div></div>`).join('');
-  const recs = (opts.records || []).map((r, i) => `<div class="ligne" style="animation-delay:${0.5 + ((opts.muscles || []).length + i) * 0.35}s;"><span>${_tuile('🏅', 'medaille', '#f0a500', 26)}</span><span style="flex:1;">${_nvEsc(r.exo)}</span><b>${r.charge} kg × ${r.reps}</b></div>`).join('');
+  const recs = (opts.records || []).map((r, i) => `<div class="ligne" style="animation-delay:${0.5 + ((opts.muscles || []).length + i) * 0.35}s;"><span>${_tuile('🏅', 'medaille', '#f0a500', 26)}</span><span style="flex:1;">${_nvEsc(r.exo)}</span><b>${r.charge} kg${r.moins ? ' de délestage' : ''} × ${r.reps}</b></div>`).join('');
   ov.innerHTML = `<div class="nva-rays"></div><div class="nva-recap"><div style="text-align:center;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#ffd76a;">Séance terminée</div><div style="text-align:center;font-size:20px;font-weight:800;margin-top:4px;">${(opts.muscles || []).length} muscle${(opts.muscles || []).length > 1 ? 's' : ''} en progrès</div>${lignes}${recs ? '<div style="height:1px;background:#232c4a;margin-top:14px;"></div>' + recs : ''}<button class="nva-btn" style="display:block;margin:20px auto 0;animation-delay:${0.8 + ((opts.muscles || []).length + (opts.records || []).length) * 0.35}s;">Fermer</button></div>`;
   document.body.appendChild(ov);
   const fin = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 300); };
@@ -193,7 +193,7 @@ const _nvaCalme = () => !!(window.matchMedia && matchMedia('(prefers-reduced-mot
 let _nvaEcuNo = 0;
 const nvEcu = (niv, delai) => `<div class="nva-ecu"${delai ? ` style="--sd:${delai}s"` : ''}>${nvBadgeSvg(niv, 'e' + (++_nvaEcuNo) + '_')}<div class="shine"></div></div>`;
 const _nvaKg = n => String(Math.round(n * 10) / 10).replace('.', ',');
-const _nvaPerf = x => !(x.reps > 0) ? '' : x.charge > 0 ? `${_nvaKg(x.charge)} kg × ${x.reps}` : `${x.reps} reps`;
+const _nvaPerf = x => !(x.reps > 0) ? '' : x.charge > 0 ? `${_nvaKg(x.charge)} kg${x.moins ? ' de délestage' : ''} × ${x.reps}` : `${x.reps} reps${x.moins && x.charge === 0 ? ' sans aide' : ''}`;
 const _nvaPct = niv => Math.round(nvFracPalier(niv) * 100);
 // Deux échelles, deux animations : le rang d'un muscle (écusson, mesure la force) et le niveau d'un exercice (pastille bleue numérotée, monte en faisant des séries)
 const _NVA_MUSCLE = { pal: nvPalier, pct: _nvaPct, niv: p => p / 3 + 0.001, ecu: nvEcu, nom: nvRangComplet, col: nvCouleur };

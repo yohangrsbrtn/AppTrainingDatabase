@@ -10408,7 +10408,8 @@ function renderProgLogsGrille(blocs, progByEx, progByExReps, progByExRir, blocOf
         const last = semRenseignees.length ? pts[semRenseignees[semRenseignees.length-1]+offset] : null;
         const delta = (first!=null && last!=null) ? last-first : null;
         const deltaStr = delta==null ? '—' : (delta>=0?'+':'')+delta.toFixed(1)+' kg';
-        const deltaColor = delta>0?'#4caf50':delta<0?'var(--critical)':'var(--text-faint)';
+        const mieux = nvDeleste(ex.nom) ? -delta : delta;
+        const deltaColor = mieux>0?'#4caf50':mieux<0?'var(--critical)':'var(--text-faint)';
         const cells = semaines.map(sLoc => {
           const c = pts[sLoc+offset];
           if (c==null) return `<td style="text-align:center;color:var(--text-faint);font-size:12px;">—</td>`;
@@ -10491,6 +10492,7 @@ function renderProgLogsPage(el){
   const blocOffset = blocs.map((_, bi) => { let off=0; for(let i=0;i<bi;i++) off+=blocMaxSem[i]; return off; });
 
   // Build progression data cross-blocs avec semaines globales
+  const _del = new Set(blocs.flatMap(b=>(b.client_programme_seances||[]).flatMap(s=>(s.client_programme_exercices||[]).filter(ex=>nvDeleste(ex.nom)).map(ex=>String(ex.id))))); // exercices délestés : la charge est une aide, la plus petite est la meilleure
   const progByEx = {};
   const progByExReps = {}; // exId → globalSem → reps du set qui porte la charge max retenue (pour la grille)
   const progByExRir = {}; // exId → globalSem → RIR du même set (demande coach 2026-08-27 : visible aussi dans la grille, pas seulement en Vue semaine)
@@ -10498,11 +10500,11 @@ function renderProgLogsPage(el){
     const parts = key.split('|');
     const exId = parts[0], sem = parseInt(parts[1]);
     const charge = parseFloat(l.charge);
-    if (!isNaN(charge) && charge > 0) {
+    if (!isNaN(charge) && (_del.has(exId) ? charge >= 0 : charge > 0)) {
       const bi = exToBloc[exId] ?? 0;
       const globalSem = sem + (blocOffset[bi] || 0);
       if (!progByEx[exId]) progByEx[exId] = {};
-      if (!progByEx[exId][globalSem] || charge > progByEx[exId][globalSem]) {
+      if (progByEx[exId][globalSem] == null || (_del.has(exId) ? charge < progByEx[exId][globalSem] : charge > progByEx[exId][globalSem])) {
         progByEx[exId][globalSem] = charge;
         if (!progByExReps[exId]) progByExReps[exId] = {};
         progByExReps[exId][globalSem] = l.reps != null ? l.reps : null;
@@ -10559,7 +10561,8 @@ function renderProgLogsPage(el){
         const first = charges[0], last = charges[charges.length-1];
         const delta = last - first;
         const deltaStr = (delta>=0?'+':'')+delta.toFixed(1)+' kg';
-        const deltaColor = delta>0?'#4caf50':delta<0?'var(--critical)':'var(--text-faint)';
+        const mieux = nvDeleste(ex.nom) ? -delta : delta;
+        const deltaColor = mieux>0?'#4caf50':mieux<0?'var(--critical)':'var(--text-faint)';
         return `<div style="background:var(--surface);border-radius:var(--radius);margin-bottom:12px;padding:12px 14px;box-shadow:var(--shadow-sm);">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
             <div style="display:flex;align-items:center;">${_machinePhotoCoachHtml(ex)}<div>
@@ -10910,7 +10913,7 @@ async function cpCalculerCharges(bi){
     if (dejaLogueSet.has(ex.id)) { dejaLogue++; return; }
     const prevEx = prevExosByName[(ex.nom||'').toLowerCase()];
     const log = prevEx ? bestLogByExoId[prevEx.id] : null;
-    if (!log) { ignores++; return; }
+    if (!log || nvDeleste(ex.nom)) { ignores++; return; } // délestage : pas de 1RM
     const targetReps = _parseRepsHaut(ex.reps);
     if (!targetReps) { ignores++; return; }
     const targetRir = _parseRirMoyen(ex.rir);

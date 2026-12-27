@@ -162,7 +162,7 @@ function _slRenderSeance() {
   let nbOk = 0, tonnage = 0;
   const exos = d.exos.map((ex, i) => {
     const sets = ex.series.map((s, j) => {
-      if (s.ok) { nbOk++; tonnage += (parseFloat(s.charge) || 0) * (parseFloat(s.reps) || 0); }
+      if (s.ok) { nbOk++; tonnage += nvKgSouleves(ex.nom, s.charge) * (parseFloat(s.reps) || 0); }
       return `<div class="set-row${s.ok ? ' valide' : ''}">
         <span class="set-num">S${j + 1}</span>
         <input class="set-input${!s.ok && s.pre && s.pre.reps ? ' pre' : ''}" type="text" inputmode="decimal" placeholder="Rep" value="${esc(s.reps == null ? '' : String(s.reps))}" onchange="slChamp(${i},${j},'reps',this.value,this)">
@@ -272,7 +272,7 @@ function slDeplacerExo(i, sens) {
 function slSupprimerExo(i) { if (!confirm('Retirer cet exercice ?')) return; const d = _slDraft(); d.exos.splice(i, 1); _slSave(d); setPage('seance-libre'); }
 function slValiderSerie(i, j) {
   const d = _slDraft(), s = d.exos[i].series[j];
-  if (!s.ok && (!(s.charge > 0) || !(s.reps > 0))) { showToast('Renseigne les reps et les kg avant de valider.', '#f0a500'); return; }
+  if (!s.ok && (!(s.charge > 0 || (nvDeleste(d.exos[i].nom) && parseFloat(s.charge) === 0)) || !(s.reps > 0))) { showToast('Renseigne les reps et les kg avant de valider.', '#f0a500'); return; }
   s.ok = !s.ok; if (s.ok) d.fin = s.t = Date.now(); // heure de la dernière série validée = vraie fin si « Terminer » est oublié
   _slSave(d); setPage('seance-libre');
   if (s.ok && !_slEditId) {
@@ -480,7 +480,7 @@ async function slTerminer() {
         if (muscles.length || records.length) recap = { muscles, records };
         if (typeof _pcAnimExos === 'function' && _pcAnimExos()) {
           const liste = d.exos.map(ex => { const sets = ex.series.filter(x => x.ok); return { nom: ex.nom, exId: ex.exId, faites: sets.length, nb: ex.series.length, sets }; }).filter(x => x.faites);
-          anim = { nom: _slSansNom(d.nom) ? '' : d.nom, series: live.length, volume: live.reduce((n, x) => n + (parseFloat(x.charge) || 0) * (parseFloat(x.reps) || 0), 0), exos: nvExosSeance(nv, av, ap, liste), muscles };
+          anim = { nom: _slSansNom(d.nom) ? '' : d.nom, series: live.length, volume: live.reduce((n, x) => n + nvKgSouleves(x.exercice_nom, x.charge) * (parseFloat(x.reps) || 0), 0), exos: nvExosSeance(nv, av, ap, liste), muscles };
         }
       }
     } catch (e) {}
@@ -669,7 +669,7 @@ function _slRenderHisto() {
   const nomsPris = new Set(_slARefaire().map(g => _slNorm(g.s.nom)));
   const liste = (_slToutVoir ? histo : histo.slice(0, 15)).map(s => {
     const ser = s.client_seances_libres_series || [];
-    const ton = ser.reduce((a, x) => a + (x.charge || 0) * (x.reps || 0), 0);
+    const ton = ser.reduce((a, x) => a + nvKgSouleves(x.exercice_nom, x.charge) * (x.reps || 0), 0);
     const nbExo = new Set(ser.map(x => x.ordre_exo)).size;
     let detail = '';
     if (_slOuverte === String(s.id)) {
@@ -789,6 +789,11 @@ function _hxCharger() {
       const sessions = Object.values(exos[k].sessions).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
       sessions.forEach(ss => {
         ss.sets.sort((a, b) => a.n - b.n);
+        if (nvDeleste(exos[k].nom)) { // délestage : la meilleure série est celle avec le moins d'aide, pas de 1RM ni de kg soulevés
+          const aide = x => x.charge == null ? Infinity : x.charge;
+          ss.e1rm = 0; ss.ton = 0; ss.moins = true; ss.top = ss.sets.slice().sort((a, b) => aide(a) === aide(b) ? b.reps - a.reps : aide(a) - aide(b))[0];
+          return;
+        }
         ss.e1rm = Math.max(0, ...ss.sets.map(x => _sl1RM(x.charge, x.reps)));
         ss.top = ss.sets.slice().sort((a, b) => (b.charge || 0) - (a.charge || 0) || b.reps - a.reps)[0];
         ss.ton = ss.sets.reduce((a, x) => a + (x.charge || 0) * x.reps, 0);
@@ -831,7 +836,7 @@ function _hxHtml(nom, opts) {
   const ss = _hxDerniere(nom, opts); if (!ss) return _salRepere(nom, opts);
   return `<div class="sp-hx" style="font-size:11.5px;color:#8892a4;background:#378ADD12;border:1px solid #378ADD33;border-radius:8px;padding:5px 8px;margin-top:6px;">
     <span style="color:#378ADD;font-weight:700;">${_emo('↩ ')}Dernière fois</span> · ${ss.date.split('-').reverse().slice(0, 2).join('/')} · ${_hxSrc(ss.src)}${opts && opts.salle != null ? ' · ' + _emo('📍 ') + esc(_salNom(opts.salle)) : ''}<br>
-    <span style="color:var(--text);font-weight:600;">${ss.sets.map(x => `${_slFmt(x.reps)}×${_slFmt(x.charge)}${x.charge != null ? 'kg' : ''}`).join(' · ')}</span></div>`;
+    <span style="color:var(--text);font-weight:600;">${ss.sets.map(x => `${_slFmt(x.reps)}×${_slFmt(x.charge)}${x.charge != null ? 'kg' : ''}`).join(' · ')}${ss.moins ? ' de délestage' : ''}</span></div>`;
 }
 
 let _slProg = null, _slProgExo = null, _slProgRetour = null;
@@ -866,7 +871,7 @@ function _slRenderProgression() {
       return `<div class="card" data-n="${esc(_slNorm(e.nom))}" style="padding:10px 12px;margin-bottom:6px;cursor:pointer;" onclick="slProgOuvrirExo(${i})">
         <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:14px;font-weight:600;">${esc(e.nom)}${_salTag(e)}</div>
         ${delta != null ? `<div class="sp-pct${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}" style="font-size:12px;font-weight:700;color:${delta > 0 ? '#1D9E75' : delta < 0 ? '#e05555' : 'var(--muted)'};">${delta > 0 ? '+' : ''}${delta}%</div>` : ''}</div>
-        <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${ss.length} séance${ss.length > 1 ? 's' : ''} · dernière ${l.date.split('-').reverse().join('/')} · ${l.top ? _slFmt(l.top.charge) + ' kg × ' + _slFmt(l.top.reps) : ''}</div></div>`;
+        <div class="sp-d" style="font-size:12px;color:var(--muted);margin-top:2px;">${ss.length} séance${ss.length > 1 ? 's' : ''} · dernière ${l.date.split('-').reverse().join('/')} · ${l.top ? _slFmt(l.top.charge) + (l.moins ? ' kg de délestage × ' : ' kg × ') + _slFmt(l.top.reps) : ''}</div></div>`;
     }).join('');
     return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">${head('Progression par exercice')}
       <input type="text" class="sp-rech" placeholder="Chercher un exercice…" oninput="_slProgFiltrer(this.value)" style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);margin-bottom:10px;box-sizing:border-box;">
@@ -877,6 +882,7 @@ function _slRenderProgression() {
   const ss = ex.sessions;
   const best = ss.reduce((b, x) => x.e1rm > b.e1rm ? x : b, ss[0]);
   const maxC = ss.reduce((b, x) => (x.top && (x.top.charge || 0) > (b.top ? b.top.charge || 0 : 0)) ? x : b, ss[0]);
+  const aideDe = x => !x.top || x.top.charge == null ? Infinity : x.top.charge, minD = ss.reduce((b, x) => aideDe(x) < aideDe(b) || (aideDe(x) === aideDe(b) && x.top.reps > b.top.reps) ? x : b, ss[0]); // exercice délesté : le moins d'aide
   // Graphe 1RM estimé
   let chart = '';
   const pts = ss.filter(x => x.e1rm > 0);
@@ -897,9 +903,10 @@ function _slRenderProgression() {
       <div style="display:flex;justify-content:space-between;gap:8px;"><div class="sp-n" style="font-size:13px;font-weight:600;">${x.date.split('-').reverse().join('/')}</div>
       <div class="sp-d" style="font-size:11px;color:var(--muted);">${_hxSrc(x.src)} · ${esc(x.seance || '')}</div></div>
       <div class="sp-e" style="font-size:12px;margin-top:3px;">${x.sets.map(s => `${_slFmt(s.reps)}×${_slFmt(s.charge)}`).join(' · ')}</div>
-      <div class="sp-d" style="font-size:11px;color:var(--muted);margin-top:2px;">1RM est. ${_slFmt(x.e1rm)} kg · ${Math.round(x.ton)} kg soulevés</div></div>`).join('');
+      ${x.moins ? '' : `<div class="sp-d" style="font-size:11px;color:var(--muted);margin-top:2px;">1RM est. ${_slFmt(x.e1rm)} kg · ${Math.round(x.ton)} kg soulevés</div>`}</div>`).join('');
   return `<div id="app"><div class="page${typeof _spCl === 'function' ? _spCl() : ''}">${head(esc(ex.nom) + _salTag(ex))}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+    ${ss[0].moins ? `<div class="card" style="padding:10px;margin-bottom:8px;"><div class="sp-d" style="font-size:11px;color:var(--muted);">Meilleure série</div><div class="sp-rec" style="font-size:17px;font-weight:700;">${minD.top.charge == null ? '—' : _slFmt(minD.top.charge) + ' kg de délestage × ' + _slFmt(minD.top.reps)}</div><div class="sp-d" style="font-size:11px;color:var(--muted);">${minD.date.split('-').reverse().join('/')} · moins il y a de délestage, plus la série est dure</div></div>` : ''}
+    <div style="display:${ss[0].moins ? 'none' : 'grid'};grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
       <div class="card" style="padding:10px;margin:0;"><div class="sp-d" style="font-size:11px;color:var(--muted);">Record 1RM estimé</div><div class="sp-rec" style="font-size:17px;font-weight:700;">${_slFmt(best.e1rm)} kg</div><div class="sp-d" style="font-size:11px;color:var(--muted);">${best.date.split('-').reverse().join('/')}</div></div>
       <div class="card" style="padding:10px;margin:0;"><div class="sp-d" style="font-size:11px;color:var(--muted);">Charge max</div><div class="sp-rec" style="font-size:17px;font-weight:700;">${maxC.top ? _slFmt(maxC.top.charge) + ' kg × ' + _slFmt(maxC.top.reps) : '—'}</div><div class="sp-d" style="font-size:11px;color:var(--muted);">${maxC.date.split('-').reverse().join('/')}</div></div>
     </div>
@@ -966,8 +973,9 @@ const COTE_COMPTES = ['yohanp'];
 const COTE_EXOS = ['Développé couché machine', 'Développé incliné machine', 'Développé décliné machine', 'Développé machine assis',
   'Développé militaire machine', 'Lateral row', 'Lateral low row'];
 function _coteLigne(nom, avecOk) {
-  if (!COTE_COMPTES.includes(getClient()) || !COTE_EXOS.some(n => _slNorm(n) === _slNorm(nom))) return '';
-  return `<div class="set-cote"><span class="set-num"></span><i></i><b>kg par côté</b><i></i>${avecOk ? '<span class="set-cote-ok"></span>' : ''}</div>`;
+  const moins = nvDeleste(nom);
+  if (!moins && (!COTE_COMPTES.includes(getClient()) || !COTE_EXOS.some(n => _slNorm(n) === _slNorm(nom)))) return '';
+  return `<div class="set-cote"><span class="set-num"></span><i></i><b>${moins ? 'kg délestés' : 'kg par côté'}</b><i></i>${avecOk ? '<span class="set-cote-ok"></span>' : ''}</div>`;
 }
 // Filtre « Dernière fois » : par salle seulement pour une machine, et seulement à partir de 2 salles
 function _salOpts(opts, ex, salle) {
@@ -1060,9 +1068,9 @@ function _salRepere(nom, opts) {
   const iciAutre = opts.machine != null ? _hxDerniere(nom, Object.assign({}, opts, { toutesMachines: true })) : null; // même salle, autre machine
   const autre = iciAutre || (opts.salle != null ? _hxDerniere(nom, Object.assign({}, opts, { salle: null, saufSalle: opts.salle, toutesMachines: true })) : null);
   if (!autre) return '';
-  const top = Math.max(...autre.sets.map(x => x.charge || 0));
+  const top = autre.moins ? (autre.top.charge || 0) : Math.max(...autre.sets.map(x => x.charge || 0));
   return `<div class="sp-hx" style="font-size:11.5px;color:#8892a4;background:#8892a412;border:1px solid #8892a433;border-radius:8px;padding:5px 8px;margin-top:6px;">
-    ${iciAutre ? 'Première fois sur cette machine · ' + esc(_macNom(autre.machine)) : 'Première fois ici · À ' + esc(_salNom(_salDe(autre.salle)) || 'l\'autre salle')} : ${_slFmt(top)} kg</div>`;
+    ${iciAutre ? 'Première fois sur cette machine · ' + esc(_macNom(autre.machine)) : 'Première fois ici · À ' + esc(_salNom(_salDe(autre.salle)) || 'l\'autre salle')} : ${_slFmt(top)} kg${autre.moins ? ' de délestage' : ''}</div>`;
 }
 
 // ── Plusieurs machines pour le même exercice (mêmes comptes que les salles, « Mes séances perso » seulement) ──

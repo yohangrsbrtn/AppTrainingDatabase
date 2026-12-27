@@ -20,6 +20,9 @@ const NV_ETALONS = {
   'Développé militaire haltères': { zones: ['epaules'],                                     h: [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85], bas: false }, // charge d'UN haltère
   'Tractions':               { zones: ['lats', 'biceps'],                                    h: [1.05, 1.20, 1.35, 1.50, 1.70, 1.90, 2.10, 2.30], bas: false, pdc: true }, // charge = lest, ratio = (poids+lest)/poids
   'Dips pdc':                { zones: ['triceps'], h: [1.15, 1.35, 1.55, 1.80, 2.05, 2.30, 2.55, 2.80], bas: false, pdc: true }, // charge = lest, ratio = (poids+lest)/poids
+  // Machines à délestage : la charge saisie est l'aide de la machine, ratio = (poids - délestage)/poids. Mêmes barres que sans aide.
+  'Tractions délestées':     { zones: ['lats', 'biceps'],                                    h: [1.05, 1.20, 1.35, 1.50, 1.70, 1.90, 2.10, 2.30], bas: false, pdc: true, moins: true },
+  'Dips délestés':           { zones: ['triceps'], h: [1.15, 1.35, 1.55, 1.80, 2.05, 2.30, 2.55, 2.80], bas: false, pdc: true, moins: true },
   'Crunch au sol':           { zones: ['abdos'], label: 'Crunch au sol (disque sur la poitrine)', h: [0.35, 0.45, 0.55, 0.70, 0.85, 1.00, 1.20, 1.40], bas: false, pdc: true, part: 0.3 }, // charge = lest ; le buste pèse ~30 % du poids de corps
   'Rowing barre':            { zones: ['traps'], label: 'Rowing barre (pronation)',          h: [0.40, 0.60, 0.80, 1.00, 1.20, 1.40, 1.65, 1.90], bas: false },
 };
@@ -49,7 +52,9 @@ const nvFracPalier = niv => niv >= 9 ? 1 : ((niv * 3) % 1);                     
 const NV_SALLES_COMPTES = ['yohanp', 'perrineayot']; // plusieurs salles : test sur ces comptes seulement (pas de passe-droit coach)
 const NV_SERIES_VALIDEES_COMPTES = ['yohanp', 'perrineayot']; // programme : seules les séries validées comptent (test, pas de passe-droit coach)
 const NV_ZONES_VERROU = [...new Set(Object.values(NV_ETALONS).flatMap(e => e.zones))]; // zones qui exigent un étalon calibré
-const nvEtalonsDeZone = z => Object.keys(NV_ETALONS).filter(n => NV_ETALONS[n].zones.includes(z));
+const nvDeleste = nom => !!(NV_ETALONS[nom] && NV_ETALONS[nom].moins); // charge saisie = aide de la machine : moins il y en a, plus c'est fort
+const nvKgSouleves = (nom, c) => nvDeleste(nom) ? 0 : parseFloat(c) || 0; // pour les volumes : une aide n'est pas une charge soulevée
+const nvEtalonsDeZone = z => Object.keys(NV_ETALONS).filter(n => NV_ETALONS[n].zones.includes(z) && !nvDeleste(n));
 const nvRang = niv => NV_RANGS[Math.max(0, Math.min(8, Math.floor(niv) - 1))];
 const nvRangComplet = niv => nvRang(niv) + ' ' + NV_ROMAIN[nvSous(niv) - 1];
 const nvCouleur = niv => niv == null ? '#2a2f3f' : NV_COULEURS[Math.max(0, Math.min(8, Math.floor(niv) - 1))];
@@ -100,7 +105,8 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     x.n++; x.t = Math.min(x.t, t || Date.now()); if (e1rm > 0) x.best[cle] = Math.max(x.best[cle] || 0, e1rm);
   };
   // Tractions : la charge saisie est le lest, le poids du corps compte toujours (0 kg de lest = tractions au poids de corps)
-  const chargeTotale = (nom, c) => (NV_ETALONS[nom] && NV_ETALONS[nom].pdc) ? (poids ? poids * (NV_ETALONS[nom].part || 1) + (parseFloat(c) || 0) : 0) : parseFloat(c);
+  // Exercice délesté : le délestage est retiré du poids du corps ; pas noté = on ne connaît pas la force, la série compte seulement pour les points
+  const chargeTotale = (nom, c) => nvDeleste(nom) ? (poids && parseFloat(c) >= 0 ? Math.max(0, poids - parseFloat(c)) : 0) : (NV_ETALONS[nom] && NV_ETALONS[nom].pdc) ? (poids ? poids * (NV_ETALONS[nom].part || 1) + (parseFloat(c) || 0) : 0) : parseFloat(c);
   // Machine ou poulie faite dans une autre salle que la principale : progression comptée à part (autre machine, autre charge),
   // pour qu'un changement de salle ne compte ni comme un progrès ni comme une baisse. Séries sans salle = salle principale.
   // Autre machine pour le même exercice : à part aussi.
@@ -115,7 +121,7 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
       const eff = Math.min(30, reps + (parseFloat(l.rir) || 0)), cle = lib ? cleExo(lib, l.salle_id, null) : nom, ordre = pi * 1e6 + (b.ordre || bi) * 1e4 + (l.semaine || 0);
       compter(nom, 'p' + ex.id + '|' + l.semaine, cle, ordre, l.updated_at ? new Date(l.updated_at).getTime() : null, charge * (1 + eff / 30));
       if (!lib || !(charge > 0)) return;
-      (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t: l.updated_at ? new Date(l.updated_at).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
+      (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t: l.updated_at ? new Date(l.updated_at).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps, ...(nvDeleste(lib.nom) ? { kg: parseFloat(l.charge) } : {}) });
     });
   }))));
   // Séances libres (enregistrées + série en cours validée à la salle) : mêmes calculs, rangées après les programmes
@@ -130,7 +136,7 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     const cle = lib ? cleExo(lib, salle, l.machine_id) : nom, t = date ? new Date(date).getTime() : null, ordre = 1e8 + Math.floor((t || Date.now()) / 6048e5);
     compter(nom, 'l' + date, cle, ordre, t, charge * (1 + eff / 30));
     if (!lib || !(charge > 0)) return;
-    (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t, e1rm: charge * (1 + eff / 30), charge, reps });
+    (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t, e1rm: charge * (1 + eff / 30), charge, reps, ...(nvDeleste(lib.nom) ? { kg: parseFloat(l.charge) } : {}) });
   });
   // Calibrations manuelles (kg × reps saisis par le client) : la plus récente par exercice fait foi — les séries antérieures sont ignorées
   // pour cet exercice, ce qui permet aussi de recaler un rang à la baisse (blessure, reprise).
@@ -220,10 +226,11 @@ function nvNiveauxExos(faits) {
 // Exercices d'une séance entre deux calculs. liste : [{ nom, exId, faites, nb, sets: [{charge,reps,rir}] }], dans l'ordre de la séance.
 // Rend { nom, faites, nb, charge, reps } + { de, vers, record, pct, meilleure } quand l'exercice a un niveau.
 function nvExosSeance(donnees, avant, apres, liste) {
-  const e1 = s => (parseFloat(s.charge) || 0) * (1 + Math.min(30, (parseFloat(s.reps) || 0) + (parseFloat(s.rir) || 0)) / 30);
+  const e1 = (s, moins) => moins ? (parseFloat(s.charge) >= 0 ? -parseFloat(s.charge) : -1e6) : (parseFloat(s.charge) || 0) * (1 + Math.min(30, (parseFloat(s.reps) || 0) + (parseFloat(s.rir) || 0)) / 30);
   return liste.map(x => {
-    const top = (x.sets || []).filter(s => parseFloat(s.reps) > 0).sort((a, b) => e1(b) - e1(a) || b.reps - a.reps)[0];
+    const moins = nvDeleste(x.nom), top = (x.sets || []).filter(s => parseFloat(s.reps) > 0).sort((a, b) => e1(b, moins) - e1(a, moins) || b.reps - a.reps)[0];
     const r = { nom: x.nom, faites: x.faites, nb: x.nb, charge: top ? parseFloat(top.charge) || 0 : 0, reps: top ? +top.reps : 0 };
+    if (moins) { r.moins = true; if (!top || !(parseFloat(top.charge) >= 0)) r.charge = null; } // null = délestage pas noté, 0 = sans aide
     if (x.sansNiveau) return r;
     const lib = donnees.exercices.find(l => l.id === x.exId) || donnees.exercices.find(l => l.nom.toLowerCase() === (x.nom || '').toLowerCase());
     const nom = lib ? lib.nom : x.nom || '', vers = apres.niveaux[nom.toLowerCase()]; if (vers == null) return r;
@@ -232,7 +239,7 @@ function nvExosSeance(donnees, avant, apres, liste) {
     const e = apres.exos.find(a => { if (a.nom !== nom) return false; const p = avantDe(a); return !p || a.sets.length > p.sets.length; });
     if (!e) return r; // pas de charge : un niveau, mais pas de record
     const a = avantDe(e), m = e.sets.reduce((k, s) => s.e1rm > k.e1rm ? s : k, e.sets[0]);
-    return Object.assign(r, { record: !!a && e.best > a.best * 1.005, pct: a ? (e.best / a.best - 1) * 100 : 0, meilleure: { charge: Math.round(m.charge * 10) / 10, reps: m.reps } });
+    return Object.assign(r, { record: !!a && e.best > a.best * 1.005, pct: a ? (e.best / a.best - 1) * 100 : 0, meilleure: { charge: Math.round((moins ? m.kg : m.charge) * 10) / 10, reps: m.reps } });
   });
 }
 const nvZoneProgresse = (res, avant, id) => { if (!avant) return false; const a = avant && avant.zones[id], n = res.zones[id]; return !!(n && (!a || n.niv > a.niv + 0.05)); };

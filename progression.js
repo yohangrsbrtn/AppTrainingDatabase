@@ -230,6 +230,7 @@ async function _chargerNiveauxProgression() {
     const ligneVerrou = z => `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:#6b7390;"><span style="width:112px;">${NV_ZONE_NOM[z] || z}</span><span style="flex:1;font-size:11.5px;">🔒 calibre : ${nvEtalonsDeZone(z).slice(0, 2).map(_nvEsc).join(' ou ')}</span></div>`;
     const etalons = Object.keys(NV_ETALONS);
     const calib = etalons.map((nom, i) => {
+      if (nvDeleste(nom)) return ''; // le rang vient des séries faites, pas d'une calibration
       const e = res.exos.find(x => x.nom === nom);
       const etat = e && e.etalon ? `<b style="color:${nvCouleur(e.niv)};">${nvRangComplet(e.niv)}</b> <span style="color:#6b7390;">· ${Math.round(NV_ETALONS[nom].calibOnly ? e.calE1rm : e.best)} kg estimés${e.calibre ? ' · calibré' : ''}</span>` : '<span style="color:#e8a33d;">non calibré</span>';
       const pdc = NV_ETALONS[nom].pdc;
