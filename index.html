@@ -660,7 +660,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=62"></script>
 <script src="seance-libre.js?v=33"></script>
-<script src="calibrage.js?v=1"></script>
+<script src="calibrage.js?v=2"></script>
 <script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>
 <script>
@@ -2826,7 +2826,7 @@ function _guideNouveau() {
     ${calib ? _accordionItem('calibrage', '', 'Calibrage', 'Donner un point de départ à tes rangs', etapes([
       ['Accueil → carte « Calibrage »', 'Elle reste affichée tant qu\'il te reste des exercices à calibrer'],
       ['Renseigne une bonne série sur ' + CAL_EXOS.length + ' exercices', CAL_EXOS.map(x => x.nom).join(', ')],
-      ['Tes muscles prennent leur rang de départ', 'Les autres exercices partent du rang de leur muscle, pas de zéro']])
+      ['Tes muscles prennent leur rang de départ', 'Les autres exercices partent du rang de leur muscle, pas de zéro. Quand leurs charges montent, le rang du muscle monte aussi']])
       + _calloutBox('#e0567a', 'Ton poids', 'Il faut l\'avoir noté dans Mensurations : les rangs se calculent par rapport à lui.')) : ''}
     ${salles ? _accordionItem('salles', '', 'Mes salles', 'Des charges séparées pour chaque salle', etapes([
       ['Indique ta salle dans « Mon programme »', 'La question s\'affiche tant que tu n\'en as pas. Tu peux en ajouter une deuxième'],
