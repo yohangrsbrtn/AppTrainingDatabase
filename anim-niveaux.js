@@ -315,56 +315,70 @@ function nvAnimCoche(bouton, complet) {
   bouton.classList.remove('nva-tape'); void bouton.offsetWidth; bouton.classList.add('nva-tape');
 }
 
-// ── Labo : rejouer toutes les animations (page Progression, compte yohanp) ──
+// ── Labo : rejouer les animations que l'app joue vraiment (page Progression, compte yohanp) ──
+// À tenir à jour : une animation ajoutée, changée ou retirée dans l'app l'est ici aussi.
+// Absentes exprès : nvAnimRecord, nvAnimBarre et nvAnimRecap (ancien affichage, comptes hors _pcAnimExos).
 let _nvLab = { zone: 'quadris', rang: 3, sous: 2 };
+const _NV_LAB = [
+  ['Pendant la séance', [
+    ['coche', 'Série validée', 'Petit éclat autour du ✓', '✓'],
+    ['coche2', 'Dernière série de l\'exercice', 'Éclat plus gros : l\'exercice est terminé', '✓'],
+    ['serie', 'Niveau d\'exercice passé', 'Carte en haut de l\'écran, seulement quand un niveau passe'],
+    ['serierec', 'Niveau passé avec un record', 'La même carte, avec le record'],
+    ['seriedel', 'Exercice délesté', 'Record avec moins d\'aide de la machine'],
+    ['palier', 'Palier de muscle débloqué', 'Plein écran, muscle et rang choisis en haut'],
+    ['rang', 'Nouveau rang de muscle', 'Plein écran, plus de particules']]],
+  ['Fin de séance', [
+    ['seance', 'Niveaux et rang passés', 'Un écran par exercice monté, puis le muscle, puis le récap'],
+    ['neuf', 'Premier rang d\'un muscle', 'Le muscle est débloqué pour la première fois'],
+    ['rien', 'Aucun niveau passé', 'Le récap directement, sans fausse montée'],
+    ['deja', 'Deuxième séance du jour', 'Le récap précise qu\'il n\'y a pas d\'XP en plus']]],
+  ['Calibrage', [['calib', 'Muscle calibré', 'Le rang apparaît après la calibration']]],
+  ['Vibrations', [['h1', 'Légère', 'À chaque ✓'], ['h2', 'Succès', 'Niveau ou palier passé'], ['h3', 'Forte', 'Nouveau rang']]],
+];
+function _nvLabSeance(cas, z, n) {
+  const ex = (nom, charge, reps, de, vers, plus) => Object.assign({ nom, faites: 3, nb: 3, charge, reps, de, vers }, plus);
+  const calme = [ex('Développé couché machine', 80, 8, 6.2, 6.5), ex('Leg extension', 70, 12, 11.3, 11.6), ex('Tractions délestées', 21, 8, 4.1, 4.6, { moins: true })];
+  const o = { nom: 'Exemple', series: 9, volume: 5400, xp: 10, exos: calme, muscles: [{ zone: z, de: n, vers: n + 0.05 }] };
+  if (cas === 'seance') { o.series = 12; o.exos = [ex('Tirage assis à la poulie', 60, 10, 1, 2), ex('Développé couché machine', 80, 8, 6.4, 7.1, { record: true, pct: 6 }), ex('Tractions délestées', 14, 8, 4.8, 5.2, { moins: true, record: true }), ex('Leg extension', 70, 12, 11.3, 11.6)]; o.muscles = [{ zone: z, de: Math.max(1.01, n - 0.2), vers: n + 0.2 }]; }
+  if (cas === 'neuf') o.muscles = [{ zone: z, de: 1, vers: Math.max(n, 1.4) }];
+  if (cas === 'deja') { o.xp = 0; o.note = 'Une séance est déjà comptée aujourd\'hui : pas d\'XP en plus.'; }
+  return o;
+}
 function nvLabOuvrir() {
   _nvaStyle();
   let ov = document.getElementById('nvLab'); if (ov) ov.remove();
-  ov = document.createElement('div'); ov.id = 'nvLab'; ov.style.cssText = 'position:fixed;inset:0;z-index:9990;background:#0b1020;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px 40px;box-sizing:border-box;color:#e6eaf5;';
+  ov = document.createElement('div'); ov.id = 'nvLab'; ov.className = 'sp'; ov.style.cssText = 'position:fixed;inset:0;z-index:9990;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px 40px;box-sizing:border-box;';
   const nivSel = () => _nvLab.rang + (_nvLab.sous - 1) / 3 + 0.01; // dans le palier choisi
-  const sel = (id, opts, cur) => `<select id="${id}" style="font-size:16px;padding:9px;background:#161b2e;color:#fff;border:1px solid #2c3a58;border-radius:8px;flex:1;min-width:0;">${opts.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  const btn = (act, t, sub) => `<button data-a="${act}" style="text-align:left;background:#161b2e;color:#e6eaf5;border:1px solid #232c4a;border-radius:12px;padding:12px 14px;font-size:14px;"><b>${_sansEmo(t)}</b><div style="font-size:11.5px;color:#8892a4;margin-top:2px;">${sub}</div></button>`;
-  ov.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;"><div style="font-size:18px;font-weight:800;">${_emo('🧪 ')}Labo des animations</div><button id="nvLabX" style="background:none;border:0;color:#8892a4;font-size:26px;">✕</button></div>
-    <div style="font-size:12px;color:#8892a4;margin:4px 0 12px;">Rejoue chaque animation avec le muscle et le rang choisis. Rien n'est enregistré.</div>
-    <div style="display:flex;gap:8px;margin-bottom:8px;">${sel('nvLabZ', Object.entries(NV_ZONE_NOM), _nvLab.zone)}</div>
-    <div style="display:flex;gap:8px;margin-bottom:14px;">${sel('nvLabR', NV_RANGS.map((r, i) => [i + 1, r]), _nvLab.rang)}${sel('nvLabS', [[1, 'I'], [2, 'II'], [3, 'III']], _nvLab.sous)}</div>
-    <div id="nvLabBarre" style="background:#121830;border:1px solid #232c4a;border-radius:12px;padding:14px;margin-bottom:12px;min-height:46px;color:#8892a4;font-size:12px;">La barre de progression s'anime ici.</div>
-    <div style="display:grid;gap:8px;">
-      ${btn('palier', '⭐ Déblocage de palier', 'Ex. Argent I → Argent II : écusson, flash, haptique')}
-      ${btn('rang', '🏆 Déblocage de rang', 'Changement de grand rang : plus de particules, ondes, haptique fort')}
-      ${btn('calib', '🎯 Calibration', 'Révélation du rang après saisie d\'un exercice de base')}
-      ${btn('barre', '📈 Barre : progression normale', 'Remplissage sans changer de palier')}
-      ${btn('barre1', '⚡ Barre : franchit un palier', 'La barre se remplit, flashe, passe au palier suivant')}
-      ${btn('barre2', '🚀 Barre : franchit un rang', 'Passage d\'un rang complet pendant le remplissage')}
-      ${btn('record', '🏅 Nouveau record', 'Bannière de record sur un exercice')}
-      ${btn('seance', '🎬 Fin de séance, exercice par exercice', 'Séance d\'exemple : niveaux des exercices, puis rang d\'un muscle')}
-      ${btn('serie', '✓ Niveau d\'exercice passé', 'La carte qui apparaît pendant la séance')}
-      ${btn('recap', '📋 Récap de fin de séance', 'Tous les déblocages de la séance, en cascade')}
-      ${btn('h1', '📳 Haptique : tick léger', 'Le plus discret')}
-      ${btn('h2', '📳 Haptique : succès', 'Double tap')}
-      ${btn('h3', '📳 Haptique : fort', 'Triple tap pour un rang')}
-    </div>
-    <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8892a4;margin:20px 0 8px;">Tous les badges</div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">${NV_RANGS.map((r, i) => [1, 2, 3].map(s => `<div data-b="${i + 1},${s}" style="cursor:pointer;">${nvBadgeSvg(i + 1 + (s - 1) / 3 + 0.01, 'g' + i + s)}</div>`).join('')).join('')}</div>`;
+  const sel = (id, nom, opts, cur) => `<select id="${id}" aria-label="${nom}" style="font-size:16px;font-weight:700;padding:12px;background:var(--l);color:var(--t);border:0;border-radius:14px;flex:1;min-width:0;">${opts.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const btn = ([act, t, sub, ok]) => `<button data-a="${act}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--l);color:var(--t);border:0;border-radius:14px;padding:12px 14px;margin:0 0 8px;cursor:pointer;"><span style="flex:1;min-width:0;"><b style="display:block;font-size:15px;font-weight:800;">${t}</b><span style="display:block;font-size:13px;font-weight:600;color:var(--m);margin-top:2px;">${sub}</span></span>${ok ? `<span class="ok" style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;border-radius:12px;background:var(--v);color:#fff;font-size:19px;font-weight:800;">${ok}</span>` : ''}</button>`;
+  const titre = t => `<div style="font-size:16px;font-weight:800;margin-bottom:10px;">${t}</div>`;
+  ov.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;"><div style="font-size:22px;font-weight:800;">Labo des animations</div><button id="nvLabX" aria-label="Fermer" style="width:44px;height:44px;background:var(--k);border:0;border-radius:14px;color:var(--t);font-size:20px;">✕</button></div>
+    <div style="font-size:14px;font-weight:600;color:var(--m);margin:4px 0 14px;">Les animations de l'app, telles qu'elle les joue. Rien n'est enregistré.</div>
+    <div class="card">${titre('Muscle et rang d\'exemple')}
+      <div style="display:flex;gap:8px;margin-bottom:8px;">${sel('nvLabZ', 'Muscle', Object.entries(NV_ZONE_NOM), _nvLab.zone)}</div>
+      <div style="display:flex;gap:8px;">${sel('nvLabR', 'Rang', NV_RANGS.map((r, i) => [i + 1, r]), _nvLab.rang)}${sel('nvLabS', 'Palier', [[1, 'I'], [2, 'II'], [3, 'III']], _nvLab.sous)}</div></div>
+    ${_NV_LAB.map(([t, l]) => `<div class="card">${titre(t)}${l.map(btn).join('')}</div>`).join('')}
+    <div class="card">${titre('Badges des exercices')}<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">${[1, 7, 24, 100].map(n => _nvaPastille(n)).join('')}</div></div>
+    <div class="card">${titre('Badges des muscles')}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">${NV_RANGS.map((r, i) => [1, 2, 3].map(s => `<div data-b="${i + 1},${s}" style="cursor:pointer;">${nvBadgeSvg(i + 1 + (s - 1) / 3 + 0.01, 'g' + i + s)}</div>`).join('')).join('')}</div></div>`;
   document.body.appendChild(ov);
   const lire = () => { _nvLab.zone = ov.querySelector('#nvLabZ').value; _nvLab.rang = +ov.querySelector('#nvLabR').value; _nvLab.sous = +ov.querySelector('#nvLabS').value; };
   ov.querySelector('#nvLabX').onclick = () => ov.remove();
   ov.addEventListener('click', e => {
     const b = e.target.closest('[data-b]'); if (b) { const [r, s] = b.dataset.b.split(',').map(Number); lire(); nvAnimDebloque({ zone: _nvLab.zone, niv: r + (s - 1) / 3 + 0.01, avant: s > 1 ? r : r - 1 }); return; }
     const a = e.target.closest('[data-a]'); if (!a) return; lire(); if (!/^h\d$/.test(a.dataset.a)) nvHaptic('tick');
-    const n = nivSel(), z = _nvLab.zone, host = ov.querySelector('#nvLabBarre');
+    const n = nivSel(), z = _nvLab.zone, serie = plus => nvAnimSerie(Object.assign({ nom: 'Développé couché machine', faites: 2, nb: 3, charge: 80, reps: 8, de: 6.8, vers: 7.1 }, plus));
     switch (a.dataset.a) {
-      case 'palier': nvAnimDebloque({ zone: z, niv: n, avant: n - 0.34 }); break;
-      case 'rang': nvAnimDebloque({ zone: z, niv: Math.floor(n), avant: Math.floor(n) - 0.2 }); break;
+      case 'coche': nvAnimCoche(a.querySelector('.ok'), false); break;
+      case 'coche2': nvAnimCoche(a.querySelector('.ok'), true); break;
+      case 'serie': serie(); break;
+      case 'serierec': serie({ record: true }); break;
+      case 'seriedel': serie({ nom: 'Tractions délestées', charge: 14, faites: 3, complet: true, moins: true, record: true }); break;
+      case 'palier': nvAnimDebloque({ zone: z, niv: n, avant: Math.max(Math.floor(n), n - 0.34) }); break; // jamais l'animation de rang
+      case 'rang': nvAnimDebloque({ zone: z, niv: Math.floor(n) + 0.01, avant: Math.floor(n) - 0.2 }); break;
       case 'calib': nvAnimDebloque({ zone: z, niv: n, titre: 'Calibré', gros: true }); break;
-      case 'barre': nvAnimBarre(host, n, n + 0.12); break;
-      case 'barre1': nvAnimBarre(host, n, n + 0.34); break;
-      case 'barre2': nvAnimBarre(host, Math.floor(n) + 0.75, Math.floor(n) + 1.25); break;
-      case 'record': nvAnimRecord({ exo: 'Squat', charge: 140, reps: 5, detail: 'Ancien : 135 kg × 5' }); break;
-      case 'seance': nvAnimSeance({ nom: 'Exemple', series: 12, volume: 6480, xp: 10, exos: [{ nom: 'Tirage assis à la poulie', faites: 3, nb: 3, charge: 60, reps: 10, de: 1, vers: 2 }, { nom: 'Développé couché machine', faites: 3, nb: 3, charge: 80, reps: 8, de: 6.4, vers: 7.1, record: true, pct: 6 }, { nom: 'Leg extension', faites: 3, nb: 3, charge: 70, reps: 12, de: 11.3, vers: 11.6 }, { nom: 'Leg presse', faites: 3, nb: 3, charge: 200, reps: 10, de: 9.9, vers: 10.4, record: true, pct: 9 }], muscles: [{ zone: z, de: n - 0.2, vers: n + 0.2 }, { zone: z === 'quadris' ? 'pecs' : 'quadris', de: 3.5, vers: 3.6 }] }); break;
-      case 'serie': nvAnimCoche(a, true); nvAnimSerie({ nom: 'Développé couché machine', faites: 2, nb: 3, charge: 80, reps: 8, de: 6.8, vers: 7.1, record: true }); break;
-      case 'recap': nvAnimRecap({ muscles: [{ zone: z, de: n, vers: n + 0.34 }, { zone: 'pecs', de: 3.6, vers: 3.72 }, { zone: 'lats', de: 2.9, vers: 3.12 }], records: [{ exo: 'Squat', charge: 140, reps: 5 }, { exo: 'Développé couché barre', charge: 100, reps: 6 }] }); break;
       case 'h1': nvHaptic('tick'); break; case 'h2': nvHaptic('succes'); break; case 'h3': nvHaptic('fort'); break;
+      default: nvAnimSeance(_nvLabSeance(a.dataset.a, z, n));
     }
   });
 }

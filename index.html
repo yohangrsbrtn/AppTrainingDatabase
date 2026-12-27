@@ -649,12 +649,12 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="api.js?v=32"></script>
 <script src="auth-jwt.js?v=2"></script>
 <script src="niveaux.js?v=33"></script>
-<script src="anim-niveaux.js?v=7"></script>
+<script src="anim-niveaux.js?v=8"></script>
 <script src="bilan.js?v=42"></script>
 <script src="diete.js?v=41"></script>
 <script src="mensurations.js?v=19"></script>
 <script src="recettes.js?v=5"></script>
-<script src="progression.js?v=22"></script>
+<script src="progression.js?v=23"></script>
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
@@ -2791,11 +2791,47 @@ function _accordionItem(id, icon, title, sub, bodyHtml) {
   const open = _settingsAccordion === id;
   return `<div style="background:#0f1117;border-radius:12px;overflow:hidden;margin-bottom:6px;">
     <div onclick="toggleSettingsAccordion('${id}')" style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;user-select:none;-webkit-user-select:none;">
-      <div style="display:flex;align-items:center;gap:10px;">${_tuile(`<span style="font-size:20px;">${icon}</span>`, ...({ journee: ['calendrier', '#4f8ef7'], bilan: ['carnet', '#1D9E75'], mensurations: ['regle', '#a78bfa'], titres: ['medaille', '#f0a500'], notifications: ['cloche', '#e0567a'] }[id] || ['carnet', '#4f8ef7']), 34)}<div><div style="font-size:14px;font-weight:600;color:#e8eaf0;">${title}</div><div style="font-size:11px;color:#8892a4;margin-top:1px;">${sub}</div></div></div>
+      <div style="display:flex;align-items:center;gap:10px;">${_tuile(`<span style="font-size:20px;">${icon}</span>`, ...({ journee: ['calendrier', '#4f8ef7'], bilan: ['carnet', '#1D9E75'], mensurations: ['regle', '#a78bfa'], titres: ['medaille', '#f0a500'], notifications: ['cloche', '#e0567a'], seance: ['haltere', '#f0803c'], perso: ['crayon', '#4f8ef7'], rangs: ['trophee', '#f0a500'], calibrage: ['cible', '#e0567a'], salles: ['lieu', '#1D9E75'], theme: ['etoile', '#a78bfa'] }[id] || ['carnet', '#4f8ef7']), 34)}<div><div style="font-size:14px;font-weight:600;color:#e8eaf0;">${title}</div><div style="font-size:11px;color:#8892a4;margin-top:1px;">${sub}</div></div></div>
       <span style="color:#555e7a;font-size:11px;transition:transform 0.2s;transform:rotate(${open?'180':'0'}deg);display:inline-block;">▼</span>
     </div>
     ${open ? `<div style="padding:0 16px 16px;">${bodyHtml}</div>` : ''}
   </div>`;
+}
+
+// Aide des nouveautés de l'entraînement : affichée seulement aux comptes qui les ont.
+// À tenir à jour à chaque modif de l'app (et _guideNouveau() à fusionner dans renderGuideApplication quand tout sera ouvert à tous).
+const _guideNeuf = () => typeof _pcAnimExos === 'function' && _pcAnimExos();
+function _guideNouveau() {
+  if (!_guideNeuf()) return '';
+  const etapes = l => `<div style="display:flex;flex-direction:column;gap:9px;margin-bottom:11px;">${l.map(([t, d], i) => _stepItem(i + 1, '#4f8ef7', t, d)).join('')}</div>`;
+  const salles = typeof _salAutorise === 'function' && _salAutorise(), calib = typeof _calAutorise === 'function' && _calAutorise();
+  const perso = typeof _slAccesAutorise === 'function' && _slAccesAutorise();
+  return `
+    ${_accordionItem('seance', '', 'Ma séance', 'Valider ses séries et terminer', etapes([
+      ['Ouvre « Mon programme », puis ta séance', 'Tes charges de la semaine passée sont rappelées sous chaque exercice'],
+      ['Note tes kg et tes reps, puis appuie sur ✓', 'La série passe en vert. Seules les séries validées comptent. Pas de kg à noter ? Appuie une deuxième fois sur ✓'],
+      ['Appuie sur « Terminer la séance »', 'S\'il reste des séries non validées, l\'app te prévient : tu peux terminer quand même ou revenir en arrière']])
+      + _calloutBox('#1D9E75', '+10 XP', 'Pour la première séance terminée de la journée. Une deuxième le même jour est bien enregistrée, mais sans XP en plus.')
+      + '<div style="height:8px;"></div>' + _calloutBox('#f0a500', 'Tractions et dips délestés', 'Note le poids réglé sur la machine, donc l\'aide qu\'elle te donne. Moins il y a d\'aide, plus c\'est dur : passer de 21 à 14 kg, c\'est un progrès. Mets 0 si tu le fais sans aide.'))}
+    ${perso ? _accordionItem('perso', '', 'Mes séances perso', 'Créer, enregistrer et refaire ses séances', etapes([
+      ['Mon programme → « Mes séances perso »', 'Lance une séance et ajoute tes exercices au fur et à mesure'],
+      ['Valide tes séries avec ✓', 'Un chrono de repos démarre en haut à droite, à côté de la durée de la séance. Touche-le pour l\'enlever'],
+      ['« Enregistrer la séance » pour la garder', 'Tu la retrouves dans « Mes séances enregistrées » : « Refaire » la relance, glisse-la sur le côté pour la supprimer']])
+      + (salles ? _calloutBox('#4f8ef7', 'Tempo', '« + Tempo » sous un exercice : les secondes de descente, de pause en étirement, de montée et de pause en contraction. X sur la montée veut dire explosif.') : '')) : ''}
+    ${_accordionItem('rangs', '', 'Rangs et niveaux', 'Ta force par muscle, ta régularité par exercice', etapes([
+      ['Le rang d\'un muscle = ta force', 'De Bois à Olympien, avec trois paliers par rang (I, II, III). Il vient de tes meilleures séries, comparées à ton poids de corps'],
+      ['Le niveau d\'un exercice = ta régularité', '1 point par série validée (5 maximum par exercice et par séance), et 3 points de plus quand tu bats ton record'],
+      ['Le récap de fin de séance', 'Il montre les exercices et les muscles qui ont monté. Rien n\'a monté ? Tu vois directement le récap, c\'est normal']])
+      + _calloutBox('#f0a500', 'À charge égale', 'Le niveau de l\'exercice continue de monter, parce que tu t\'entraînes. Le rang du muscle, lui, ne monte que si tu deviens plus fort.'))}
+    ${calib ? _accordionItem('calibrage', '', 'Calibrage', 'Donner un point de départ à tes rangs', etapes([
+      ['Accueil → carte « Calibrage »', 'Elle reste affichée tant qu\'il te reste des exercices à calibrer'],
+      ['Renseigne une bonne série sur ' + CAL_EXOS.length + ' exercices', CAL_EXOS.map(x => x.nom).join(', ')],
+      ['Tes muscles prennent leur rang de départ', 'Les autres exercices partent du rang de leur muscle, pas de zéro']])
+      + _calloutBox('#e0567a', 'Ton poids', 'Il faut l\'avoir noté dans Mensurations : les rangs se calculent par rapport à lui.')) : ''}
+    ${salles ? _accordionItem('salles', '', 'Mes salles', 'Des charges séparées pour chaque salle', etapes([
+      ['Indique ta salle dans « Mon programme »', 'La question s\'affiche tant que tu n\'en as pas. Tu peux en ajouter une deuxième'],
+      ['Choisis la bonne salle en haut de ta séance', 'Bouton « Changer », si tu t\'entraînes dans plusieurs salles']])
+      + _calloutBox('#1D9E75', 'Pourquoi', '40 kg sur une machine ne valent pas 40 kg sur une autre. Tes charges et records sur machine restent donc propres à chaque salle. Barres et haltères sont communs à toutes.')) : ''}`;
 }
 
 function renderGuideApplication() {
@@ -2808,13 +2844,14 @@ function renderGuideApplication() {
       </div>
       ${_calloutBox('#4f8ef7', 'ℹ️ Bon à savoir', "Une seule validation par jour. Si l'objectif de pas est atteint tu reçois +10 XP bonus en plus.")}
     `)}
+    ${_guideNouveau()}
     ${_accordionItem('bilan', '📋', 'Mon bilan', 'Remplir et envoyer le bilan hebdo', `
       <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:11px;">
         ${_stepItem('1', '#4f8ef7', 'Accueil → carte "Mon Bilan"', "Le bilan de la semaine en cours s'ouvre automatiquement")}
         ${_stepItem('2', '#4f8ef7', 'Remplis chaque jour : poids, eau, pas, diète, training, cardio', 'Sauvegarde automatique à chaque modification')}
         ${_stepItem(_emo('📤') || '✓', '#378ADD', '"Envoyer au coach" — +50 XP de base', "+20 XP de bonus supplémentaires si envoyé en avance ou le jour J, avant midi. Envoyé après, ton coach reste prévenu mais sans ce bonus.", true)}
       </div>
-      ${_calloutBox('#4f8ef7', 'ℹ️ Bon à savoir', "Un bilan envoyé reste modifiable jusqu'à la fin de sa semaine — tu peux continuer à remplir tes journées après l'avoir envoyé.")}
+      ${_calloutBox('#4f8ef7', 'ℹ️ Bon à savoir', _guideNeuf() ? "Une fois envoyé, le détail jour par jour n'est plus modifiable, et une séance terminée après l'envoi ne compte plus dans cette semaine. Remplis tout avant d'envoyer. L'envoi est bloqué pendant les 5 premiers jours de ta semaine." : "Un bilan envoyé reste modifiable jusqu'à la fin de sa semaine — tu peux continuer à remplir tes journées après l'avoir envoyé.")}
     `)}
     ${_accordionItem('mensurations', '📐', 'Mensurations', 'Saisir poids et tour de taille', `
       <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:11px;">
@@ -2838,7 +2875,10 @@ function renderGuideApplication() {
         ${_stepItem('3', '#4f8ef7', 'Réglages → Gérer les rappels', "Active/désactive individuellement le rappel de journée (22h15) et le rappel de bilan (10h le jour de ton bilan)")}
       </div>
       ${_calloutBox('#f59e0b', '💳 Rappel de paiement', "N'apparaît que dans la cloche, jamais en push, et ne peut pas être désactivé — il ne se déclenche de toute façon que si ton coach n'a pas encore marqué ton mois comme payé.")}
-    `)}`;
+    `)}
+    ${_guideNeuf() ? _accordionItem('theme', '', 'Mode clair et mode sombre', 'Changer l\'apparence de l\'app', `
+      ${_calloutBox('#a78bfa', 'Paramètres → Apparence', 'Choisis « Mode clair » ou « Mode sombre ». Le réglage est gardé sur ce téléphone.')}
+    `) : ''}`;
 }
 
 function renderGuideXP() {
@@ -2851,6 +2891,7 @@ function renderGuideXP() {
     <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;">
       ${row('✅ Journée validée', "Valider ta journée depuis l'accueil", '+5 XP', '#1D9E75')}
       ${row('🦶 Objectif pas atteint', 'Quota de pas quotidien dépassé', '+10 XP', '#1D9E75')}
+      ${_guideNeuf() ? row('Séance terminée', 'Une fois par jour, dans ton programme ou tes séances perso', '+10 XP', '#1D9E75') : ''}
     </div>
     <div style="font-size:11px;font-weight:700;color:#555e7a;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Bilan — Envoi au coach</div>
     <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;">
