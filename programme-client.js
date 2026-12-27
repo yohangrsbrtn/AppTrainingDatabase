@@ -1951,8 +1951,7 @@ async function pcValiderSerie(exId, s) {
   if (_pcValideActif()) sauver('valide', true);
   const info = _pcAnimExos() ? _pcInfoSerie(exId, sem) : null;
   if (info) nvAnimCoche(row && row.querySelector('.set-ok'), info.faites >= info.nb);
-  if (info && (equiv || !(parseFloat(log.charge) > 0))) { nvAnimSerie(Object.assign(nvExosSeance(null, null, null, [Object.assign(info, { sets: [log], sansNiveau: true })])[0], { complet: info.faites >= info.nb })); return; }
-  if (equiv || !(parseFloat(log.charge) > 0)) { _pcToastNv('✓ Série validée'); return; } // les équivalents n'alimentent pas les niveaux
+  if (info ? equiv : equiv || !(parseFloat(log.charge) > 0)) { if (info) return; _pcToastNv('✓ Série validée'); return; } // les équivalents n'alimentent pas les niveaux
   const d = await _pcNvCharger(); if (!d) return;
   const calc = () => nvCalculer(d, null, d.poids, d.sexe);
   _pcNvPoser(id, sem, s, null); const avant = calc();
@@ -2096,10 +2095,14 @@ function _nvRecords(avant, apres) {
   return r;
 }
 // Annonce XP / montée de rang par muscle entre deux calculs de niveaux (partagé avec la séance libre).
-// serie (comptes de test) : { nom, exId, faites, nb, sets } → carte du niveau de l'exercice à la place des messages par muscle.
+// serie (comptes de test) : { nom, exId, faites, nb, sets } → carte si l'exercice passe un niveau, grande animation si un muscle passe un rang.
 function _pcNvAnnoncer(avant, apres, serie) {
   if (serie && _pcNvData && _pcAnimExos()) {
-    nvAnimSerie(Object.assign(nvExosSeance(_pcNvData, avant, apres, [serie])[0], { complet: serie.faites >= serie.nb }));
+    const carte = () => nvAnimSerie(Object.assign(nvExosSeance(_pcNvData, avant, apres, [serie])[0], { complet: serie.faites >= serie.nb }));
+    // Rang d'un muscle gagné : la grande animation, une par muscle à la suite, puis la carte de l'exercice. Un muscle classé pour la première fois est montré en fin de séance.
+    const rangs = Object.keys(apres.zones).filter(z => avant.zones[z] && nvPalier(apres.zones[z].niv) > nvPalier(avant.zones[z].niv));
+    const montrer = () => { const z = rangs.shift(); if (z) nvAnimDebloque({ zone: z, niv: apres.zones[z].niv, avant: avant.zones[z].niv, fini: montrer }); else carte(); };
+    montrer();
     return;
   }
   const lignes = [];

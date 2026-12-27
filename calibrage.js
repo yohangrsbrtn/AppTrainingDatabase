@@ -1,12 +1,12 @@
-// ── Page « Calibrage » : quelques gros exercices de base, une série chacun. Ils donnent le rang des muscles, et les autres exercices partent de là
-// (niveaux.js : NV_ETALONS, NV_RELAIS, nvDepartsExo). Encart sur l'accueil tant qu'il en reste. Enregistre dans client_calibrations.
+// ── Page « Calibrage » : quelques gros exercices de base, une série chacun. Ils donnent le rang des muscles
+// (niveaux.js : NV_ETALONS). Encart sur l'accueil tant qu'il en reste. Enregistre dans client_calibrations.
 const CAL_COMPTES = ['yohanp', 'perrineayot'];
 // Exercices proposés, dans l'ordre. Le nom doit exister dans NV_ETALONS. pdc : on ne demande que le nombre de reps.
 const CAL_EXOS = [
-  { nom: 'Développé couché barre', aide: 'Donne le départ des pecs, épaules et triceps' },
-  { nom: 'Squat', aide: 'Donne le départ des quadriceps, fessiers et mollets' },
-  { nom: 'Soulevé de terre', aide: 'Donne le départ des ischios, fessiers et lombaires' },
-  { nom: 'Tractions', aide: 'Au poids du corps, sans lest. Donne le départ du dos et des biceps. Mets 0 si tu n\'en fais pas encore.', pdc: true },
+  { nom: 'Développé couché barre', aide: 'Donne le rang des pecs, épaules et triceps' },
+  { nom: 'Squat', aide: 'Donne le rang des quadriceps, fessiers et mollets' },
+  { nom: 'Soulevé de terre', aide: 'Donne le rang des ischios, fessiers et lombaires' },
+  { nom: 'Tractions', aide: 'Au poids du corps, sans lest. Donne le rang du dos et des biceps. Mets 0 si tu n\'en fais pas encore.', pdc: true },
 ];
 
 let _calD = null, _calListe = [], _calSaisie = {};
@@ -41,7 +41,7 @@ function _calCarteHtml(n) {
   return `<div onclick="goTo('calibrage')" class="sp-br" style="cursor:pointer;margin-top:10px;-webkit-tap-highlight-color:transparent;">
       <div class="sp-br-t">Calibrage</div>
       <div class="sp-br-b" style="margin-top:10px;">Il te reste ${n} exercice${n > 1 ? 's' : ''} à calibrer</div>
-      <div class="sp-br-x">Ils règlent le niveau de départ de tous les autres</div>
+      <div class="sp-br-x">Ils donnent le rang de tes muscles</div>
     </div>`;
 }
 // Rendu tout de suite avec le dernier nombre connu, puis remis à jour en arrière-plan
@@ -73,11 +73,11 @@ function _calTeteHtml() {
   const n = _calReste(), pct = Math.round((_calListe.length - n) / _calListe.length * 100);
   return `<div class="sp-n" style="text-transform:none;">${n ? `Il te reste ${n} exercice${n > 1 ? 's' : ''} à calibrer` : 'Tout est calibré'}</div>
     <div style="height:10px;border-radius:5px;background:var(--l);overflow:hidden;margin:12px 0;"><div style="width:${pct}%;height:100%;border-radius:5px;background:#0b8a94;"></div></div>
-    <div class="sp-d">Mets ta meilleure série récente, avec le maximum de reps que tu fais à cette charge. Tous tes autres exercices partent de ces rangs, puis montent avec tes séances.</div>`;
+    <div class="sp-d">Mets ta meilleure série récente, avec le maximum de reps que tu fais à cette charge. C'est ta force qui donne le rang de tes muscles : plus tu es fort, plus il monte.</div>`;
 }
 function _calNiveau(x) {
   if (!x.cal && !x.connu) return '';
-  const res = nvCalculer(_calD.d, 0, _calD.d.poids, _calD.d.sexe || 'H'), e = res.exos.find(y => y.cle === x.nom), n = e && nvNiveauExo(e, res);
+  const res = nvCalculer(_calD.d, 0, _calD.d.poids, _calD.d.sexe || 'H'), e = res.exos.find(y => y.cle === x.nom), n = e && e.niv;
   return n != null ? `<span style="color:${nvCouleur(n)};font-weight:800;font-size:14px;white-space:nowrap;">${nvRangComplet(n)}</span>` : '';
 }
 const _calValeurs = x => x.cal ? { c: x.cal.charge, r: x.cal.reps } : {};

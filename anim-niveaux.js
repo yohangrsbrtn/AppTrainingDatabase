@@ -14,7 +14,7 @@ function _nvaStyle() {
   .nva-badge{position:relative;width:min(58vw,230px);filter:drop-shadow(0 0 28px var(--c));animation:nvaPop .85s cubic-bezier(.2,1.4,.4,1) .12s both}
   .nva-badge .shine,.nva-ecu .shine{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'><path d='M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z'/></svg>");mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'><path d='M60 6 L108 24 V68 C108 100 86 124 60 134 C34 124 12 100 12 68 V24 Z'/></svg>");-webkit-mask-size:100% 100%;mask-size:100% 100%}
   .nva-badge .shine::after,.nva-ecu .shine::after{content:'';position:absolute;top:-20%;bottom:-20%;width:35%;left:-50%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-18deg);animation:nvaShine 1.2s ease .9s both}
-  .nva-ecu{position:relative} .nva-ecu .shine::after{animation-delay:var(--sd,.3s)}
+  .nva-ecu{position:relative} .nva-num .shine{-webkit-mask-image:none!important;mask-image:none!important;border-radius:50%} .nva-ecu .shine::after{animation-delay:var(--sd,.3s)}
   .nva-titre{margin-top:18px;font-size:12px;letter-spacing:4px;text-transform:uppercase;color:#aeb6cc;animation:nvaUp .5s ease .7s both}
   .nva-rang{font-size:34px;font-weight:800;color:var(--c);margin-top:4px;text-shadow:0 0 22px var(--c);animation:nvaUp .5s ease .85s both}
   .nva-muscle{font-size:16px;color:#e6eaf5;margin-top:2px;animation:nvaUp .5s ease 1s both}
@@ -126,7 +126,7 @@ function _nvaParticules(ov, col, n) {
   }
 }
 
-// Déblocage plein écran. opts : { zone, niv, avant (niv précédent), titre }. Rang entier gagné = animation plus grosse.
+// Déblocage plein écran. opts : { zone, niv, avant (niv précédent), titre, fini }. Rang entier gagné = animation plus grosse.
 function nvAnimDebloque(opts) {
   _nvaStyle();
   const niv = opts.niv, rang = opts.avant != null && Math.floor(niv) > Math.floor(opts.avant) || opts.gros, col = nvCouleur(niv);
@@ -140,7 +140,7 @@ function nvAnimDebloque(opts) {
     <button class="nva-btn">Continuer</button>`;
   _nvaParticules(ov, col, rang ? 46 : 26);
   document.body.appendChild(ov);
-  const fin = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 300); };
+  const fin = () => { if (ov.classList.contains('out')) return; ov.classList.add('out'); setTimeout(() => { ov.remove(); if (opts.fini) opts.fini(); }, 300); };
   ov.querySelector('.nva-btn').onclick = fin; ov.addEventListener('click', e => { if (e.target === ov) fin(); });
   setTimeout(() => nvHaptic(rang ? 'fort' : 'succes'), 180);
   setTimeout(() => { const b = ov.querySelector('.nva-barre>i'); if (b) b.style.width = Math.round(nvFracPalier(niv) * 100) + '%'; nvHaptic('tick'); }, 60);
@@ -195,27 +195,31 @@ const nvEcu = (niv, delai) => `<div class="nva-ecu"${delai ? ` style="--sd:${del
 const _nvaKg = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const _nvaPerf = x => !(x.reps > 0) ? '' : x.charge > 0 ? `${_nvaKg(x.charge)} kg × ${x.reps}` : `${x.reps} reps`;
 const _nvaPct = niv => Math.round(nvFracPalier(niv) * 100);
-// Remplit `piste` de `de` à `vers` en franchissant les paliers un par un ; surPalier(niv) à chaque passage. attendre(fn, ms) = minuterie annulable.
-function _nvaRemplir(piste, de, vers, surPalier, attendre) {
+// Deux échelles, deux animations : le rang d'un muscle (écusson, mesure la force) et le niveau d'un exercice (pastille bleue numérotée, monte en faisant des séries)
+const _NVA_MUSCLE = { pal: nvPalier, pct: _nvaPct, niv: p => p / 3 + 0.001, ecu: nvEcu, nom: nvRangComplet, col: nvCouleur };
+const _nvaPastille = (niv, delai) => { const n = Math.floor(niv); return `<div class="nva-ecu nva-num"${delai ? ` style="--sd:${delai}s"` : ''}><svg viewBox="0 0 120 120" style="width:100%;display:block;"><circle cx="60" cy="64" r="54" fill="#1c5fb8"/><circle cx="60" cy="58" r="54" fill="#2f86f0"/><circle cx="60" cy="58" r="44" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3"/><text x="60" y="${n > 99 ? 72 : 77}" text-anchor="middle" font-size="${n > 99 ? 40 : 54}" font-weight="800" fill="#fff" style="font-family:-apple-system,system-ui,sans-serif;">${n}</text></svg><div class="shine"></div></div>`; };
+const _NVA_EXO = { pal: Math.floor, pct: n => Math.round((n - Math.floor(n)) * 100), niv: p => p + 0.001, ecu: _nvaPastille, nom: n => 'Niveau ' + Math.floor(n), col: () => '#2f86f0' };
+// Remplit `piste` de `de` à `vers` (échelle E) en franchissant les paliers un par un ; surPalier(niv) à chaque passage. attendre(fn, ms) = minuterie annulable.
+function _nvaRemplir(E, piste, de, vers, surPalier, attendre) {
   const f = piste.firstElementChild, aller = (pct, ms) => { f.style.transition = ms ? `width ${ms}ms cubic-bezier(.3,.7,.3,1)` : 'none'; f.style.width = pct + '%'; if (!ms) void f.offsetWidth; };
-  let p = Math.max(nvPalier(de), nvPalier(vers) - 3); const but = nvPalier(vers); // beaucoup de paliers d'un coup : on montre les 3 derniers
-  aller(p === nvPalier(de) ? _nvaPct(de) : 0, 0);
+  let p = Math.max(E.pal(de), E.pal(vers) - 3); const but = E.pal(vers); // beaucoup de paliers d'un coup : on montre les 3 derniers
+  aller(p === E.pal(de) ? E.pct(de) : 0, 0);
   const suite = () => {
-    if (p >= but) { aller(_nvaPct(vers), 500); return; }
+    if (p >= but) { aller(E.pct(vers), 500); return; }
     aller(100, 380);
-    attendre(() => { p++; aller(0, 0); surPalier(p === but ? vers : p / 3 + 0.001); attendre(suite, 260); }, 400);
+    attendre(() => { p++; aller(0, 0); surPalier(p === but ? vers : E.niv(p)); attendre(suite, 260); }, 400);
   };
   attendre(suite, 60);
 }
 
-// Animation de niveau seulement si un niveau est passé (ou si c'est le tout premier sur cet exercice)
-const _nvaPasse = x => x.vers != null && (!!x.nouveau || nvPalier(x.vers) > nvPalier(x.de));
+// Une animation seulement si un niveau (exercice) ou un rang (muscle) est passé
+const _nvaPasse = x => x.vers != null && Math.floor(x.vers) > Math.floor(x.de);
 
 // Fin de séance. o : { nom, series, volume, xp, note, exos: nvExosSeance(), muscles: [{zone,de,vers}], fini }
-// Intro → un écran par exercice qui passe un niveau (toucher = suivant, « Passer » = bilan) → bilan. Ajouté hors du body : setPage() peut le remplacer.
+// Intro → un écran par exercice qui passe un niveau, puis par muscle qui passe un rang (toucher = suivant, « Passer » = bilan) → bilan. Ajouté hors du body : setPage() peut le remplacer.
 function nvAnimSeance(o) {
   _nvaStyle(); document.querySelectorAll('.nva-fin,.nva-serie,.nva-eclat').forEach(x => x.remove());
-  const exos = o.exos || [], cartes = exos.filter(_nvaPasse), ov = document.createElement('div'); ov.className = 'nva-fin'; ov.style.setProperty('--c', '#2fb457');
+  const exos = o.exos || [], cartes = exos.filter(_nvaPasse).concat((o.muscles || []).filter(m => nvPalier(m.vers) > nvPalier(m.de)).map(m => Object.assign({ muscle: true, neuf: m.de === 1 }, m))), ov = document.createElement('div'); ov.className = 'nva-fin'; ov.style.setProperty('--c', '#2fb457');
   ov.innerHTML = `<div class="segs">${cartes.map(() => '<i></i>').join('')}</div><button class="passer">Passer</button><div class="scene"></div>`;
   document.documentElement.appendChild(ov);
   const scene = ov.querySelector('.scene'), segs = ov.querySelectorAll('.segs>i');
@@ -238,43 +242,38 @@ function nvAnimSeance(o) {
     attendre(suivant, 1900);
   }
   function carte(x) {
-    const det = [x.nb ? `${x.faites}/${x.nb} séries` : `${x.faites} série${x.faites > 1 ? 's' : ''}`, _nvaPerf(x)].filter(Boolean).join(' · ');
-    if (x.vers == null) { // pas de charge ou exercice équivalent : fait, mais sans niveau
-      ov.style.setProperty('--c', '#2fb457');
-      scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div style="font-size:74px;margin:24px 0 8px;animation:nvaPop .5s cubic-bezier(.2,1.4,.4,1) both;">${_tuile('✅', 'coche', '#1fa65a', 84)}</div><div class="rg" style="font-size:22px;">Exercice fait</div></div>`;
-      nvHaptic('tick'); attendre(suivant, 1300); return;
-    }
-    const monte = !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), rang = monte && Math.floor(x.vers) > Math.floor(x.de), dep = x.nouveau ? x.vers : x.de;
-    ov.style.setProperty('--c', nvCouleur(dep));
-    scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.nom)}</div><div class="det">${det}</div><div class="ecu">${nvEcu(dep)}</div><div class="rg">${nvRangComplet(dep)}</div><div class="msg"></div>
-      <div class="nva-piste"><i></i></div><div class="sous"><span>${x.vers >= 9 ? 'Rang maximum' : 'Vers ' + nvRangComplet(Math.min(9, (nvPalier(x.vers) + 1) / 3 + 0.001))}</span><b class="pc">${_nvaPct(dep)} %</b></div>
-      ${x.record ? `<div class="nva-puce">${_emo('🏅 ','medaille')}Record battu${x.pct >= 1 ? ' : +' + Math.round(x.pct) + ' %' : ''}</div>` : x.nouveau ? '' : `<div class="det" style="margin-top:14px;">Record à battre : ${_nvaPerf(x.meilleure)}</div>`}</div>`;
+    const E = x.muscle ? _NVA_MUSCLE : _NVA_EXO, dep = x.neuf ? x.vers : x.de, sauts = Math.min(3, E.pal(x.vers) - E.pal(dep)), rang = x.muscle && Math.floor(x.vers) > Math.floor(x.de);
+    const det = x.muscle ? 'Rang du muscle' : [x.nb ? `${x.faites}/${x.nb} séries` : `${x.faites} série${x.faites > 1 ? 's' : ''}`, _nvaPerf(x)].filter(Boolean).join(' · ');
+    ov.style.setProperty('--c', E.col(dep));
+    scene.innerHTML = `<div class="nva-carte"><div class="ex">${_nvEsc(x.muscle ? NV_ZONE_NOM[x.zone] || x.zone : x.nom)}</div><div class="det">${det}</div><div class="ecu">${E.ecu(dep)}</div><div class="rg">${E.nom(dep)}</div><div class="msg"></div>
+      <div class="nva-piste"><i></i></div><div class="sous"><span>${x.muscle && nvPalier(x.vers) >= 26 ? 'Rang maximum' : 'Vers ' + (x.muscle ? E.nom(E.niv(E.pal(x.vers) + 1)) : 'niveau ' + (E.pal(x.vers) + 1))}</span><b class="pc">${E.pct(dep)} %</b></div>
+      ${x.record ? `<div class="nva-puce">${_emo('🏅 ','medaille')}Record battu${x.pct >= 1 ? ' : +' + Math.round(x.pct) + ' %' : ''}</div>` : ''}</div>`;
     const msg = scene.querySelector('.msg'), ecu = scene.querySelector('.ecu'), rg = scene.querySelector('.rg'), piste = scene.querySelector('.nva-piste'), pc = scene.querySelector('.pc');
-    if (x.nouveau) { msg.textContent = 'Premier niveau débloqué'; attendre(() => { fete(nvCouleur(x.vers), false); nvHaptic('succes'); }, 150); }
+    if (x.neuf) { msg.textContent = 'Rang débloqué !'; attendre(() => { fete(E.col(x.vers), true); nvHaptic('fort'); }, 150); }
     else nvHaptic('tick');
     attendre(() => {
-      _nvaRemplir(piste, dep, x.vers, niv => {
-        const fin = nvPalier(niv) === nvPalier(x.vers), c = nvCouleur(niv);
-        ov.style.setProperty('--c', c); ecu.innerHTML = nvEcu(niv); ecu.classList.remove('pop'); void ecu.offsetWidth; ecu.classList.add('pop'); rg.textContent = nvRangComplet(niv);
-        if (fin) { msg.textContent = rang ? 'Nouveau rang !' : 'Niveau supérieur !'; fete(c, rang); }
-        nvHaptic(fin && rang ? 'fort' : 'succes');
+      _nvaRemplir(E, piste, dep, x.vers, niv => {
+        const fin = E.pal(niv) === E.pal(x.vers), c = E.col(niv);
+        ov.style.setProperty('--c', c); ecu.innerHTML = E.ecu(niv); ecu.classList.remove('pop'); void ecu.offsetWidth; ecu.classList.add('pop'); rg.textContent = E.nom(niv);
+        if (fin) { msg.textContent = !x.muscle ? 'Niveau supérieur !' : rang ? 'Nouveau rang !' : 'Rang supérieur !'; fete(c, x.muscle); }
+        nvHaptic(fin && x.muscle ? 'fort' : 'succes');
       }, attendre);
-      attendre(() => { pc.textContent = _nvaPct(x.vers) + ' %'; }, monte ? 900 : 350);
+      attendre(() => { pc.textContent = E.pct(x.vers) + ' %'; }, sauts ? 900 : 350);
     }, 420);
-    const sauts = monte ? Math.min(3, nvPalier(x.vers) - nvPalier(x.de)) : 0;
-    attendre(suivant, monte ? 2300 + sauts * 660 : x.nouveau ? 2000 : x.record ? 2000 : 1600);
+    attendre(suivant, (x.muscle ? 2800 : 1900) + sauts * 660);
   }
   function bilan() {
     net(); etape = cartes.length; segs.forEach(s => { s.style.background = 'var(--v)'; }); ov.style.setProperty('--c', '#2fb457');
     const p = ov.querySelector('.passer'); if (p) p.remove();
-    const montes = exos.filter(x => x.vers != null && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de)).length, neufs = exos.filter(x => x.nouveau).length, recs = exos.filter(x => x.record).length;
-    const res = [montes && `${montes} niveau${montes > 1 ? 'x' : ''} passé${montes > 1 ? 's' : ''}`, neufs && `${neufs} exercice${neufs > 1 ? 's' : ''} débloqué${neufs > 1 ? 's' : ''}`, recs && `${recs} record${recs > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-    const ligne = (nom, vers, plus, i) => `<div class="lg" style="--c:${vers == null ? 'var(--v)' : nvCouleur(vers)};animation-delay:${Math.min(i, 10) * 0.06}s;"><div class="tx"><div class="nm">${nom}</div>${vers == null ? '' : `<div class="nva-piste"><i style="width:${_nvaPct(vers)}%"></i></div>`}<div class="pl">${plus}</div></div><div class="mini" style="text-align:center;font-size:30px;">${vers == null ? _tuile('✅', 'coche', '#1fa65a', 38) : nvEcu(vers, 0.4 + Math.min(i, 10) * 0.12)}</div></div>`;
-    const plus = x => x.vers == null ? _nvaPerf(x) : nvRangComplet(x.vers) + (x.nouveau ? ' débloqué' : nvPalier(x.vers) > nvPalier(x.de) ? ', avant ' + nvRangComplet(x.de) : x.record ? ', record battu' : '');
-    const mus = (o.muscles || []).map((m, i) => ligne(NV_ZONE_NOM[m.zone] || m.zone, m.vers, nvRangComplet(m.vers) + (nvPalier(m.vers) > nvPalier(m.de) ? ', avant ' + nvRangComplet(m.de) : ', en progrès'), exos.length + i)).join('');
+    const muscles = o.muscles || [], passe = m => nvPalier(m.vers) > nvPalier(m.de);
+    const montes = exos.filter(_nvaPasse).length, rangs = muscles.filter(passe).length, recs = exos.filter(x => x.record).length;
+    const res = [montes && `${montes} niveau${montes > 1 ? 'x' : ''} passé${montes > 1 ? 's' : ''}`, rangs && `${rangs} rang${rangs > 1 ? 's' : ''} passé${rangs > 1 ? 's' : ''}`, recs && `${recs} record${recs > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+    const ligne = (E, nom, vers, plus, i) => `<div class="lg" style="--c:${vers == null ? 'var(--v)' : E.col(vers)};animation-delay:${Math.min(i, 10) * 0.06}s;"><div class="tx"><div class="nm">${nom}</div>${vers == null ? '' : `<div class="nva-piste"><i style="width:${E.pct(vers)}%"></i></div>`}<div class="pl">${plus}</div></div><div class="mini" style="text-align:center;font-size:30px;">${vers == null ? _tuile('✅', 'coche', '#1fa65a', 38) : E.ecu(vers, 0.4 + Math.min(i, 10) * 0.12)}</div></div>`;
+    const plus = x => x.vers == null ? _nvaPerf(x) : _NVA_EXO.nom(x.vers) + (_nvaPasse(x) ? ', avant ' + Math.floor(x.de) : '') + (x.record ? ', record battu' : '');
+    const mus = muscles.map((m, i) => ligne(_NVA_MUSCLE, NV_ZONE_NOM[m.zone] || m.zone, m.vers, nvRangComplet(m.vers) + (m.de === 1 ? ' débloqué' : passe(m) ? ', avant ' + nvRangComplet(m.de) : ', en progrès'), exos.length + i)).join('');
     ov.classList.add('recap');
     scene.innerHTML = `<div class="nva-bilan"><div><h2>Ta progression</h2>${res || xp ? `<div class="res">${[xp && `+${xp} XP`, res].filter(Boolean).join(' · ')}</div>` : ''}${o.note ? `<div class="note">${_nvEsc(o.note)}</div>` : ''}</div>
-      <div class="liste">${exos.map((x, i) => ligne(_nvEsc(x.nom), x.vers, plus(x), i)).join('')}${mus ? `<div class="grp">Muscles</div>${mus}` : ''}</div><button class="ok">Continuer</button></div>`;
+      <div class="liste">${exos.map((x, i) => ligne(_NVA_EXO, _nvEsc(x.nom), x.vers, plus(x), i)).join('')}${mus ? `<div class="grp">Muscles</div>${mus}` : ''}</div><button class="ok">Continuer</button></div>`;
     scene.querySelector('.ok').onclick = fermer;
     nvHaptic('succes');
   }
@@ -290,21 +289,20 @@ function nvAnimSeance(o) {
   return ov;
 }
 
-// Carte en haut de l'écran après ✓. x : une ligne de nvExosSeance() + { complet }
+// Carte en haut de l'écran après ✓, seulement quand l'exercice passe un niveau. x : une ligne de nvExosSeance() + { complet }
 let _nvaSerieT = [];
 function nvAnimSerie(x) {
   if (!_nvaPasse(x)) return;
   _nvaStyle(); _nvaSerieT.forEach(clearTimeout); _nvaSerieT = []; document.querySelectorAll('.nva-serie').forEach(e => e.remove());
-  const attendre = (f, ms) => { _nvaSerieT.push(setTimeout(f, ms)); }, niv = x.vers != null, dep = x.nouveau ? x.vers : x.de;
-  const monte = niv && !x.nouveau && nvPalier(x.vers) > nvPalier(x.de), t = document.createElement('div'); t.className = 'nva-serie'; t.style.setProperty('--c', niv ? nvCouleur(dep) : '#34c759');
-  const etat = [x.complet ? _emo('✅ ') + 'Exercice terminé' : `Série ${x.faites}/${x.nb}`, x.nouveau ? 'niveau débloqué' : x.record ? _emo('🏅 ') + 'record : ' + _nvaPerf(x) : niv && !x.complet ? 'record : ' + _nvaPerf(x.meilleure) : _nvaPerf(x)].filter(Boolean).join(' · ');
-  t.innerHTML = `<div class="mini" style="text-align:center;font-size:30px;">${niv ? nvEcu(dep) : _tuile('✅', 'coche', '#1fa65a', 38)}</div><div class="corps"><div class="l1"><span>${_nvEsc(x.nom)}</span><span class="rg">${niv ? nvRangComplet(dep) : ''}</span></div>
-    <div class="nva-piste"><i style="${niv ? '' : `width:${Math.round(x.faites / Math.max(1, x.nb) * 100)}%`}"></i></div><div class="l2">${etat}</div></div>`;
+  const E = _NVA_EXO, attendre = (f, ms) => { _nvaSerieT.push(setTimeout(f, ms)); }, t = document.createElement('div'); t.className = 'nva-serie'; t.style.setProperty('--c', E.col());
+  const etat = [x.complet ? 'Exercice terminé' : `Série ${x.faites}/${x.nb}`, x.record && 'record : ' + _nvaPerf(x)].filter(Boolean).join(' · ');
+  t.innerHTML = `<div class="mini">${E.ecu(x.de)}</div><div class="corps"><div class="l1"><span>${_nvEsc(x.nom)}</span><span class="rg">${E.nom(x.de)}</span></div>
+    <div class="nva-piste"><i></i></div><div class="l2">${etat}</div></div>`;
   document.documentElement.appendChild(t); t.onclick = () => t.remove();
-  if (niv) attendre(() => _nvaRemplir(t.querySelector('.nva-piste'), dep, x.vers, n => {
-    const m = t.querySelector('.mini'); t.style.setProperty('--c', nvCouleur(n)); m.innerHTML = nvEcu(n); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); t.querySelector('.rg').textContent = nvRangComplet(n); nvHaptic('succes');
+  attendre(() => _nvaRemplir(E, t.querySelector('.nva-piste'), x.de, x.vers, n => {
+    const m = t.querySelector('.mini'); m.innerHTML = E.ecu(n); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); t.querySelector('.rg').textContent = E.nom(n); nvHaptic('succes');
   }, attendre), 300);
-  attendre(() => { t.classList.add('out'); attendre(() => t.remove(), 300); }, monte ? 4200 : 2800);
+  attendre(() => { t.classList.add('out'); attendre(() => t.remove(), 300); }, 4200);
 }
 // Éclat autour du bouton ✓ (plus gros quand l'exercice est complet)
 function nvAnimCoche(bouton, complet) {
@@ -339,8 +337,8 @@ function nvLabOuvrir() {
       ${btn('barre1', '⚡ Barre : franchit un palier', 'La barre se remplit, flashe, passe au palier suivant')}
       ${btn('barre2', '🚀 Barre : franchit un rang', 'Passage d\'un rang complet pendant le remplissage')}
       ${btn('record', '🏅 Nouveau record', 'Bannière de record sur un exercice')}
-      ${btn('seance', '🎬 Fin de séance, exercice par exercice', 'Séance d\'exemple : premier niveau, palier, rang, record')}
-      ${btn('serie', '✓ Série validée', 'La carte qui apparaît pendant la séance')}
+      ${btn('seance', '🎬 Fin de séance, exercice par exercice', 'Séance d\'exemple : niveaux des exercices, puis rang d\'un muscle')}
+      ${btn('serie', '✓ Niveau d\'exercice passé', 'La carte qui apparaît pendant la séance')}
       ${btn('recap', '📋 Récap de fin de séance', 'Tous les déblocages de la séance, en cascade')}
       ${btn('h1', '📳 Haptique : tick léger', 'Le plus discret')}
       ${btn('h2', '📳 Haptique : succès', 'Double tap')}
@@ -363,8 +361,8 @@ function nvLabOuvrir() {
       case 'barre1': nvAnimBarre(host, n, n + 0.34); break;
       case 'barre2': nvAnimBarre(host, Math.floor(n) + 0.75, Math.floor(n) + 1.25); break;
       case 'record': nvAnimRecord({ exo: 'Squat', charge: 140, reps: 5, detail: 'Ancien : 135 kg × 5' }); break;
-      case 'seance': nvAnimSeance({ nom: 'Exemple', series: 12, volume: 6480, xp: 10, exos: [{ nom: 'Tirage assis à la poulie', faites: 3, nb: 3, charge: 60, reps: 10, nouveau: true, de: 2, vers: 2 }, { nom: 'Développé couché machine', faites: 3, nb: 3, charge: 80, reps: 8, de: n, vers: n + 0.4, record: true, pct: 6, meilleure: { charge: 80, reps: 8 } }, { nom: 'Leg extension', faites: 3, nb: 3, charge: 70, reps: 12, de: 3.5, vers: 3.5, meilleure: { charge: 75, reps: 12 } }, { nom: 'Leg presse', faites: 3, nb: 3, charge: 200, reps: 10, de: 3.85, vers: 4.1, record: true, pct: 9, meilleure: { charge: 200, reps: 10 } }] }); break;
-      case 'serie': nvAnimCoche(a, true); nvAnimSerie({ nom: 'Développé couché machine', faites: 2, nb: 3, charge: 80, reps: 8, de: n, vers: n + 0.4, record: true, meilleure: { charge: 80, reps: 8 } }); break;
+      case 'seance': nvAnimSeance({ nom: 'Exemple', series: 12, volume: 6480, xp: 10, exos: [{ nom: 'Tirage assis à la poulie', faites: 3, nb: 3, charge: 60, reps: 10, de: 1, vers: 2 }, { nom: 'Développé couché machine', faites: 3, nb: 3, charge: 80, reps: 8, de: 6.4, vers: 7.1, record: true, pct: 6 }, { nom: 'Leg extension', faites: 3, nb: 3, charge: 70, reps: 12, de: 11.3, vers: 11.6 }, { nom: 'Leg presse', faites: 3, nb: 3, charge: 200, reps: 10, de: 9.9, vers: 10.4, record: true, pct: 9 }], muscles: [{ zone: z, de: n - 0.2, vers: n + 0.2 }, { zone: z === 'quadris' ? 'pecs' : 'quadris', de: 3.5, vers: 3.6 }] }); break;
+      case 'serie': nvAnimCoche(a, true); nvAnimSerie({ nom: 'Développé couché machine', faites: 2, nb: 3, charge: 80, reps: 8, de: 6.8, vers: 7.1, record: true }); break;
       case 'recap': nvAnimRecap({ muscles: [{ zone: z, de: n, vers: n + 0.34 }, { zone: 'pecs', de: 3.6, vers: 3.72 }, { zone: 'lats', de: 2.9, vers: 3.12 }], records: [{ exo: 'Squat', charge: 140, reps: 5 }, { exo: 'Développé couché barre', charge: 100, reps: 6 }] }); break;
       case 'h1': nvHaptic('tick'); break; case 'h2': nvHaptic('succes'); break; case 'h3': nvHaptic('fort'); break;
     }

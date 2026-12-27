@@ -29,12 +29,6 @@ const NV_ZONES_GROUPE = {
   'Biceps': ['biceps'], 'Triceps': ['triceps'], 'Abdos': ['abdos'], 'Lombaires': [],
   'Quadriceps': ['quadris'], 'Ischios': ['ischios'], 'Fessiers': ['fessiers'], 'Mollets': [],
 };
-// Groupe sans étalon mesuré : ses exercices démarrent au rang de ces exercices de base (page Calibrage). Le premier qui a une mesure compte.
-const NV_RELAIS = {
-  'Epaules (anterieur)': ['Développé couché barre'], 'Epaules (latéral)': ['Développé couché barre'], 'Triceps': ['Développé couché barre'],
-  'Epaules (posterieur)': ['Tractions'], 'Dos (trapèzes)': ['Tractions'], 'Lombaires': ['Soulevé de terre', 'RDL'],
-  'Mollets': ['Squat'], 'Adducteurs': ['Squat'], 'Abducteurs': ['Squat'],
-};
 const NV_ZONE_NOM = { pecs: 'Pectoraux', lats: 'Dorsaux', traps: 'Trapèzes', lombaires: 'Lombaires', epaules: 'Épaules', delt_ar: 'Deltoïdes postérieurs', biceps: 'Biceps', triceps: 'Triceps', abdos: 'Abdos', quadris: 'Quadriceps', ischios: 'Ischios', fessiers: 'Fessiers', mollets: 'Mollets' };
 // Régions du radar : moyenne du niveau de leurs zones, une zone sans donnée comptant pour 0.
 const NV_REGIONS = [
@@ -67,7 +61,7 @@ async function nvChargerClient(clientId) {
   // Repli sur la lecture habituelle si sql/2026-12-23_salles.sql n'est pas encore exécuté.
   const salles = NV_SALLES_COMPTES.includes(clientId);
   const getOu = async (avec, sans) => { if (salles || NV_SERIES_VALIDEES_COMPTES.includes(clientId)) { const r = await fetch(`${SUPABASE_URL}/rest/v1/${avec}`, { headers: supaHeaders() }); if (r.ok) return r.json(); } return sans ? get(sans) : null; };
-  const libresSel = (x, m) => `client_seances_libres_series?select=exercice_id,exercice_nom,charge,reps,rir${m || ''},client_seances_libres!inner(client_id,date${x})&client_seances_libres.client_id=eq.${encodeURIComponent(clientId)}&charge=not.is.null&limit=5000`;
+  const libresSel = (x, m) => `client_seances_libres_series?select=exercice_id,exercice_nom,charge,reps,rir${m || ''},client_seances_libres!inner(client_id,date${x})&client_seances_libres.client_id=eq.${encodeURIComponent(clientId)}&reps=not.is.null&limit=5000`;
   const [exercices, profil, mens, libres, progs, calibrations, sallesCli] = await Promise.all([
     getOu('exercices?select=id,nom,groupe_musculaire,type_charge&limit=1000', 'exercices?select=id,nom,groupe_musculaire&limit=1000'),
     get(`client_profils?client_id=eq.${encodeURIComponent(clientId)}&select=sexe`),
@@ -83,7 +77,7 @@ async function nvChargerClient(clientId) {
   for (let i = 0; i < idsParExo.length; i += 150) {
     const ids = idsParExo.slice(i, i + 150).join(',');
     for (let off = 0; ; off += 1000) {
-      const req = plus => `client_programme_logs?client_programme_exercice_id=in.(${ids})&charge=not.is.null&select=client_programme_exercice_id,semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
+      const req = plus => `client_programme_logs?client_programme_exercice_id=in.(${ids})&reps=not.is.null&select=client_programme_exercice_id,semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
       const rows = salles ? await getOu(req(',valide,salle_id'), null) || await getOu(req(',valide'), req(''))
         : NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
       // valide === false : série remplie mais pas validée par le client → ne compte pas
@@ -99,7 +93,12 @@ async function nvChargerClient(clientId) {
 // Calcule les niveaux. cutoff (ms) : ne garde que les séries loggées jusque-là → compare « maintenant » et « il y a X jours ».
 function nvCalculer(donnees, cutoff, poids, sexe) {
   poids = parseFloat(poids) || 0;
-  const parEx = {};
+  const parEx = {}, faits = {};
+  // Niveau par exercice : toutes les séries faites comptent, avec ou sans charge, salles et machines confondues (voir nvNiveauxExos)
+  const compter = (nom, seance, cle, ordre, t, e1rm) => {
+    const f = faits[nom.toLowerCase()] = faits[nom.toLowerCase()] || {}, x = f[seance] = f[seance] || { n: 0, best: {}, ordre, t: t || Date.now() };
+    x.n++; x.t = Math.min(x.t, t || Date.now()); if (e1rm > 0) x.best[cle] = Math.max(x.best[cle] || 0, e1rm);
+  };
   // Tractions : la charge saisie est le lest, le poids du corps compte toujours (0 kg de lest = tractions au poids de corps)
   const chargeTotale = (nom, c) => (NV_ETALONS[nom] && NV_ETALONS[nom].pdc) ? (poids ? poids * (NV_ETALONS[nom].part || 1) + (parseFloat(c) || 0) : 0) : parseFloat(c);
   // Machine ou poulie faite dans une autre salle que la principale : progression comptée à part (autre machine, autre charge),
@@ -109,28 +108,29 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     + (lib.type_charge === 'machine' && machine != null ? '#' + machine : '');
   (donnees.progs || []).forEach((prog, pi) => (prog.client_programme_blocs || []).forEach((b, bi) => (b.client_programme_seances || []).forEach(se => (se.client_programme_exercices || []).forEach(ex => {
     const lib = donnees.exercices.find(l => l.id === ex.exercice_id) || donnees.exercices.find(l => l.nom.toLowerCase() === (ex.nom || '').toLowerCase());
-    if (!lib) return;
     (donnees.logsParExo[ex.id] || []).forEach(l => {
       if (cutoff && l.updated_at && new Date(l.updated_at).getTime() > cutoff) return;
-      const charge = chargeTotale(lib.nom, l.charge), reps = parseFloat(l.reps);
-      if (!(charge > 0) || !(reps > 0)) return;
-      const eff = Math.min(30, reps + (parseFloat(l.rir) || 0));
-      const cle = cleExo(lib, l.salle_id, null);
-      (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre: pi * 1e6 + (b.ordre || bi) * 1e4 + (l.semaine || 0), t: l.updated_at ? new Date(l.updated_at).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
+      const nom = lib ? lib.nom : ex.nom || '', charge = l.charge == null ? 0 : chargeTotale(nom, l.charge), reps = parseFloat(l.reps);
+      if (!(reps > 0)) return;
+      const eff = Math.min(30, reps + (parseFloat(l.rir) || 0)), cle = lib ? cleExo(lib, l.salle_id, null) : nom, ordre = pi * 1e6 + (b.ordre || bi) * 1e4 + (l.semaine || 0);
+      compter(nom, 'p' + ex.id + '|' + l.semaine, cle, ordre, l.updated_at ? new Date(l.updated_at).getTime() : null, charge * (1 + eff / 30));
+      if (!lib || !(charge > 0)) return;
+      (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t: l.updated_at ? new Date(l.updated_at).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
     });
   }))));
   // Séances libres (enregistrées + série en cours validée à la salle) : mêmes calculs, rangées après les programmes
   [].concat(donnees.libres || [], donnees.libresLive || []).forEach(l => {
     const lib = (l.exercice_id && donnees.exercices.find(x => x.id === l.exercice_id)) || donnees.exercices.find(x => x.nom.toLowerCase() === (l.exercice_nom || '').toLowerCase());
-    if (!lib) return;
     const date = l.date || (l.client_seances_libres && l.client_seances_libres.date);
-    const charge = chargeTotale(lib.nom, l.charge), reps = parseFloat(l.reps);
-    if (!(charge > 0) || !(reps > 0)) return;
+    const nom = lib ? lib.nom : l.exercice_nom || '', charge = l.charge == null ? 0 : chargeTotale(nom, l.charge), reps = parseFloat(l.reps);
+    if (!(reps > 0)) return;
     if (cutoff && date && new Date(date).getTime() > cutoff) return;
     const eff = Math.min(30, reps + (parseFloat(l.rir) || 0));
     const salle = l.salle_id != null ? l.salle_id : (l.client_seances_libres && l.client_seances_libres.salle_id);
-    const cle = cleExo(lib, salle, l.machine_id);
-    (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre: 1e8 + Math.floor((date ? new Date(date).getTime() : Date.now()) / 6048e5), t: date ? new Date(date).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps });
+    const cle = lib ? cleExo(lib, salle, l.machine_id) : nom, t = date ? new Date(date).getTime() : null, ordre = 1e8 + Math.floor((t || Date.now()) / 6048e5);
+    compter(nom, 'l' + date, cle, ordre, t, charge * (1 + eff / 30));
+    if (!lib || !(charge > 0)) return;
+    (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t, e1rm: charge * (1 + eff / 30), charge, reps });
   });
   // Calibrations manuelles (kg × reps saisis par le client) : la plus récente par exercice fait foi — les séries antérieures sont ignorées
   // pour cet exercice, ce qui permet aussi de recaler un rang à la baisse (blessure, reprise).
@@ -186,84 +186,39 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     });
   });
   NV_ZONES_VERROU.forEach(z => { if (!zones[z]) verrous[z] = true; });
-  return { exos, zones, verrous, poids, sexe };
+  return { exos, zones, verrous, poids, sexe, niveaux: nvNiveauxExos(faits) };
 }
-// Niveau d'UN exercice (affiché en séance et en fin de séance ; n'entre pas dans le calcul des muscles) :
-//  • exercice étalon : son rang absolu ;
-//  • sinon : il DÉMARRE au rang du muscle, donné par les étalons de la zone, puis monte avec la progression contre soi-même. Le rang de départ est
-//    figé (rang de l'étalon quand l'exercice a commencé, ou à la première mesure de l'étalon si elle est venue après) : progresser au
-//    développé couché ne fait donc pas monter le pec deck. Aucun étalon pour ce muscle : la première semaine vaut Bronze I ;
-//  • machine du tableau NV_DEPART_MACHINE : si la charge de la première semaine donne un meilleur rang que le muscle, on part de celui-là ;
-//  • même machine dans une autre salle : elle démarre au niveau déjà atteint sur cet exercice, quelle que soit la charge affichée.
-//  Paliers de plus en plus durs. Depuis Bronze I : +15 % de 1RM estimé = Argent, +35 % Or, +60 % Platine, +90 % Diamant, +130 % Champion,
-//  +180 % Titan, +250 % Olympien. En partant de plus haut, l'écart entre deux rangs reste le même (Platine → Diamant = 1,90 / 1,60 = +19 %).
-const NV_SEUILS_EXO = [1, 1.15, 1.35, 1.6, 1.9, 2.3, 2.8, 3.5];
-// Charge (kg) pour 10 reps à l'échec, homme de 80 kg : [Argent, Or, Platine, Diamant]. Ramenée au poids du client, × 0,6 (haut) / 0,8 (bas) pour
-// les femmes. Ordre de grandeur (les machines varient) : ne sert qu'au DÉPART, plafonné à Diamant I. Pas de barème pour les autres exercices.
-const NV_DEPART_MACHINE = {
-  'Leg presse': { kg: [130, 180, 230, 290], bas: true }, 'Presse horizontale': { kg: [90, 120, 150, 190], bas: true },
-  'Hack squat': { kg: [60, 90, 120, 150], bas: true }, 'Squat smith machine': { kg: [60, 80, 95, 110], bas: true },
-  'Squat pendulaire': { kg: [40, 60, 80, 100], bas: true }, 'Leg extension': { kg: [45, 60, 80, 100], bas: true },
-  'Leg curl assis': { kg: [40, 55, 70, 85], bas: true }, 'Leg curl allongé': { kg: [35, 45, 60, 75], bas: true },
-  'Hip thrust machine': { kg: [80, 110, 140, 175], bas: true },
-  'Développé couché machine': { kg: [45, 60, 80, 95] }, 'Développé incliné machine': { kg: [40, 50, 65, 80] },
-  'Développé militaire machine': { kg: [30, 40, 55, 70] }, 'Pec deck': { kg: [40, 55, 70, 85] },
-  'Tirage poitrine': { kg: [45, 60, 75, 90] }, 'Rowing machine': { kg: [45, 60, 80, 95] },
-};
-function _nvDepartMachine(nom, e1rm, res) {
-  const m = NV_DEPART_MACHINE[nom]; if (!m || !res || !(res.poids > 0)) return null;
-  const k = m.kg, coef = res.sexe === 'F' ? (m.bas ? 0.8 : 0.6) : 1, kg = e1rm * 30 / 40 * 80 / res.poids / coef; // équivalent 10 reps, homme de 80 kg
-  return Math.max(2, Math.min(6, nvNiveauDepuisRatio(kg, [2 * k[0] - k[1], ...k]))); // Bronze I : un écart Argent → Or sous l'Argent
+// Niveau d'UN exercice (1, 2, 3… sans plafond) : récompense la régularité, aucun lien avec le rang des muscles, qui mesure la force.
+// Tout le monde part du niveau 1. 1 point par série faite (5 au plus par séance : faire plus de séries que prévu ne rapporte rien),
+// + 3 points quand la séance bat le record. Passer du niveau n au suivant coûte 2 + n points, 12 au plus : premier niveau dès la première
+// séance de 3 séries, environ niveau 20 après un an à une séance par semaine.
+const NV_PTS_SEANCE_MAX = 5, NV_PTS_RECORD = 3;
+function nvNiveauPoints(pts) {
+  let n = 1, c;
+  while (pts >= (c = Math.min(12, 2 + n))) { pts -= c; n++; }
+  return n + pts / c;
 }
-// inverse de nvNiveauDepuisRatio sur NV_SEUILS_EXO (en dessous de Bronze I → Bronze I)
-function _nvRatioExo(niv) {
-  const S = NV_SEUILS_EXO; if (niv <= 2) return S[0]; if (niv >= 9) return S[7];
-  const i = Math.floor(niv) - 2; return S[i] + (niv - Math.floor(niv)) * (S[i + 1] - S[i]);
-}
-// Série s faite au plus tard au moment m ? Deux séries de programme (ou deux séances perso) se comparent par semaine, le reste par date.
-const _nvGenre = o => o >= 2e8 ? 2 : o >= 1e8 ? 1 : 0;
-const _nvAuPlusTard = (s, m) => _nvGenre(s.ordre) === _nvGenre(m.ordre) ? s.ordre <= m.ordre : (s.t || Date.now()) <= m.t;
-const _nvMax = sets => sets.reduce((k, s) => Math.max(k, s.e1rm), 0);
-// Départs possibles d'un exercice non étalon : [{ niv, ref }] = « quand son 1RM estimé valait ref, il valait le rang niv ».
-function nvDepartsExo(e, res) {
-  // Départ = première semaine d'entraînement. Les séances perso sont rangées après les programmes : si elles ont commencé avant, ce sont elles.
-  let ordre = e.sets[0].ordre;
-  const libre = e.sets.find(s => s.ordre >= 1e8);
-  if (e.calibre) ordre = 2e8; // calibré : le départ est la calibration, pas la première séance qui a suivi
-  else if (libre && ordre < 1e8 && libre.t && libre.t < Math.min(...e.sets.filter(s => s.ordre < 1e8).map(s => s.t || Date.now()))) ordre = libre.ordre;
-  const moment = sets => ({ ordre: sets[0].ordre, t: Math.max(...sets.map(s => s.t || Date.now())) });
-  const semaine1 = e.sets.filter(s => s.ordre === ordre), debut = moment(semaine1);
-  // Même machine déjà faite dans une autre salle (ligne commencée avant celle-ci) : on repart du niveau atteint là-bas à ce moment-là.
-  const premier = x => Math.min(...x.sets.map(s => s.t || Date.now()));
-  const avant = ((res && res.exos) || []).filter(x => x.nom === e.nom && x.cle !== e.cle && (premier(x) - premier(e) || (x.cle < e.cle ? -1 : 1)) < 0)
-    .map(x => { const sets = x.sets.filter(s => _nvAuPlusTard(s, debut)); return sets.length ? nvNiveauExo(Object.assign({}, x, { sets, best: _nvMax(sets) }), res, nvDepartsExo(x, res)) : null; })
-    .filter(n => n != null);
-  if (avant.length) return [{ niv: Math.max(...avant), ref: _nvMax(semaine1) }];
-  const departs = [{ niv: 2, ref: _nvMax(semaine1) }], zones = NV_ZONES_GROUPE[e.groupe] || [];
-  const etalons = ((res && res.exos) || []).filter(x => x.etalon && x.seuils);
-  let refs = etalons.filter(x => NV_ETALONS[x.nom].zones.some(z => zones.includes(z)));
-  if (!refs.length) refs = (NV_RELAIS[e.groupe] || []).map(n => etalons.find(x => x.nom === n)).filter(Boolean).slice(0, 1);
-  refs.forEach(x => {
-    let sets = x.sets.filter(s => _nvAuPlusTard(s, debut)), ref = departs[0].ref;
-    if (!sets.length) { // étalon mesuré après le début de l'exercice : on part du niveau de l'exercice à ce moment-là
-      const premier = x.sets.reduce((k, s) => (s.t || Date.now()) < (k.t || Date.now()) ? s : k, x.sets[0]);
-      sets = x.sets.filter(s => s.ordre === premier.ordre); const m = moment(sets);
-      ref = Math.max(ref, _nvMax(e.sets.filter(s => _nvAuPlusTard(s, m))));
-    }
-    departs.push({ niv: nvNiveauDepuisRatio(_nvMax(sets) / res.poids, x.seuils), ref });
+// faits : { exercice: { séance: { n, best: { machine ou salle: 1RM estimé }, ordre, t } } } → { exercice: niveau décimal }
+function nvNiveauxExos(faits) {
+  const jour = x => Math.floor(x.t / 864e5), res = {};
+  Object.keys(faits).forEach(nom => {
+    const best = {}, saut = {}; let pts = 0;
+    Object.values(faits[nom]).sort((a, b) => jour(a) - jour(b) || a.ordre - b.ordre).forEach(x => {
+      let record = false;
+      Object.keys(x.best).forEach(cle => {
+        const e = x.best[cle], b = best[cle];
+        if (b && e > b * 1.6 && !saut[cle]) { saut[cle] = true; return; } // bond énorme sur une seule séance : sûrement une faute de frappe
+        saut[cle] = false; if (b && e > b * 1.005) record = true;
+        best[cle] = Math.max(b || 0, e);
+      });
+      pts += Math.min(NV_PTS_SEANCE_MAX, x.n) + (record ? NV_PTS_RECORD : 0);
+    });
+    res[nom] = nvNiveauPoints(pts);
   });
-  const machine = _nvDepartMachine(e.nom, departs[0].ref, res);
-  if (machine) departs.push({ niv: machine, ref: departs[0].ref });
-  return departs;
-}
-function nvNiveauExo(e, res, departs) {
-  if (!e || !e.sets || !e.sets.length) return null;
-  if (e.etalon && e.niv != null) return e.niv;
-  const n = (departs || nvDepartsExo(e, res)).filter(d => d.ref > 0).map(d => nvNiveauDepuisRatio(_nvRatioExo(d.niv) * Math.max(1, e.best / d.ref), NV_SEUILS_EXO));
-  return n.length ? Math.max(...n) : null;
+  return res;
 }
 // Exercices d'une séance entre deux calculs. liste : [{ nom, exId, faites, nb, sets: [{charge,reps,rir}] }], dans l'ordre de la séance.
-// Rend { nom, faites, nb, charge, reps } + { de, vers, nouveau, record, pct, meilleure } quand l'exercice a un niveau.
+// Rend { nom, faites, nb, charge, reps } + { de, vers, record, pct, meilleure } quand l'exercice a un niveau.
 function nvExosSeance(donnees, avant, apres, liste) {
   const e1 = s => (parseFloat(s.charge) || 0) * (1 + Math.min(30, (parseFloat(s.reps) || 0) + (parseFloat(s.rir) || 0)) / 30);
   return liste.map(x => {
@@ -271,15 +226,13 @@ function nvExosSeance(donnees, avant, apres, liste) {
     const r = { nom: x.nom, faites: x.faites, nb: x.nb, charge: top ? parseFloat(top.charge) || 0 : 0, reps: top ? +top.reps : 0 };
     if (x.sansNiveau) return r;
     const lib = donnees.exercices.find(l => l.id === x.exId) || donnees.exercices.find(l => l.nom.toLowerCase() === (x.nom || '').toLowerCase());
-    const avantDe = e => avant.exos.find(a => a.cle === e.cle);
-    const e = lib && apres.exos.find(a => { if (a.nom !== lib.nom) return false; const p = avantDe(a); return !p || a.sets.length > p.sets.length; });
-    if (!e) return r;
-    const departs = e.etalon ? null : nvDepartsExo(e, apres), vers = nvNiveauExo(e, apres, departs); if (vers == null) return r;
-    const a = avantDe(e), de = a ? nvNiveauExo(a, avant, departs) : null, m = e.sets.reduce((k, s) => s.e1rm > k.e1rm ? s : k, e.sets[0]);
-    // Déjà un niveau sur cet exercice dans une autre salle ou sur une autre machine : pas un « premier niveau débloqué »
-    const connu = de == null && avant.exos.some(y => y.nom === lib.nom && nvNiveauExo(y, avant) != null);
-    return Object.assign(r, { nouveau: de == null && !connu, de: de == null ? vers : de, vers: de == null ? vers : Math.max(de, vers), record: !!a && e.best > a.best * 1.005,
-      pct: a ? (e.best / a.best - 1) * 100 : 0, meilleure: { charge: Math.round(m.charge * 10) / 10, reps: m.reps } });
+    const nom = lib ? lib.nom : x.nom || '', vers = apres.niveaux[nom.toLowerCase()]; if (vers == null) return r;
+    const de = Math.min(vers, avant.niveaux[nom.toLowerCase()] || 1), avantDe = e => avant.exos.find(a => a.cle === e.cle);
+    Object.assign(r, { de, vers });
+    const e = apres.exos.find(a => { if (a.nom !== nom) return false; const p = avantDe(a); return !p || a.sets.length > p.sets.length; });
+    if (!e) return r; // pas de charge : un niveau, mais pas de record
+    const a = avantDe(e), m = e.sets.reduce((k, s) => s.e1rm > k.e1rm ? s : k, e.sets[0]);
+    return Object.assign(r, { record: !!a && e.best > a.best * 1.005, pct: a ? (e.best / a.best - 1) * 100 : 0, meilleure: { charge: Math.round(m.charge * 10) / 10, reps: m.reps } });
   });
 }
 const nvZoneProgresse = (res, avant, id) => { if (!avant) return false; const a = avant && avant.zones[id], n = res.zones[id]; return !!(n && (!a || n.niv > a.niv + 0.05)); };
