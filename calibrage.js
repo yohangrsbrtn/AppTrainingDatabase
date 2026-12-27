@@ -6,7 +6,7 @@ const CAL_EXOS = [
   { nom: 'Développé couché barre', aide: 'Donne le rang des pecs, épaules et triceps' },
   { nom: 'Squat', aide: 'Donne le rang des quadriceps et fessiers' },
   { nom: 'Soulevé de terre', aide: 'Donne le rang des ischios et fessiers' },
-  { nom: 'Tractions', aide: 'Au poids du corps, sans lest. Donne le rang du dos et des biceps. Mets 0 si tu n\'en fais pas encore.', pdc: true },
+  { nom: 'Tractions', aide: 'Au poids du corps, sans lest. Donne le rang du dos, des trapèzes et des biceps. Mets 0 si tu n\'en fais pas encore.', pdc: true },
 ];
 
 let _calD = null, _calListe = [], _calSaisie = {};
@@ -73,7 +73,7 @@ function _calTeteHtml() {
   const n = _calReste(), pct = Math.round((_calListe.length - n) / _calListe.length * 100);
   return `<div class="sp-n" style="text-transform:none;">${n ? `Il te reste ${n} exercice${n > 1 ? 's' : ''} à calibrer` : 'Tout est calibré'}</div>
     <div style="height:10px;border-radius:5px;background:var(--l);overflow:hidden;margin:12px 0;"><div style="width:${pct}%;height:100%;border-radius:5px;background:#0b8a94;"></div></div>
-    <div class="sp-d">Mets ta meilleure série récente, avec le maximum de reps que tu fais à cette charge. Ça donne le rang de départ de tes muscles. Ensuite, tous tes exercices comptent : quand tes charges montent, machines comprises, le rang du muscle monte aussi.</div>`;
+    <div class="sp-d">Mets ta meilleure série récente, avec le maximum de reps que tu fais à cette charge. Pas besoin de charger lourd, 15 reps suffisent. Ça donne le rang de départ de tes muscles. Ensuite, tous tes exercices comptent : quand tes charges montent, machines comprises, le rang du muscle monte aussi.</div>`;
 }
 function _calNiveau(x) {
   if (!x.cal && !x.connu) return '';

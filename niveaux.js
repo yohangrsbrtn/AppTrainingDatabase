@@ -3,9 +3,10 @@
 // des 6 grandes régions du corps (maintenant vs il y a X jours).
 //  • Exercices ÉTALONS (barre libre, comparables d'une salle à l'autre) : 1RM estimé (Epley, RIR pris en compte) ramené au poids de
 //    corps → rang absolu (Bois…Olympien) via des barèmes en multiples du poids de corps (coefficient réduit pour les femmes).
-//  • Machines/isolations calibrées : si la zone possède un étalon, la machine part du rang de l'étalon puis progresse (+15 % = +1 rang).
-//  • Sinon, pour les autres exercices (machines, isolations) : AUCUN barème absolu — deux machines « leg extension » ne se valent pas. On
-//    mesure seulement la progression du client contre lui-même (meilleur 1RM estimé vs ses débuts), plafonnée au rang « Or ».
+//  • Un muscle sans étalon à lui prend celui d'un muscle qui travaille avec (NV_RELAIS) ; les abdos, la moyenne des autres muscles.
+//  • Machines et isolations : pas de barème, deux machines ne se valent pas. Seule leur progression depuis le dernier test de l'étalon
+//    compte, au même taux : +10 % sur la machine à pecs = +10 % sur le couché. Un rang au plus au-dessus du test : ensuite il faut refaire l'étalon.
+//  • Aucun étalon : muscle « à calibrer » (ou, hors étalons, progression seule, plafonnée à « Or »).
 // Rien n'est stocké : tout est recalculé à partir des logs (client_programme_logs), du poids de corps (mensurations) et du sexe.
 const NV_RANGS = ['Bois', 'Bronze', 'Argent', 'Or', 'Platine', 'Diamant', 'Champion', 'Titan', 'Olympien'];
 const NV_COULEURS = ['#8b6b4a', '#c27a3c', '#aab3c5', '#f0c443', '#3fd0c4', '#5aa7ff', '#a98bff', '#f0508a', '#ffb020'];
@@ -52,9 +53,12 @@ const nvFracPalier = niv => niv >= 9 ? 1 : ((niv * 3) % 1);                     
 const NV_SALLES_COMPTES = ['yohanp', 'perrineayot']; // plusieurs salles : test sur ces comptes seulement (pas de passe-droit coach)
 const NV_SERIES_VALIDEES_COMPTES = ['yohanp', 'perrineayot']; // programme : seules les séries validées comptent (test, pas de passe-droit coach)
 const NV_ZONES_VERROU = [...new Set(Object.values(NV_ETALONS).flatMap(e => e.zones))]; // zones qui exigent un étalon calibré
+const NV_RELAIS = { epaules: 'pecs', triceps: 'pecs', traps: 'lats' }; // muscle sans étalon à lui → rang de départ donné par celui-ci
+const NV_GAIN_MAX = 1;       // en rangs : une isolation peut doubler en un an sans que la force double, au-delà seul un nouveau test fait monter
+const NV_ABDOS_MIN = 3;      // abdos sans étalon : moyenne des autres muscles, à partir de 3 connus
 const nvDeleste = nom => !!(NV_ETALONS[nom] && NV_ETALONS[nom].moins); // charge saisie = aide de la machine : moins il y en a, plus c'est fort
 const nvKgSouleves = (nom, c) => nvDeleste(nom) ? 0 : parseFloat(c) || 0; // pour les volumes : une aide n'est pas une charge soulevée
-const nvEtalonsDeZone = z => Object.keys(NV_ETALONS).filter(n => NV_ETALONS[n].zones.includes(z) && !nvDeleste(n));
+const nvEtalonsDeZone = z => [NV_RELAIS[z], z].flatMap(y => Object.keys(NV_ETALONS).filter(n => NV_ETALONS[n].zones.includes(y) && !nvDeleste(n)).slice(0, y === z ? 9 : 1)); // relais d'abord
 const nvRang = niv => NV_RANGS[Math.max(0, Math.min(8, Math.floor(niv) - 1))];
 const nvRangComplet = niv => nvRang(niv) + ' ' + NV_ROMAIN[nvSous(niv) - 1];
 const nvCouleur = niv => niv == null ? '#2a2f3f' : NV_COULEURS[Math.max(0, Math.min(8, Math.floor(niv) - 1))];
@@ -177,18 +181,43 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
   });
   const zones = {};
   const prio = (cur, niv, e, abs) => { if ((abs && !cur.etalon) || (abs === cur.etalon && niv > cur.niv)) { cur.niv = niv; cur.src = e; cur.etalon = abs; } };
-  // 1) étalons (absolus) ; 2) machines/isolations CALIBRÉES : si la zone a un étalon, la 1re performance de la machine vaut le rang de
-  // l'étalon, puis chaque +15 % de charge = +1 rang, au plus +1 rang au-dessus de l'étalon (seul un étalon fait monter plus haut). Sans étalon dans la zone → ancienne règle (progression seule, plafond « Or »).
-  exos.forEach(e => { if (e.niv != null && e.etalon) NV_ETALONS[e.nom].zones.forEach(z => prio(zones[z] || (zones[z] = { niv: 0, src: null, etalon: false }), e.niv, e, true)); });
+  // 1) Points de départ d'un muscle : chaque record de ses étalons (une calibration remplace ce qui la précède). niv(g) = rang avec g de progrès en plus.
+  const depart = {};
+  exos.forEach(e => {
+    if (e.niv == null || !e.etalon) return;
+    let max = 0;
+    const cal = e.calibre ? e.sets.filter(x => x.ordre === 2e8) : [];
+    cal.concat(e.sets.filter(x => x.ordre !== 2e8)).forEach(x => {
+      if (x.e1rm <= max) return;
+      max = x.e1rm;
+      const a = { src: e, ordre: x.ordre, cal: x.ordre === 2e8 ? x.t : null, niv: g => nvNiveauDepuisRatio(x.e1rm / poids * (1 + g), e.seuils) };
+      NV_ETALONS[e.nom].zones.forEach(z => (depart[z] = depart[z] || []).push(a));
+    });
+  });
+  const connus = Object.keys(depart).filter(z => z !== 'abdos').map(z => depart[z].reduce((a, b) => b.niv(0) > a.niv(0) ? b : a));
+  Object.keys(NV_RELAIS).forEach(z => { if (!depart[z] && depart[NV_RELAIS[z]]) depart[z] = depart[NV_RELAIS[z]]; });
+  if (!depart.abdos && connus.length >= NV_ABDOS_MIN) {
+    const cals = connus.map(a => a.cal).filter(t => t != null);
+    depart.abdos = [{ src: { nom: 'moyenne de tes autres muscles' }, ordre: Math.max(...connus.map(a => a.cal != null ? 0 : a.ordre)), cal: cals.length ? Math.max(...cals) : null,
+      niv: g => connus.reduce((t, a) => t + a.niv(g), 0) / connus.length }];
+  }
+  Object.keys(depart).forEach(z => depart[z].forEach(a => prio(zones[z] || (zones[z] = { niv: 0, src: null, etalon: false }), a.niv(0), a.src, true)));
+  // 2) Progrès d'une machine ou d'une isolation depuis ce point de départ (le jour du test compte comme « avant »). Séries trois fois
+  // au-dessus ou en dessous de l'habitude de l'exercice ignorées : faute de frappe ou échauffement.
+  const gain = (sets, a) => {
+    const apres = x => a.cal != null ? x.t != null && x.t >= a.cal + 864e5 : x.ordre > a.ordre;
+    const vus = sets.filter(x => !apres(x)), neufs = sets.filter(apres);
+    if (!neufs.length) return 0;
+    const ref = vus.length ? vus : neufs.filter(x => x.ordre <= neufs[0].ordre + 3); // jamais fait avant : départ = ses 4 premières semaines
+    return Math.max(...neufs.map(x => x.e1rm)) / Math.max(...ref.map(x => x.e1rm)) - 1;
+  };
   const verrous = {};
-  const ancres = {}; Object.keys(zones).forEach(z => { ancres[z] = zones[z].niv; });
   exos.forEach(e => {
     if (e.niv == null || e.etalon) return;
+    const med = e.sets.map(x => x.e1rm).sort((a, b) => a - b)[Math.floor(e.sets.length / 2)], sets = e.sets.filter(x => x.e1rm <= med * 3 && x.e1rm >= med / 3);
     (NV_ZONES_GROUPE[e.groupe] || []).forEach(z => {
-      const cur = zones[z] || (zones[z] = { niv: 0, src: null, etalon: false });
-      if (ancres[z] != null) { if (e.nbSets >= 3) prio(cur, Math.min(9, ancres[z] + Math.min(1, Math.max(0, e.prog) / 15)), e, true); }
-      else if (NV_ZONES_VERROU.includes(z)) { delete zones[z]; verrous[z] = true; } // zone verrouillée : aucun étalon calibré
-      else prio(cur, e.niv, e, false);
+      if (depart[z]) depart[z].forEach(a => { const g = gain(sets, a); if (g > 0) prio(zones[z], Math.min(a.niv(g), a.niv(0) + NV_GAIN_MAX), e, true); });
+      else if (!NV_ZONES_VERROU.includes(z)) prio(zones[z] || (zones[z] = { niv: 0, src: null, etalon: false }), e.niv, e, false);
     });
   });
   NV_ZONES_VERROU.forEach(z => { if (!zones[z]) verrous[z] = true; });

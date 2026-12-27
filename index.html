@@ -648,7 +648,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="api.js?v=32"></script>
 <script src="auth-jwt.js?v=2"></script>
-<script src="niveaux.js?v=33"></script>
+<script src="niveaux.js?v=34"></script>
 <script src="anim-niveaux.js?v=8"></script>
 <script src="bilan.js?v=42"></script>
 <script src="diete.js?v=41"></script>
@@ -2826,7 +2826,8 @@ function _guideNouveau() {
     ${calib ? _accordionItem('calibrage', '', 'Calibrage', 'Donner un point de départ à tes rangs', etapes([
       ['Accueil → carte « Calibrage »', 'Elle reste affichée tant qu\'il te reste des exercices à calibrer'],
       ['Renseigne une bonne série sur ' + CAL_EXOS.length + ' exercices', CAL_EXOS.map(x => x.nom).join(', ')],
-      ['Tes muscles prennent leur rang de départ', 'Les autres exercices partent du rang de leur muscle, pas de zéro. Quand leurs charges montent, le rang du muscle monte aussi']])
+      ['Tes muscles prennent leur rang de départ', 'Pas besoin de charger lourd, une série de 15 reps suffit. Les abdos prennent la moyenne de tes autres muscles'],
+      ['Tous tes exercices font ensuite monter le rang', '10 % de plus sur la machine à pecs compte comme 10 % de plus au développé couché. Un muscle peut gagner un rang comme ça, ensuite il faut refaire l\'exercice de base']])
       + _calloutBox('#e0567a', 'Ton poids', 'Il faut l\'avoir noté dans Mensurations : les rangs se calculent par rapport à lui.')) : ''}
     ${salles ? _accordionItem('salles', '', 'Mes salles', 'Des charges séparées pour chaque salle', etapes([
       ['Indique ta salle dans « Mon programme »', 'La question s\'affiche tant que tu n\'en as pas. Tu peux en ajouter une deuxième'],
