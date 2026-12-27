@@ -14,6 +14,7 @@ const NV_ETALONS = {
   'Développé couché barre':  { zones: ['pecs'],                                             h: [0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00, 2.25], bas: false },
   'Développé incliné barre': { zones: ['pecs'],                                             h: [0.40, 0.65, 0.85, 1.05, 1.30, 1.50, 1.75, 2.00], bas: false },
   'Squat':                   { zones: ['quadris', 'fessiers'],                              h: [0.75, 1.00, 1.25, 1.50, 1.75, 2.00, 2.50, 2.75], bas: true },
+  'Soulevé de terre':        { zones: ['ischios', 'fessiers'],                              h: [1.00, 1.25, 1.50, 1.75, 2.10, 2.40, 2.90, 3.25], bas: true },
   'RDL':                     { zones: ['ischios', 'fessiers'],                              h: [0.75, 1.00, 1.25, 1.50, 1.75, 2.00, 2.40, 2.75], bas: true },
   'Hip thrust barre libre':  { zones: ['fessiers'],                                         h: [0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75, 4.25], bas: true },
   'Développé militaire haltères': { zones: ['epaules'],                                     h: [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85], bas: false }, // charge d'UN haltère
@@ -27,6 +28,12 @@ const NV_ZONES_GROUPE = {
   'Epaules (anterieur)': ['epaules'], 'Epaules (latéral)': ['epaules'], 'Epaules (posterieur)': [],
   'Biceps': ['biceps'], 'Triceps': ['triceps'], 'Abdos': ['abdos'], 'Lombaires': [],
   'Quadriceps': ['quadris'], 'Ischios': ['ischios'], 'Fessiers': ['fessiers'], 'Mollets': [],
+};
+// Groupe sans étalon mesuré : ses exercices démarrent au rang de ces exercices de base (page Calibrage). Le premier qui a une mesure compte.
+const NV_RELAIS = {
+  'Epaules (anterieur)': ['Développé couché barre'], 'Epaules (latéral)': ['Développé couché barre'], 'Triceps': ['Développé couché barre'],
+  'Epaules (posterieur)': ['Tractions'], 'Dos (trapèzes)': ['Tractions'], 'Lombaires': ['Soulevé de terre', 'RDL'],
+  'Mollets': ['Squat'], 'Adducteurs': ['Squat'], 'Abducteurs': ['Squat'],
 };
 const NV_ZONE_NOM = { pecs: 'Pectoraux', lats: 'Dorsaux', traps: 'Trapèzes', lombaires: 'Lombaires', epaules: 'Épaules', delt_ar: 'Deltoïdes postérieurs', biceps: 'Biceps', triceps: 'Triceps', abdos: 'Abdos', quadris: 'Quadriceps', ischios: 'Ischios', fessiers: 'Fessiers', mollets: 'Mollets' };
 // Régions du radar : moyenne du niveau de leurs zones, une zone sans donnée comptant pour 0.
@@ -233,7 +240,10 @@ function nvDepartsExo(e, res) {
     .filter(n => n != null);
   if (avant.length) return [{ niv: Math.max(...avant), ref: _nvMax(semaine1) }];
   const departs = [{ niv: 2, ref: _nvMax(semaine1) }], zones = NV_ZONES_GROUPE[e.groupe] || [];
-  ((res && res.exos) || []).filter(x => x.etalon && x.seuils && NV_ETALONS[x.nom].zones.some(z => zones.includes(z))).forEach(x => {
+  const etalons = ((res && res.exos) || []).filter(x => x.etalon && x.seuils);
+  let refs = etalons.filter(x => NV_ETALONS[x.nom].zones.some(z => zones.includes(z)));
+  if (!refs.length) refs = (NV_RELAIS[e.groupe] || []).map(n => etalons.find(x => x.nom === n)).filter(Boolean).slice(0, 1);
+  refs.forEach(x => {
     let sets = x.sets.filter(s => _nvAuPlusTard(s, debut)), ref = departs[0].ref;
     if (!sets.length) { // étalon mesuré après le début de l'exercice : on part du niveau de l'exercice à ce moment-là
       const premier = x.sets.reduce((k, s) => (s.t || Date.now()) < (k.t || Date.now()) ? s : k, x.sets[0]);
