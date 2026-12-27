@@ -592,6 +592,8 @@ html[data-theme="light"] .sp-home .sp-br[onclick*="loadProtocole"] { --c:#b0246b
 html[data-theme="light"] .sp-home .sp-br[onclick*="bilan"] { --c:#a34b00; }
 .sp-home .sp-br[onclick*="mensurations"] { --c:#4fd68c; --ct:#1fa35a; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8M15 7h6v6'/%3E%3C/svg%3E"); }
 html[data-theme="light"] .sp-home .sp-br[onclick*="mensurations"] { --c:#14703f; }
+.sp-home .sp-br[onclick*="calibrage"] { --c:#46d3de; --ct:#0b8a94; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/%3E%3C/svg%3E"); }
+html[data-theme="light"] .sp-home .sp-br[onclick*="calibrage"] { --c:#08636b; }
 .sp-home .sp-br .sp-br-t { color:var(--c) !important; font-size:15px !important; font-weight:800; display:flex; align-items:center; gap:9px; }
 .sp-home .sp-br .sp-br-t::before { content:""; width:28px; height:28px; flex-shrink:0; border-radius:9px; background:var(--ct) var(--ci) center/18px no-repeat; }
 .sp-home :is(.sp-br[onclick*="training"],.sp-br[onclick*="roadmap"]) .sp-br-t { flex-direction:column; align-items:flex-start; gap:8px; }
@@ -646,7 +648,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="api.js?v=32"></script>
 <script src="auth-jwt.js?v=2"></script>
-<script src="niveaux.js?v=32"></script>
+<script src="niveaux.js?v=33"></script>
 <script src="anim-niveaux.js?v=6"></script>
 <script src="bilan.js?v=42"></script>
 <script src="diete.js?v=41"></script>
@@ -658,6 +660,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=62"></script>
 <script src="seance-libre.js?v=33"></script>
+<script src="calibrage.js?v=1"></script>
 <script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>
 <script>
@@ -824,6 +827,7 @@ function render() {
     case 'recettes-loading': document.body.innerHTML = renderRecettesPage(); break;
     case 'roadmap':
     case 'roadmap-loading': document.body.innerHTML = renderRoadmapPage(); break;
+    case 'calibrage':            document.body.innerHTML = renderCalibragePage();        break;
     case 'classement':           app.innerHTML = renderClassement();           break;
     case 'progression':          document.body.innerHTML = renderProgressionPage();      break;
     case 'collection':           document.body.innerHTML = renderCollectionPage();       break;
@@ -1290,6 +1294,7 @@ function renderHomeSupabaseV2() {
       ${_homeV2ActiviteHtml(d)}
       ${_homeV2RoadmapHtml(d)}
     </div>
+    ${typeof calAccueilHtml === 'function' ? calAccueilHtml() : ''}
 
     ${_homeV2ProtocoleHtml(d)}
 
@@ -3191,6 +3196,7 @@ function goTo(page, deepLink) {
   else if (page === 'mensurations') loadMensurations();
   else if (page === 'recettes')    loadRecettes();
   else if (page === 'roadmap')     loadRoadmap();
+  else if (page === 'calibrage')   loadCalibrage();
   else if (page === 'chat')        _chatOuvrirDepuisHeader();
   else if (page === 'classement')  loadClassement();
   else if (page === 'progression') loadProgression();

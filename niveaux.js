@@ -67,7 +67,7 @@ async function nvChargerClient(clientId) {
     get(`mensurations?client_id=eq.${encodeURIComponent(clientId)}&poids=not.is.null&order=date.desc&limit=1&select=date,poids`),
     salles ? getOu(libresSel(',salle_id', ',machine_id'), libresSel('')) : getOu(libresSel(',salle_id'), libresSel('')),
     get(`client_programmes?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.asc&select=id,created_at,client_programme_blocs!client_programme_blocs_client_programme_id_fkey(id,ordre,client_programme_seances(client_programme_exercices(id,exercice_id,nom)))`),
-    get(`client_calibrations?client_id=eq.${encodeURIComponent(clientId)}&order=date.asc,id.asc&select=exercice_nom,charge,reps,rir,date`),
+    get(`client_calibrations?client_id=eq.${encodeURIComponent(clientId)}&order=date.asc,id.asc&select=*`),
     salles ? get(`client_salles?client_id=eq.${encodeURIComponent(clientId)}&order=ordre.asc,id.asc&select=id,principale`) : [],
   ]);
   const idsParExo = [];
@@ -134,12 +134,15 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     const charge = chargeTotale(c.exercice_nom, c.charge), reps = parseFloat(c.reps);
     if (!(charge > 0) || !(reps > 0)) return;
     const eff = Math.min(30, reps + (parseFloat(c.rir) || 0));
-    calParEx[c.exercice_nom] = { t, e1rm: charge * (1 + eff / 30), charge, reps };
+    calParEx[c.exercice_nom] = { t, e1rm: charge * (1 + eff / 30), charge, reps, page: c.series != null };
   });
   Object.keys(calParEx).forEach(nom => {
     const lib = donnees.exercices.find(x => x.nom.toLowerCase() === nom.toLowerCase());
     const e = parEx[nom] || (parEx[nom] = { nom, groupe: lib ? lib.groupe_musculaire : '', sets: [] });
     e.sets = e.sets.filter(x => x.t == null || x.t >= calParEx[nom].t);
+    // Page Calibrage (sans RIR) : refaire la même charge et les mêmes reps ensuite, même avec un RIR noté, n'est pas un progrès
+    const cal = calParEx[nom];
+    if (cal.page) e.sets = e.sets.map(x => x.charge <= cal.charge && x.reps <= cal.reps && x.e1rm > cal.e1rm ? { ...x, e1rm: cal.e1rm } : x);
     e.sets.push({ ordre: 2e8, t: calParEx[nom].t, e1rm: calParEx[nom].e1rm, charge: calParEx[nom].charge, reps: calParEx[nom].reps });
     e.calibre = true; e.calE1rm = calParEx[nom].e1rm;
   });
@@ -148,7 +151,7 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     e.sets.sort((a, b) => a.ordre - b.ordre);
     e.best = Math.max(...e.sets.map(s => s.e1rm));
     const debut = e.sets.filter(x => x.ordre <= e.sets[0].ordre + 3).slice(0, 30); // départ = les 4 premières semaines
-    e.base = Math.max(...debut.map(s => s.e1rm));
+    e.base = e.calibre ? e.calE1rm : Math.max(...debut.map(s => s.e1rm));
     e.prog = e.base > 0 ? (e.best / e.base - 1) * 100 : 0;
     e.nbSets = e.sets.length;
     const et = e.cle === e.nom ? NV_ETALONS[e.nom] : null;
@@ -219,7 +222,8 @@ function nvDepartsExo(e, res) {
   // Départ = première semaine d'entraînement. Les séances perso sont rangées après les programmes : si elles ont commencé avant, ce sont elles.
   let ordre = e.sets[0].ordre;
   const libre = e.sets.find(s => s.ordre >= 1e8);
-  if (libre && ordre < 1e8 && libre.t && libre.t < Math.min(...e.sets.filter(s => s.ordre < 1e8).map(s => s.t || Date.now()))) ordre = libre.ordre;
+  if (e.calibre) ordre = 2e8; // calibré : le départ est la calibration, pas la première séance qui a suivi
+  else if (libre && ordre < 1e8 && libre.t && libre.t < Math.min(...e.sets.filter(s => s.ordre < 1e8).map(s => s.t || Date.now()))) ordre = libre.ordre;
   const moment = sets => ({ ordre: sets[0].ordre, t: Math.max(...sets.map(s => s.t || Date.now())) });
   const semaine1 = e.sets.filter(s => s.ordre === ordre), debut = moment(semaine1);
   // Même machine déjà faite dans une autre salle (ligne commencée avant celle-ci) : on repart du niveau atteint là-bas à ce moment-là.
