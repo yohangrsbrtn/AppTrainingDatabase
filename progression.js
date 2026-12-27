@@ -244,7 +244,7 @@ async function _chargerNiveauxProgression() {
         ${poids ? '' : '<div style="margin-top:8px;font-size:11.5px;color:#e8a33d;text-align:center;">Renseigne ton poids dans Mensurations pour débloquer les rangs sur les exercices à la barre.</div>'}`) +
       carte('Mes régions du corps', nvRadarSvg(res, null, 0)) +
       ((zl.length || verrouilles.length) ? carte('Mes niveaux par muscle', zl.map(ligneMuscle).join('') + verrouilles.map(ligneVerrou).join('')) : '') +
-      (S.client === 'yohanp' ? carte('Labo', `<button onclick="nvLabOuvrir()" style="width:100%;background:#1e2a4a;color:#8ec5ff;border:1px solid #2c3a58;border-radius:10px;padding:11px;font-size:14px;">🧪 Tester les animations de déblocage</button>`) : '') +
+      (S.client === 'yohanp' ? carte('Labo', `<button class="sp-seul" onclick="nvLabOuvrir()" style="width:100%;background:#1e2a4a;color:#8ec5ff;border:1px solid #2c3a58;border-radius:10px;padding:11px;font-size:14px;">🧪 Tester les animations de déblocage</button>`) : '') +
       carte('Calibration', `<div style="font-size:11.5px;color:#8892a4;margin-bottom:4px;">Indique ta meilleure série récente sur ces exercices de base : c'est elle qui fixe le rang de tes muscles. Les machines et l'isolation le font ensuite monter. Recalibre quand tu veux.</div>${calib}`);
     nvAvatarMonter(document.getElementById('nvAvatar3d'), res, avant, { cliquable: false });
   };

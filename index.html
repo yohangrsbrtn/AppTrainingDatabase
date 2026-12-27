@@ -623,6 +623,9 @@ html[data-theme="light"] .sp-home .sp-br[onclick*="mensurations"] { --c:#14703f;
 #app:has(> .sp) .nav-label, .sp-home .nav-label { font-size:10px; font-weight:700; }
 html[data-theme="light"] :is(#app:has(> .sp),.sp-home) .navbar { background:#eff0fa; }
 .sp .btn-secondary { gap:7px; }
+/* Boutons que seul Yohan a : clairs en mode sombre, foncés en mode clair */
+button.sp-seul.sp-seul.sp-seul { background:#f5f6fb !important; color:#12141c !important; border-color:#f5f6fb !important; }
+html[data-theme="light"] button.sp-seul.sp-seul.sp-seul { background:#12141c !important; color:#fff !important; border-color:#12141c !important; }
 .sp .t-select { -webkit-appearance:none; appearance:none; padding-right:34px; background-repeat:no-repeat; background-position:right 14px center; background-size:12px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%238b93a8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .sp .card .t-select { background-color:var(--l); }
 body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab { display:none !important; }
@@ -649,11 +652,11 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="diete.js?v=41"></script>
 <script src="mensurations.js?v=19"></script>
 <script src="recettes.js?v=5"></script>
-<script src="progression.js?v=20"></script>
+<script src="progression.js?v=21"></script>
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=60"></script>
+<script src="programme-client.js?v=61"></script>
 <script src="seance-libre.js?v=32"></script>
 <script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>

@@ -86,6 +86,7 @@ let _pcGifMap          = null; // `${exercice_id}` → gif_url (cache, lazy)
 let _pcEquivCibleId    = null; // exercice prévu ciblé par la modale de création en cours
 
 // ── Auto-édition du programme (réservée client par client, voir auto_edition_programme) ──
+// Classe sp-seul = bouton que seul Yohan a : couleurs inversées (index.html). À retirer quand un bouton est ouvert aux clients.
 // Contrairement aux logs (sauvegarde immédiate par série), chaque action ici
 // (remplacer/ajouter/supprimer/réordonner) écrit directement en base sans
 // bouton "Enregistrer" séparé — même logique que la création d'équivalent
@@ -818,7 +819,7 @@ function renderPcSelectorPage() {
       </div>
       <button class="btn-primary" onclick="pcOuvrirSeance()" ${canGo ? '' : 'disabled'}>${isReadonly ? _emo('👁 ') + 'Voir la séance' : 'Commencer →'}</button>
       <button class="btn-secondary" onclick="pcOuvrirSuivi()" style="margin-top:8px;width:100%;">${_emo('📊 ')}Suivi des charges</button>
-      ${(_pcAutoEdition() && !isReadonly && seances.length > 1) ? `<button class="btn-secondary" onclick="pcOuvrirReorganiserSeances()" style="margin-top:8px;width:100%;">${_emo('↕️ ')}Réorganiser mes séances</button>` : ''}
+      ${(_pcAutoEdition() && !isReadonly && seances.length > 1) ? `<button class="btn-secondary sp-seul" onclick="pcOuvrirReorganiserSeances()" style="margin-top:8px;width:100%;">${_emo('↕️ ')}Réorganiser mes séances</button>` : ''}
       ${(typeof _slAccesAutorise === 'function' && _slAccesAutorise()) ? `<button class="btn-secondary" onclick="slOuvrir()" style="margin-top:8px;width:100%;">${_emo('📓 ')}Mes séances perso</button>` : ''}
       ${(typeof _slAccesAutorise === 'function' && _slAccesAutorise()) ? `<button class="btn-secondary" onclick="slOuvrirProgression('programme')" style="margin-top:8px;width:100%;">${_emo('📈 ')}Progression par exercice</button>` : ''}
     </div>
@@ -916,13 +917,22 @@ function _pcRenderChart(seance) {
 
 function _pcRightPanel(seance) {
   const musclesHtml = _pcMusclePanelHtml(seance);
-  const chartHtml   = _pcRenderChart(seance);
+  const chartHtml   = _pcAnimExos() ? '' : _pcRenderChart(seance); // retiré à la demande de Yohan : doublon avec « Sem N-1 »
   if (!musclesHtml && !chartHtml) return '';
   return `<div class="card" style="padding:12px;">
     ${chartHtml}
     ${musclesHtml && chartHtml ? '<div class="sp-trait" style="height:1px;background:var(--border);margin:8px 0;"></div>' : ''}
     ${musclesHtml}
   </div>`;
+}
+
+// « Dernière fois » du programme : date et salle réelle, sans les charges (déjà dans « Sem N-1 »).
+// Séance de programme sans salle enregistrée → salle principale (pas de choix de salle dans le programme).
+function _pcDerniereFois(nom, exclure) {
+  const last = _hxDerniere(nom, { exclure, toutesMachines: true });
+  if (!last) return '';
+  const salle = _salActif() ? _salNom(_salDe(last.salle)) : '';
+  return `<div class="sp-hx"><span style="color:#378ADD;font-weight:700;">Dernière fois</span> · ${last.date.split('-').reverse().slice(0, 2).join('/')}${salle ? ' · ' + esc(salle) : ''}</div>`;
 }
 
 // Rendu des lignes de séries, factorisé pour être utilisé identiquement côté
@@ -976,6 +986,7 @@ function renderPcSeancePage() {
   const hxDerniereFois = ex => {
     if (typeof _hxDerniere !== 'function') return '';
     const cur = 'g' + ex.id + '|' + _pcSemaine, prev = 'g' + ex.id + '|' + (_pcSemaine - 1);
+    if (_pcAnimExos()) return _pcDerniereFois(ex.nom, cur);
     // Comptes « plusieurs salles » : pas encore de choix de salle dans le programme → machines = salle principale
     const o = typeof _salOpts === 'function' && _salAutorise() ? _salOpts({ exclure: cur }, { nom: ex.nom, exId: ex.exercice_id }, _salPrincipale()) : { exclure: cur };
     const last = _hxDerniere(ex.nom, o);
@@ -993,7 +1004,7 @@ function renderPcSeancePage() {
       isReadonly,
       (s, field) => `pcSauverLog(${ex.id},${s},'${field}',this.value)`,
       ex.id,
-      typeof _hxIndice === 'function' ? _hxIndice(ex.nom, { exclure: 'g' + ex.id + '|' + _pcSemaine }) : null);
+      typeof _hxIndice === 'function' && !_pcAnimExos() ? _hxIndice(ex.nom, { exclure: 'g' + ex.id + '|' + _pcSemaine }) : null);
     const commentaireLog = _pcLogs[ex.id + '|' + _pcSemaine + '|1'] || {};
     const cibleLigne1 = [
       ex.series ? ex.series + ' séries' : '',
@@ -1022,7 +1033,7 @@ function renderPcSeancePage() {
         isReadonly,
         (s, field) => `pcSauverLogEquivalent(${equiv.id},${s},'${field}',this.value)`,
         'e' + equiv.id,
-        typeof _hxIndice === 'function' ? _hxIndice(equiv.nom, { exclure: 'e' + equiv.id + '|' + _pcSemaine }) : null);
+        typeof _hxIndice === 'function' && !_pcAnimExos() ? _hxIndice(equiv.nom, { exclure: 'e' + equiv.id + '|' + _pcSemaine }) : null);
       const equivCommentLog = _pcEquivLogs[equiv.id + '|' + _pcSemaine + '|1'] || {};
       bodyHtml = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
@@ -1053,10 +1064,10 @@ function renderPcSeancePage() {
     const editerActif = _pcEditMode && !isReadonly && _pcAutoEdition();
     const editToolbar = editerActif ? `
       <div style="display:flex;gap:6px;margin-top:8px;">
-        <button class="sp-ed" onclick="pcDeplacerExo(${ex.id},-1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▲</button>
-        <button class="sp-ed" onclick="pcDeplacerExo(${ex.id},1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▼</button>
-        <button class="sp-ed sp-bleu" onclick="pcOuvrirPickerExo({type:'remplacer',exId:${ex.id}})" style="flex:1;padding:7px;background:#378ADD22;border:1px solid #378ADD55;border-radius:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">${_emo('🔁 ','echange')}Remplacer</button>
-        <button class="sp-ed sp-rouge" onclick="pcSupprimerExo(${ex.id})" style="padding:7px 10px;background:#e05c5c22;border:1px solid #e05c5c55;border-radius:8px;color:#e05c5c;font-size:13px;cursor:pointer;">${_emo('🗑','corbeille')}</button>
+        <button class="sp-ed sp-seul" onclick="pcDeplacerExo(${ex.id},-1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▲</button>
+        <button class="sp-ed sp-seul" onclick="pcDeplacerExo(${ex.id},1)" style="padding:7px 10px;background:#2d3142;border:none;border-radius:8px;color:#fff;font-size:13px;cursor:pointer;">▼</button>
+        <button class="sp-ed sp-seul" onclick="pcOuvrirPickerExo({type:'remplacer',exId:${ex.id}})" style="flex:1;padding:7px;background:#378ADD22;border:1px solid #378ADD55;border-radius:8px;color:#378ADD;font-size:12px;font-weight:600;cursor:pointer;">${_emo('🔁 ','echange')}Remplacer</button>
+        <button class="sp-ed sp-seul" onclick="pcSupprimerExo(${ex.id})" style="padding:7px 10px;background:#e05c5c22;border:1px solid #e05c5c55;border-radius:8px;color:#e05c5c;font-size:13px;cursor:pointer;">${_emo('🗑','corbeille')}</button>
       </div>` : '';
 
     const gifUrl = ex.exercice_id != null ? (_pcGifMap || {})[ex.exercice_id] : null;
@@ -1083,7 +1094,7 @@ function renderPcSeancePage() {
 
   const editerActifGlobal = _pcEditMode && !isReadonly && _pcAutoEdition();
   const inserter = ordreInsertion => `<div style="display:flex;justify-content:center;margin:2px 0;">
-    <button class="sp-ins" onclick="pcOuvrirPickerExo({type:'ajouter',seanceId:${seance.id},ordreInsertion:${ordreInsertion}})" style="width:32px;height:32px;border-radius:50%;background:#378ADD22;border:1px dashed #378ADD66;color:#378ADD;font-size:17px;line-height:1;cursor:pointer;">+</button>
+    <button class="sp-ins sp-seul" onclick="pcOuvrirPickerExo({type:'ajouter',seanceId:${seance.id},ordreInsertion:${ordreInsertion}})" style="width:32px;height:32px;border-radius:50%;background:#378ADD22;border:1px dashed #378ADD66;color:#378ADD;font-size:17px;line-height:1;cursor:pointer;">+</button>
   </div>`;
   let exosHtmlFinal;
   if (editerActifGlobal) {
@@ -1128,7 +1139,7 @@ function renderPcSeancePage() {
       </div>
       ${isReadonly ? `<div style="font-size:12px;color:var(--text-muted);background:var(--surface-2);border-radius:8px;padding:8px 12px;margin-bottom:12px;">${_emo('👁 ')}Lecture seule — ce bloc n'est pas actif. Aucune saisie possible.</div>` : ''}
       ${_pcOfflinePendingCount() > 0 ? `<div class="sp-alerte" style="font-size:12px;color:#f0a500;background:#f0a50018;border:1px solid #f0a50044;border-radius:8px;padding:8px 12px;margin-bottom:12px;">${_emo('⏳ ')}Sauvegarde en attente de connexion — tes saisies (${_pcOfflinePendingCount()}) sont gardées sur ton téléphone et s'enverront automatiquement dès que le réseau revient. Ne quitte pas la page.</div>` : ''}
-      ${(_pcAutoEdition() && !isReadonly) ? `<button class="btn-secondary" onclick="pcToggleEdition()" style="margin-bottom:12px;width:100%;">${_pcEditMode ? _emo('✅ ', 'coche') + 'Terminer la modification' : _emo('✏️ ', 'crayon') + 'Modifier cette séance'}</button>` : ''}
+      ${(_pcAutoEdition() && !isReadonly) ? `<button class="btn-secondary sp-seul" onclick="pcToggleEdition()" style="margin-bottom:12px;width:100%;">${_pcEditMode ? _emo('✅ ', 'coche') + 'Terminer la modification' : _emo('✏️ ', 'crayon') + 'Modifier cette séance'}</button>` : ''}
       ${rightPanel ? `<div style="margin-bottom:12px;">${rightPanel}</div>` : ''}
       ${exosHtmlFinal}
       ${!isReadonly ? `<button id="pcValiderSeanceBtn" class="btn-primary" onclick="pcValiderSeance()" style="margin-top:8px;width:100%;">${_pcLibelleFin()}</button>` : ''}
@@ -1804,7 +1815,7 @@ async function pcValiderSerie(exId, s) {
 }
 let _pcSansKg = null;
 function _pcIndiceSerie(exId, sem, s) {
-  if (typeof _hxIndice !== 'function') return null;
+  if (typeof _hxIndice !== 'function' || _pcAnimExos()) return null; // cases vides : ne jamais recopier une valeur qu'on ne voit pas
   const equiv = exId[0] === 'e', id = parseInt(equiv ? exId.slice(1) : exId);
   const ex = equiv ? Object.values(_pcEquivalents).find(e => e.id === id) : _pcAllSeances().flatMap(x => x.client_programme_exercices || []).find(e => e.id === id);
   return ex ? _hxIndice(ex.nom, { exclure: (equiv ? '' : 'g') + exId + '|' + sem })(s) : null;
