@@ -26,8 +26,10 @@ async function loadRoadmap() {
 
 function renderRoadmapPage() {
   if (S.page === 'roadmap-loading') {
-    return `<div id="app">${renderHeader('Roadmap','',false)}<div class="page">${renderSpinner()}</div>${renderNavBar('roadmap')}</div>`;
+    return `<div id="app">${renderHeader('Roadmap','',false)}<div class="page${_spCl()}">${renderSpinner()}</div>${renderNavBar('roadmap')}</div>`;
   }
+
+  if (_pcAnimExos()) return _rmPageSp();
 
   const today = new Date().toISOString().slice(0,10);
   const phases = _rmPhases || [];
@@ -189,4 +191,88 @@ function _rmFmtDuree(dateDebut, dateFin) {
   }
   if (jours % 7 === 0) { const s = jours / 7; return s === 1 ? '1 semaine' : s + ' semaines'; }
   return jours + (jours === 1 ? ' jour' : ' jours');
+}
+
+// ── Version « aplats » (comptes de _pcAnimExos) : couleurs plus soutenues, calendrier un mois à la fois ──
+const RM_SP = {
+  calibration: ['cible', '#b98500'], cut: ['descend', '#dc4046'], reverse: ['monte', '#d9780a'], prise_masse: ['haltere', '#1f9a57'],
+  maintenance: ['stable', '#2f7fe6'], recomposition: ['echange', '#7a52d6'], refeed: ['couverts', '#0b8fae'], standby: ['pause', '#6b7488'],
+};
+const _rmSp = k => RM_SP[k] || RM_SP.standby;
+// « 21 janv. » ; l'année n'apparaît qu'au-delà d'environ 11 mois, pour tenir sur une ligne
+function _rmDateSp(iso) {
+  const d = new Date(iso + 'T00:00:00'), loin = Math.abs(d - Date.now()) > 330 * 864e5;
+  return d.toLocaleDateString('fr-FR', loin ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+}
+let _rmMoisSp = null; // [année, mois] affiché dans le calendrier
+
+function _rmPageSp() {
+  const today = isoDate(new Date());
+  const phases = (_rmPhases || []).filter(p => p.date_debut && p.date_fin);
+  const page = c => `<div id="app">${renderHeader('Roadmap', '', false)}<div class="page sp">${c}</div>${renderNavBar('roadmap')}</div>`;
+  if (!phases.length) return page(`<div class="card sp-d">Ton coach n'a pas encore défini de roadmap.</div>`);
+
+  const cours = phases.find(p => p.date_debut <= today && p.date_fin >= today);
+  const passees = phases.filter(p => p.date_fin < today).reverse(), avenir = phases.filter(p => p.date_debut > today);
+  _rmMoisSp = today.split('-').slice(0, 2).map(Number);
+  _rmBornerMois(phases);
+
+  let hero = '';
+  if (cours) {
+    const [ico, c] = _rmSp(cours.type), jours = _rmJours(cours);
+    const j = Math.min(jours, Math.max(1, _rmJoursEcoules(cours.date_debut))), reste = jours - j;
+    hero = `<div class="card sp-rh" style="--c:${c};">
+      <div class="sp-rt">${_tuile('', ico, c, 52)}<div><div class="sp-d">Phase actuelle</div><div class="sp-n" style="font-size:24px !important;">${esc(_rmType(cours.type).label)}</div></div></div>
+      <div class="sp-rj"><b>Jour ${j}</b><span>sur ${jours}</span><i>${reste ? 'encore ' + reste + ' jour' + (reste > 1 ? 's' : '') : 'dernier jour'}</i></div>
+      <div class="sp-rb"><div style="width:${Math.round(j / jours * 100)}%;"></div></div>
+      <div class="sp-d" style="margin-top:10px;">${_rmDateSp(cours.date_debut)} au ${_rmDateSp(cours.date_fin)}</div>
+      ${cours.objectif ? `<div class="sp-rx">${esc(cours.objectif)}</div>` : ''}
+    </div>`;
+  }
+  const ligne = (p, finie) => {
+    const [ico, c] = _rmSp(p.type);
+    return `<div class="card sp-rc${finie ? ' fini' : ''}">
+      <div class="sp-rt">${_tuile('', finie ? 'coche' : ico, finie ? '#6b7488' : c, 44)}<div style="flex:1;min-width:0;"><div class="sp-n">${esc(_rmType(p.type).label)}</div><div class="sp-d">${_rmDateSp(p.date_debut)} au ${_rmDateSp(p.date_fin)}</div></div><div class="sp-ru">${_rmFmtDuree(p.date_debut, p.date_fin)}</div></div>
+      ${p.objectif ? `<div class="sp-rx">${esc(p.objectif)}</div>` : ''}
+    </div>`;
+  };
+  return page(`
+    ${hero}
+    <div class="sp-rs">${phases.map(p => `<div style="flex:${_rmJours(p)};background:${_rmSp(p.type)[1]};${p.date_fin < today ? 'opacity:.4;' : ''}"></div>`).join('')}</div>
+    ${avenir.length ? `<div class="sp-sec sp-sec-rv">À venir</div>${avenir.map(p => ligne(p)).join('')}` : ''}
+    <div class="sp-sec sp-sec-s">Calendrier</div>
+    <div class="card" id="rmCalSp">${_rmCalSp()}</div>
+    ${passees.length ? `<div class="sp-sec sp-sec-mh">Phases passées</div>${passees.map(p => ligne(p, true)).join('')}` : ''}`);
+}
+
+// Garde le mois affiché entre le premier et le dernier mois couverts par la roadmap
+function _rmBornerMois(phases) {
+  const L = _rmCalendarMonths(phases), n = ([y, m]) => y * 12 + m;
+  if (n(_rmMoisSp) < n(L[0])) _rmMoisSp = L[0];
+  if (n(_rmMoisSp) > n(L[L.length - 1])) _rmMoisSp = L[L.length - 1];
+  return L;
+}
+function rmChangerMois(sens) {
+  const t = _rmMoisSp[0] * 12 + _rmMoisSp[1] - 1 + sens;
+  _rmMoisSp = [Math.floor(t / 12), t % 12 + 1];
+  const el = document.getElementById('rmCalSp');
+  if (el) el.innerHTML = _rmCalSp();
+}
+function _rmCalSp() {
+  const phases = (_rmPhases || []).filter(p => p.date_debut && p.date_fin);
+  const L = _rmBornerMois(phases), [y, m] = _rmMoisSp, today = isoDate(new Date());
+  const est = x => x[0] === y && x[1] === m, nom = new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const vus = new Set();
+  let cases = '<div></div>'.repeat((new Date(y, m - 1, 1).getDay() + 6) % 7);
+  for (let d = 1, n = new Date(y, m, 0).getDate(); d <= n; d++) {
+    const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const p = phases.find(x => x.date_debut <= iso && iso <= x.date_fin), c = p && _rmSp(p.type)[1];
+    if (p) vus.add(p.type);
+    cases += `<div class="${iso === today ? 'auj' : p ? 'ph' : ''}"${c ? ` style="--c:${c};"` : ''}>${d}</div>`;
+  }
+  const fl = (s, t, off) => `<button class="sp-ed" onclick="rmChangerMois(${s})" aria-label="Mois ${s < 0 ? 'précédent' : 'suivant'}" ${off ? 'disabled' : ''}>${t}</button>`;
+  return `<div class="sp-rm">${fl(-1, '‹', est(L[0]))}<div class="sp-n">${nom}</div>${fl(1, '›', est(L[L.length - 1]))}</div>
+    <div class="sp-rg t">${RM_JOURS_SEMAINE.map(j => `<div>${j}</div>`).join('')}</div>
+    <div class="sp-rg">${cases}</div>
+    ${vus.size ? `<div class="sp-rk">${[...vus].map(k => `<span style="--c:${_rmSp(k)[1]};">${esc(_rmType(k).label)}</span>`).join('')}</div>` : ''}`;
 }

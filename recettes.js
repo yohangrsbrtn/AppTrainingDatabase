@@ -26,13 +26,14 @@ async function ouvrirRecette(id, nom) {
 
 function renderRecettesPage() {
   if (S.page === 'recettes-loading') {
-    return `<div id="app">${renderHeader('Recettes','',false)}<div class="page">${renderSpinner()}</div>${renderNavBar('recettes')}</div>`;
+    return `<div id="app">${renderHeader('Recettes','',false)}<div class="page${_spCl()}">${renderSpinner()}</div>${renderNavBar('recettes')}</div>`;
   }
   if (_rSubPage === 'detail' && _rDetail) return renderRecetteDetail();
   return renderRecetteList();
 }
 
 function renderRecetteList() {
+  if (_pcAnimExos()) return _rListeSp();
   if (!_rList || !_rList.length) {
     return `<div id="app">
       ${renderHeader('Recettes', '', false)}
@@ -78,6 +79,7 @@ function renderRecetteList() {
 }
 
 function renderRecetteDetail() {
+  if (_pcAnimExos()) return _rDetailSp(_rDetail);
   return renderRecetteDetailSupabase(_rDetail);
 }
 
@@ -133,6 +135,68 @@ function renderRecetteDetailSupabase(r) {
       ${macrosHtml}
       ${ingredHtml}
       ${etapesHtml}
+    </div>
+    ${renderNavBar('recettes')}
+  </div>`;
+}
+
+// ── Version « aplats » (comptes de _pcAnimExos) : pas d'emoji, une pastille par catégorie ──
+function _rCat(cat) {
+  const c = (cat || '').toLowerCase();
+  if (/dessert|g[âa]teau/.test(c)) return ['gateau', '#d6457f'];
+  if (/d[ée]j/.test(c) && /petit/.test(c)) return ['tasse', '#d97a0c'];
+  if (/collation|snack|encas/.test(c)) return ['pomme', '#1fa35a'];
+  return ['couverts', '#2f7fe6'];
+}
+function _rPuces(r) {
+  const p = [r.categorie, r.temps_prep_min ? r.temps_prep_min + ' min' : '', r.portions ? r.portions + ' portion' + (r.portions > 1 ? 's' : '') : ''].filter(Boolean);
+  return p.length ? `<div class="sp-mpu">${p.map(x => `<span>${esc(String(x))}</span>`).join('')}</div>` : '';
+}
+function _rMacros(r) {
+  if (!r.kcal_par_portion) return '';
+  return `<div class="sp-mac" style="display:flex;text-align:center;">${[['kcal_par_portion', '', 'kcal'], ['prot_par_portion', ' g', 'Prot.'], ['glu_par_portion', ' g', 'Gluc.'], ['lip_par_portion', ' g', 'Lip.']].map(([k, u, l]) => `<div><div>${Math.round(r[k] || 0)}${u}</div><div class="sp-rl">${l}</div></div>`).join('')}</div>`;
+}
+function _rJson(v) { try { return Array.isArray(v) ? v : typeof v === 'string' ? JSON.parse(v) || [] : []; } catch (e) { return []; } }
+
+function _rListeSp() {
+  const L = _rList || [];
+  return `<div id="app">
+    ${renderHeader('Recettes', L.length ? L.length + ' recette' + (L.length > 1 ? 's' : '') : '', false)}
+    <div class="page sp">
+      ${L.length ? L.map(r => {
+        const [ico, coul] = _rCat(r.categorie);
+        return `<div class="card sp-rc" onclick="ouvrirRecette(${r.id},'')">
+          <div class="sp-rt">${_tuile('', ico, coul, 48)}<div class="sp-n">${esc(r.nom || '')}</div><div class="sp-rf">›</div></div>
+          ${_rPuces(r)}
+          ${_rMacros(r)}
+          ${r.kcal_par_portion ? '<div class="sp-d sp-rp">Pour 1 portion</div>' : ''}
+        </div>`;
+      }).join('') : '<div class="card sp-d">Aucune recette disponible.</div>'}
+    </div>
+    ${renderNavBar('recettes')}
+  </div>`;
+}
+
+function _rDetailSp(r) {
+  const [ico, coul] = _rCat(r.categorie);
+  const ingr = _rJson(r.ingredients).map(i => typeof i === 'string' ? [i, ''] : [i.nom || '', i.quantite || '']);
+  // Une étape saisie sur plusieurs lignes dans la console devient plusieurs étapes numérotées
+  const etapes = _rJson(r.etapes).flatMap(e => String(typeof e === 'string' ? e : e.texte || '').split(/\r?\n/)).map(x => x.trim()).filter(Boolean);
+  return `<div id="app">
+    ${renderHeader('Recettes', '', false)}
+    <div class="page sp">
+      <button class="sp-act" onclick="loadRecettes()" style="width:100%;margin-bottom:12px;">Toutes les recettes</button>
+      <div class="card">
+        <div class="sp-rt">${_tuile('', ico, coul, 56)}<div class="sp-n" style="font-size:22px !important;">${esc(r.nom || '')}</div></div>
+        ${_rPuces(r)}
+        ${r.description ? `<div class="sp-rx">${esc(r.description)}</div>` : ''}
+        ${_rMacros(r)}
+        ${r.kcal_par_portion ? '<div class="sp-d sp-rp">Pour 1 portion</div>' : ''}
+      </div>
+      ${ingr.length ? `<div class="sp-sec sp-sec-a">Ingrédients</div>
+      <div class="card">${r.portions ? `<div class="sp-d" style="margin-bottom:4px;">Pour ${r.portions} portion${r.portions > 1 ? 's' : ''}</div>` : ''}${ingr.map(([n, q]) => `<div class="sp-ri"><span>${esc(String(n))}</span><b>${esc(String(q))}</b></div>`).join('')}</div>` : ''}
+      ${etapes.length ? `<div class="sp-sec sp-sec-re">Préparation</div>
+      ${etapes.map((e, i) => `<div class="card sp-re"><b>${i + 1}</b><span>${esc(e)}</span></div>`).join('')}` : ''}
     </div>
     ${renderNavBar('recettes')}
   </div>`;

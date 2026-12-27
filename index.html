@@ -469,6 +469,49 @@ html:not([data-theme="light"]) .sp .sp-mf input, html:not([data-theme="light"]) 
 .sp .sp-mr strong { font-weight:800; color:var(--mp) !important; }
 .sp .sp-mno { text-align:left; font-size:16px !important; }
 .sp .sp-mx { width:32px !important; height:32px !important; font-size:15px !important; }
+/* ── Recettes et roadmap ── */
+.sp .sp-sec-re { --ct:#ea7a12; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E"); }
+.sp .sp-sec-rv { --ct:#7a52d6; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V4M5 5h13l-3 4 3 4H5'/%3E%3C/svg%3E"); }
+.sp .sp-rc { -webkit-tap-highlight-color:transparent; }
+.sp .sp-rc[onclick] { cursor:pointer; }
+.sp .sp-rc[onclick]:active { opacity:.75; }
+.sp .sp-rc.fini .sp-n { color:var(--m) !important; }
+.sp .sp-rt { display:flex; align-items:center; gap:13px; }
+.sp .sp-rt > .sp-n { flex:1; min-width:0; }
+.sp .sp-rt .sp-n { overflow-wrap:anywhere; text-transform:none; }
+.sp .sp-rf { font-size:24px; font-weight:800; color:var(--m); }
+.sp .sp-rl { font-size:12.5px; font-weight:700; margin-top:1px; color:var(--m); }
+.sp .sp-rp { text-align:center; margin-top:8px; }
+.sp .sp-rx { font-size:15px; font-weight:600; line-height:1.5; color:var(--t); margin-top:12px; white-space:pre-line; overflow-wrap:anywhere; }
+.sp .sp-ri { display:flex; justify-content:space-between; align-items:baseline; gap:14px; padding:10px 0; border-bottom:1.5px solid var(--l); font-size:16px; font-weight:600; }
+.sp .sp-ri:last-child { border-bottom:0; padding-bottom:0; }
+.sp .sp-ri span { min-width:0; overflow-wrap:anywhere; }
+.sp .sp-ri b { font-weight:800; color:var(--mg); text-align:right; }
+.sp .sp-re { display:flex; gap:13px; align-items:flex-start; }
+.sp .sp-re b { width:32px; height:32px; border-radius:10px; background:#ea7a12; color:#fff; font-size:16px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.sp .sp-re span { font-size:16px; font-weight:600; line-height:1.45; padding-top:4px; min-width:0; overflow-wrap:anywhere; }
+.sp .sp-rh { background:color-mix(in srgb, var(--c) 20%, var(--k)) !important; }
+.sp .sp-rj { display:flex; align-items:baseline; gap:7px; margin:18px 0 10px; }
+.sp .sp-rj b { font-size:30px; font-weight:800; line-height:1; }
+.sp .sp-rj span { font-size:17px; font-weight:700; color:var(--m); }
+.sp .sp-rj i { margin-left:auto; font-style:normal; font-size:14.5px; font-weight:800; }
+.sp .sp-rb { height:16px; border-radius:8px; background:color-mix(in srgb, var(--c) 28%, var(--f)); overflow:hidden; }
+.sp .sp-rb div { height:100%; border-radius:8px; background:var(--c); }
+.sp .sp-rs { display:flex; gap:3px; height:12px; margin:16px 0 0; }
+.sp .sp-rs div { min-width:4px; border-radius:4px; }
+.sp .sp-ru { font-size:14px; font-weight:800; background:var(--l); border-radius:10px; padding:6px 10px; white-space:nowrap; }
+.sp .sp-rm { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.sp .sp-rm .sp-n { flex:1; text-align:center; }
+.sp .sp-rm .sp-n::first-letter { text-transform:uppercase; }
+.sp .sp-rm button { width:44px; height:44px; border:0; border-radius:14px; background:var(--l); color:var(--t); font-size:24px; font-weight:800; line-height:1; cursor:pointer; }
+.sp .sp-rm button:disabled { opacity:.3; }
+.sp .sp-rg { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+.sp .sp-rg > div { height:38px; display:flex; align-items:center; justify-content:center; border-radius:10px; font-size:15px; font-weight:700; color:var(--m); }
+.sp .sp-rg.t > div { height:24px; font-size:13px; }
+.sp .sp-rg > .ph { background:color-mix(in srgb, var(--c) 32%, var(--k)); color:var(--t); }
+.sp .sp-rg > .auj { background:var(--c, var(--l)); color:#fff; }
+.sp .sp-rk { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:14px; font-size:14px; font-weight:700; }
+.sp .sp-rk span::before { content:''; display:inline-block; width:12px; height:12px; border-radius:4px; background:var(--c); margin-right:7px; vertical-align:-1px; }
 /* Chrono de séance : reste en haut pendant le défilement */
 .page:has(> .sp-chrs) { overflow:visible; } /* sinon le « sticky » ne tient pas */
 .sp-chrs { position:sticky; top:calc(env(safe-area-inset-top) + 8px + var(--clav, 0px)); z-index:50; display:flex; flex-direction:column; align-items:center; gap:6px; margin-bottom:10px; pointer-events:none; }
@@ -605,14 +648,14 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="bilan.js?v=42"></script>
 <script src="diete.js?v=41"></script>
 <script src="mensurations.js?v=19"></script>
-<script src="recettes.js?v=4"></script>
+<script src="recettes.js?v=5"></script>
 <script src="progression.js?v=20"></script>
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=59"></script>
+<script src="programme-client.js?v=60"></script>
 <script src="seance-libre.js?v=32"></script>
-<script src="roadmap.js?v=6"></script>
+<script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>
 <script>
 // ── État global ───────────────────────────────────────────────────────
