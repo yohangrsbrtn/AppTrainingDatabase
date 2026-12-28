@@ -75,7 +75,7 @@ async function nvChargerClient(clientId) {
     getOu('exercices?select=id,nom,groupe_musculaire,type_charge&limit=1000', 'exercices?select=id,nom,groupe_musculaire&limit=1000'),
     get(`client_profils?client_id=eq.${encodeURIComponent(clientId)}&select=sexe`),
     get(`mensurations?client_id=eq.${encodeURIComponent(clientId)}&poids=not.is.null&order=date.desc&limit=1&select=date,poids`),
-    salles ? getOu(libresSel(',salle_id', ',machine_id'), libresSel('')) : getOu(libresSel(',salle_id'), libresSel('')),
+    salles ? getOu(libresSel(',salle_id', ',machine_id,unilateral'), null).then(l => l || getOu(libresSel(',salle_id', ',machine_id'), libresSel(''))) : getOu(libresSel(',salle_id'), libresSel('')),
     get(`client_programmes?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.asc&select=id,created_at,client_programme_blocs!client_programme_blocs_client_programme_id_fkey(id,ordre,client_programme_seances(client_programme_exercices(id,exercice_id,nom)))`),
     get(`client_calibrations?client_id=eq.${encodeURIComponent(clientId)}&order=date.asc,id.asc&select=*`),
     salles ? get(`client_salles?client_id=eq.${encodeURIComponent(clientId)}&order=ordre.asc,id.asc&select=id,principale`) : [],
@@ -87,7 +87,7 @@ async function nvChargerClient(clientId) {
     const ids = idsParExo.slice(i, i + 150).join(',');
     for (let off = 0; ; off += 1000) {
       const req = plus => `client_programme_logs?client_programme_exercice_id=in.(${ids})&reps=not.is.null&select=client_programme_exercice_id,semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
-      const rows = salles ? await getOu(req(',valide,salle_id'), null) || await getOu(req(',valide'), req(''))
+      const rows = salles ? await getOu(req(',valide,salle_id,unilateral'), null) || await getOu(req(',valide,salle_id'), null) || await getOu(req(',valide'), req(''))
         : NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
       // valide === false : série remplie mais pas validée par le client → ne compte pas
       rows.forEach(l => { if (l.valide === false) return; (logsParExo[l.client_programme_exercice_id] = logsParExo[l.client_programme_exercice_id] || []).push(l); });
@@ -114,15 +114,16 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
   // Machine ou poulie faite dans une autre salle que la principale : progression comptée à part (autre machine, autre charge),
   // pour qu'un changement de salle ne compte ni comme un progrès ni comme une baisse. Séries sans salle = salle principale.
   // Autre machine pour le même exercice : à part aussi.
-  const cleExo = (lib, salle, machine) => lib.nom + (lib.type_charge === 'machine' && donnees.nbSalles >= 2 && salle != null && +salle !== +donnees.sallePrincipale ? '@' + salle : '')
-    + (lib.type_charge === 'machine' && machine != null ? '#' + machine : '');
+  // Unilatéral : à part aussi, on n'a pas la même force qu'à deux bras ou deux jambes.
+  const cleExo = (lib, salle, machine, uni) => lib.nom + (lib.type_charge === 'machine' && donnees.nbSalles >= 2 && salle != null && +salle !== +donnees.sallePrincipale ? '@' + salle : '')
+    + (lib.type_charge === 'machine' && machine != null ? '#' + machine : '') + (uni ? '~u' : '');
   (donnees.progs || []).forEach((prog, pi) => (prog.client_programme_blocs || []).forEach((b, bi) => (b.client_programme_seances || []).forEach(se => (se.client_programme_exercices || []).forEach(ex => {
     const lib = donnees.exercices.find(l => l.id === ex.exercice_id) || donnees.exercices.find(l => l.nom.toLowerCase() === (ex.nom || '').toLowerCase());
     (donnees.logsParExo[ex.id] || []).forEach(l => {
       if (cutoff && l.updated_at && new Date(l.updated_at).getTime() > cutoff) return;
       const nom = lib ? lib.nom : ex.nom || '', charge = l.charge == null ? 0 : chargeTotale(nom, l.charge), reps = parseFloat(l.reps);
       if (!(reps > 0)) return;
-      const eff = Math.min(30, reps + (parseFloat(l.rir) || 0)), cle = lib ? cleExo(lib, l.salle_id, null) : nom, ordre = pi * 1e6 + (b.ordre || bi) * 1e4 + (l.semaine || 0);
+      const eff = Math.min(30, reps + (parseFloat(l.rir) || 0)), cle = lib ? cleExo(lib, l.salle_id, null, l.unilateral) : nom, ordre = pi * 1e6 + (b.ordre || bi) * 1e4 + (l.semaine || 0);
       compter(nom, 'p' + ex.id + '|' + l.semaine, cle, ordre, l.updated_at ? new Date(l.updated_at).getTime() : null, charge * (1 + eff / 30));
       if (!lib || !(charge > 0)) return;
       (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t: l.updated_at ? new Date(l.updated_at).getTime() : null, e1rm: charge * (1 + eff / 30), charge, reps, ...(nvDeleste(lib.nom) ? { kg: parseFloat(l.charge) } : {}) });
@@ -137,7 +138,7 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     if (cutoff && date && new Date(date).getTime() > cutoff) return;
     const eff = Math.min(30, reps + (parseFloat(l.rir) || 0));
     const salle = l.salle_id != null ? l.salle_id : (l.client_seances_libres && l.client_seances_libres.salle_id);
-    const cle = lib ? cleExo(lib, salle, l.machine_id) : nom, t = date ? new Date(date).getTime() : null, ordre = 1e8 + Math.floor((t || Date.now()) / 6048e5);
+    const cle = lib ? cleExo(lib, salle, l.machine_id, l.unilateral) : nom, t = date ? new Date(date).getTime() : null, ordre = 1e8 + Math.floor((t || Date.now()) / 6048e5);
     compter(nom, 'l' + date, cle, ordre, t, charge * (1 + eff / 30));
     if (!lib || !(charge > 0)) return;
     (parEx[cle] = parEx[cle] || { nom: lib.nom, groupe: lib.groupe_musculaire, sets: [] }).sets.push({ ordre, t, e1rm: charge * (1 + eff / 30), charge, reps, ...(nvDeleste(lib.nom) ? { kg: parseFloat(l.charge) } : {}) });

@@ -46,14 +46,15 @@ function _pcFlushOfflineQueue(){
     if (entry.kind === 'log') {
       const key = entry.id + '|' + entry.semaine + '|' + entry.serie;
       const current = _pcLogs[key] || { client_programme_exercice_id: entry.id, semaine: entry.semaine, numero_serie: entry.serie, charge:null, reps:null, rir:null, commentaire:null };
-      _pcLogs[key] = _pcAvecSalle(Object.assign({}, current, { [entry.field]: entry.value }), _pcSalleExo(entry.id, entry.semaine));
+      _pcLogs[key] = _pcAvecSalle(Object.assign({}, current, { [entry.field]: entry.value }), _pcSalleExo(entry.id, entry.semaine), _pcUniExo(entry.id, entry.semaine, false, true));
       _pcSaveQueues[key] = (_pcSaveQueues[key] || Promise.resolve()).then(() => _pcEnvoyerLogAvecRetry(entry.id, entry.semaine, entry.serie, entry.field, key));
     } else if (entry.kind === 'log_equiv') {
       const key = entry.id + '|' + entry.semaine + '|' + entry.serie;
       const current = _pcEquivLogs[key] || { equivalent_id: entry.id, semaine: entry.semaine, numero_serie: entry.serie, charge:null, reps:null, rir:null, commentaire:null };
-      _pcEquivLogs[key] = _pcAvecSalle(Object.assign({}, current, { [entry.field]: entry.value }), _pcSalleExo(entry.id, entry.semaine, true));
+      _pcEquivLogs[key] = _pcAvecSalle(Object.assign({}, current, { [entry.field]: entry.value }), _pcSalleExo(entry.id, entry.semaine, true), _pcUniExo(entry.id, entry.semaine, true, true));
       _pcEquivSaveQueues[key] = (_pcEquivSaveQueues[key] || Promise.resolve()).then(() => _pcEnvoyerLogEquivAvecRetry(entry.id, entry.semaine, entry.serie, entry.field, key));
     } else if (entry.kind === 'hist_salle') _pcHistSalle(entry.id, entry.semaine);
+    else if (entry.kind === 'hist_uni') _pcHistUni(entry.id, entry.semaine, entry.field === 'e');
   });
 }
 if (typeof window !== 'undefined') window.addEventListener('online', _pcFlushOfflineQueue);
@@ -156,7 +157,7 @@ async function loadProgrammeClient(deepLink) {
     // Logs chargés AVANT la sélection par défaut de semaine/séance — la détection du "premier
     // créneau vide" (_pcTrouverPremierTrou) en a besoin pour savoir ce qui est déjà rempli.
     const exoIds = _pcAllSeances().flatMap(s => (s.client_programme_exercices || []).map(ex => ex.id));
-    await Promise.all([chargerLogsProgramme(), _pcChargerEquivalents(exoIds), _pcChargerGifMap(), _pcChargerMachinePhotos(), _pcSonderValide(), _pcSonderSalle(),
+    await Promise.all([_pcChargerExercicesLib(), chargerLogsProgramme(), _pcChargerEquivalents(exoIds), _pcChargerGifMap(), _pcChargerMachinePhotos(), _pcSonderValide(), _pcSonderSalle(), typeof _uniSonder === 'function' ? _uniSonder() : null,
       typeof _salAssure === 'function' ? _salAssure().catch(() => {}) : null]);
     // Rejoue toute saisie restée en attente d'une session précédente (app fermée avant confirmation
     // serveur, ou hors-ligne prolongé) — _pcLogs/_pcEquivLogs viennent d'être chargés, donc les
@@ -319,6 +320,18 @@ async function _pcChargerExercicesLib() {
   } catch(e) { _pcExercicesLib = []; }
   if (typeof _salAutorise === 'function' && _salAutorise() && !_pcExercicesLib.length) { _pcExercicesLib = null; return []; } // réseau : on réessaiera
   return _pcExercicesLib;
+}
+
+// Muscle travaillé, en petit sous le nom. Par id d'abord : « Lateral row » existe en dorsaux ET en trapèzes.
+// Sans id (programmes migrés), repli sur le nom, et rien si ce nom correspond à plusieurs muscles.
+function _pcMuscleHtml(exId, nom) {
+  const lib = _pcExercicesLib || [];
+  let g = exId != null ? (lib.find(e => e.id === exId) || {}).groupe_musculaire : null;
+  if (!g) {
+    const n = normRecherche(nom || ''), gs = [...new Set(lib.filter(e => normRecherche(e.nom) === n).map(e => e.groupe_musculaire).filter(Boolean))];
+    g = gs.length === 1 ? gs[0] : null;
+  }
+  return g ? `<div class="sp-mus" style="font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;">${esc(g)}</div>` : '';
 }
 
 // ── Photos de machines (encart par exercice) ───────────────────────────
@@ -931,11 +944,12 @@ function _pcRightPanel(seance) {
 
 // « Dernière fois » du programme : date et salle réelle, sans les charges (déjà dans « Sem N-1 »).
 // Machine ou poulie : dernière fois dans la salle de la séance (rien si jamais faite ici). Le reste est commun à toutes les salles.
-function _pcDerniereFois(nom, exclure, libId, salle) {
-  const last = _hxDerniere(nom, _salOpts({ exclure, toutesMachines: true }, { nom, exId: libId }, salle));
-  if (!last) return '';
+function _pcDerniereFois(nom, exclure, libId, salle, uni) {
+  const last = _hxDerniere(nom, _salOpts({ exclure, toutesMachines: true }, { nom, exId: libId, uni }, salle));
+  // Jamais fait de cette façon (unilatéral ou non) : la charge de l'autre sert de repère
+  if (!last) return _pcUniOk() && !_hxDerniere(nom, { exclure, toutesMachines: true, uni: !!uni }) ? _salRepere(nom, { exclure, toutesMachines: true, uni: !!uni }) : '';
   const lieu = _salActif() ? _salNom(_salDe(last.salle)) : '';
-  return `<div class="sp-hx"><span style="color:#378ADD;font-weight:700;">Dernière fois</span> · ${last.date.split('-').reverse().slice(0, 2).join('/')}${lieu ? ' · ' + esc(lieu) : ''}</div>`;
+  return `<div class="sp-hx"><span style="color:#378ADD;font-weight:700;">Dernière fois</span> · ${last.date.split('-').reverse().slice(0, 2).join('/')}${lieu ? ' · ' + esc(lieu) : ''}${last.uni ? ' · unilatéral' : ''}</div>`;
 }
 
 // Rendu des lignes de séries, factorisé pour être utilisé identiquement côté
@@ -990,7 +1004,7 @@ function renderPcSeancePage() {
   const hxDerniereFois = ex => {
     if (typeof _hxDerniere !== 'function') return '';
     const cur = 'g' + ex.id + '|' + _pcSemaine, prev = 'g' + ex.id + '|' + (_pcSemaine - 1);
-    if (_pcAnimExos()) return _pcDerniereFois(ex.nom, cur, ex.exercice_id, salleSeance);
+    if (_pcAnimExos()) return _pcDerniereFois(ex.nom, cur, ex.exercice_id, salleSeance, _pcUniExo(ex.id, _pcSemaine));
     // Comptes « plusieurs salles » : pas encore de choix de salle dans le programme → machines = salle principale
     const o = typeof _salOpts === 'function' && _salAutorise() ? _salOpts({ exclure: cur }, { nom: ex.nom, exId: ex.exercice_id }, _salPrincipale()) : { exclure: cur };
     const last = _hxDerniere(ex.nom, o);
@@ -1004,7 +1018,7 @@ function renderPcSeancePage() {
     const equiv = _pcEquivalents[ex.id];
     const setsHtml = _pcSetsHtml(nbSeries, _pcSemaine,
       s => _pcLogs[ex.id + '|' + _pcSemaine + '|' + s],
-      _pcPrecSalle(ex.nom, ex.exercice_id, 'g' + ex.id + '|' + _pcSemaine, salleSeance, nbSeries, s => _pcLogs[ex.id + '|' + (_pcSemaine - 1) + '|' + s]),
+      _pcPrecSalle(ex.nom, ex.exercice_id, 'g' + ex.id + '|' + _pcSemaine, salleSeance, nbSeries, s => _pcLogs[ex.id + '|' + (_pcSemaine - 1) + '|' + s], _pcUniExo(ex.id, _pcSemaine)),
       isReadonly,
       (s, field) => `pcSauverLog(${ex.id},${s},'${field}',this.value)`,
       ex.id,
@@ -1022,7 +1036,7 @@ function renderPcSeancePage() {
 
     _pcNotesCoach[idx] = { nom: ex.nom, note: ex.notes || '' };
 
-    const panelPrevu = `${_pcMachineHtml(ex.exercice_id, ex.nom, 'e' + ex.id, isReadonly)}${hxDerniereFois(ex)}<div style="height:6px;"></div>${_pcCote(ex.nom)}${setsHtml}
+    const panelPrevu = `${_pcMachineHtml(ex.exercice_id, ex.nom, 'e' + ex.id, isReadonly)}${_pcUniHtml(ex.id, false, hxDerniereFois(ex))}<div style="height:6px;"></div>${_pcCote(ex.nom)}${setsHtml}
       <textarea class="bilan-input" rows="3" placeholder="Note…"
         ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaire(${ex.id},this.value)"`}
         style="margin-top:6px;font-size:16px;${isReadonly?'opacity:.55;':''}">${esc(commentaireLog.commentaire || '')}</textarea>
@@ -1033,7 +1047,7 @@ function renderPcSeancePage() {
       exercicesAvecEquiv.push(ex.id);
       const setsHtmlEquiv = _pcSetsHtml(nbSeries, _pcSemaine,
         s => _pcEquivLogs[equiv.id + '|' + _pcSemaine + '|' + s],
-        _pcPrecSalle(equiv.nom, equiv.exercice_id, 'e' + equiv.id + '|' + _pcSemaine, salleSeance, nbSeries, s => _pcEquivLogs[equiv.id + '|' + (_pcSemaine - 1) + '|' + s]),
+        _pcPrecSalle(equiv.nom, equiv.exercice_id, 'e' + equiv.id + '|' + _pcSemaine, salleSeance, nbSeries, s => _pcEquivLogs[equiv.id + '|' + (_pcSemaine - 1) + '|' + s], _pcUniExo(equiv.id, _pcSemaine, true)),
         isReadonly,
         (s, field) => `pcSauverLogEquivalent(${equiv.id},${s},'${field}',this.value)`,
         'e' + equiv.id,
@@ -1052,8 +1066,9 @@ function renderPcSeancePage() {
         <div id="pcEquivSlider_${ex.id}" style="display:flex;overflow-x:scroll;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:0;">
           <div style="min-width:100%;scroll-snap-align:start;box-sizing:border-box;">${panelPrevu}</div>
           <div style="min-width:100%;scroll-snap-align:start;box-sizing:border-box;">
-            <div class="sp-eq" style="font-size:11px;color:#a78bfa;font-weight:600;margin-bottom:8px;">≡ ${esc(equiv.nom)}</div>
+            <div class="sp-eq" style="font-size:11px;color:#a78bfa;font-weight:600;margin-bottom:8px;">≡ ${esc(equiv.nom)}${_pcMuscleHtml(equiv.exercice_id, equiv.nom)}</div>
             ${_pcMachineHtml(equiv.exercice_id, equiv.nom, 'q' + equiv.id, isReadonly)}
+            ${_pcUniHtml(equiv.id, true, '')}
             ${_pcCote(equiv.nom)}${setsHtmlEquiv}
             <textarea class="bilan-input" rows="3" placeholder="Note…"
               ${isReadonly ? 'disabled' : `onchange="pcSauverCommentaireEquivalent(${equiv.id},this.value)"`}
@@ -1086,6 +1101,7 @@ function renderPcSeancePage() {
             <div class="sp-nom" style="font-size:14px;font-weight:600;line-height:1.3;">${idx + 1}. ${esc(ex.nom)}</div>
             ${ex.notes ? `<button class="sp-note" onclick="pcAfficherNoteCoach(${idx})" style="background:#4f8ef722;border:1px solid #4f8ef755;border-radius:50%;width:24px;height:24px;padding:0;font-size:13px;cursor:pointer;line-height:24px;text-align:center;flex-shrink:0;${_pcAnimExos() ? 'color:#7db0ff;' : ''}">${_emo('💬','bulle')}</button>` : ''}
           </div>
+          ${_pcMuscleHtml(ex.exercice_id, ex.nom)}
           ${cibleLigne1 ? `<div class="sp-cible" style="font-size:11px;color:var(--muted);margin-top:2px;">${cibleLigne1}</div>` : ''}
           ${cibleLigne2 ? `<div class="sp-cible sp-cible2" style="font-size:11px;color:#5a8aaa;margin-top:1px;">${cibleLigne2}</div>` : ''}
         </div>
@@ -1137,6 +1153,7 @@ function renderPcSeancePage() {
   return `<div id="app">
     ${renderHeader(esc(seance.titre), 'Semaine ' + _pcSemaine, false)}
     <div class="page${_pcAnimExos() ? ' sp' : ''}">
+      ${_pcAnimExos() && !isReadonly ? `<div class="sp-chrs"><div class="sp-chrs-l">${_rpBoutonHtml()}</div>${_rpPanneauHtml()}</div>` : ''}
       <div style="display:flex;gap:8px;margin-bottom:12px;">
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSeanceNav(this.value)">${optsSeances}</select>
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSemaineNav(this.value)">${optsSemaines}</select>
@@ -1197,6 +1214,7 @@ const XP_SEANCE_VALIDEE = 10;
 async function pcValiderSeance() {
   if (_pcSuitValidation() && !(await _pcConfirmerFin())) return;
   const btn = document.getElementById('pcValiderSeanceBtn');
+  rpArreter();
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
     const clientId = getClient();
@@ -1251,16 +1269,16 @@ async function pcSauverLog(exerciceId, serie, field, value, sem) {
   const parsed = field === 'charge' ? _pcKg(exerciceId, value)
     : field === 'reps'   ? (parseInt(value)   || null)
     : field === 'valide' ? !!value
-    : field === 'salle_id' ? value
+    : field === 'salle_id' || field === 'unilateral' ? value
     : (value || null);
   // Mise à jour optimiste avant le fetch pour que les appels rapides successifs
   // lisent toujours l'état le plus récent (évite race condition reps/charge)
   const salle = _pcSalleExo(exerciceId, semaine);
-  _pcLogs[key] = _pcAvecSalle(Object.assign({}, current, { [field]: parsed }), salle);
+  _pcLogs[key] = _pcAvecSalle(Object.assign({}, current, { [field]: parsed }), salle, _pcUniExo(exerciceId, semaine, false, true));
   const bascule = _pcBasculeAuto(current, field, parsed); // série tapée mais pas encore validée, ou validée puis vidée
   if (bascule) _pcLogs[key].valide = false;
   const hist = _pcPourHistorique(current, _pcLogs[key]);
-  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && field !== 'salle_id' && hist) {
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && field !== 'salle_id' && field !== 'unilateral' && hist) {
     const se = _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === exerciceId));
     const ex = se && se.client_programme_exercices.find(e => e.id === exerciceId);
     if (ex) _hcEnregistrer('prog', 'g' + exerciceId + '|' + semaine, ex.nom, (se.titre || '') + ' · S' + semaine, serie, hist, undefined, salle);
@@ -1301,6 +1319,7 @@ async function _pcEnvoyerLogAvecRetry(exerciceId, semaine, serie, field, key, at
       if (log.commentaire != null) body.commentaire = log.commentaire;
       if (log.valide      != null) body.valide      = log.valide;
       if (log.salle_id    != null) body.salle_id    = log.salle_id;
+      if (log.unilateral  != null) body.unilateral  = log.unilateral;
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/client_programme_logs?on_conflict=client_programme_exercice_id,semaine,numero_serie`,
         { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation,resolution=merge-duplicates' }), body: JSON.stringify(body) }
@@ -1336,14 +1355,14 @@ async function pcSauverLogEquivalent(equivalentId, serie, field, value, sem) {
   const parsed = field === 'charge' ? _pcKg('e' + equivalentId, value)
     : field === 'reps'   ? (parseInt(value)   || null)
     : field === 'valide' ? !!value
-    : field === 'salle_id' ? value
+    : field === 'salle_id' || field === 'unilateral' ? value
     : (value || null);
   const salle = _pcSalleExo(equivalentId, semaine, true);
-  _pcEquivLogs[key] = _pcAvecSalle(Object.assign({}, current, { [field]: parsed }), salle);
+  _pcEquivLogs[key] = _pcAvecSalle(Object.assign({}, current, { [field]: parsed }), salle, _pcUniExo(equivalentId, semaine, true, true));
   const bascule = _pcBasculeAuto(current, field, parsed); // série tapée mais pas encore validée, ou validée puis vidée
   if (bascule) _pcEquivLogs[key].valide = false;
   const hist = _pcPourHistorique(current, _pcEquivLogs[key]);
-  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && field !== 'salle_id' && hist) {
+  if (typeof _hcEnregistrer === 'function' && field !== 'commentaire' && field !== 'salle_id' && field !== 'unilateral' && hist) {
     const eq = Object.values(_pcEquivalents).find(e => e.id === equivalentId);
     const se = eq && _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === eq.programme_exercice_id));
     if (eq) _hcEnregistrer('equiv', 'e' + equivalentId + '|' + semaine, eq.nom, se ? (se.titre || '') + ' · S' + semaine : '', serie, hist, undefined, salle);
@@ -1375,6 +1394,7 @@ async function _pcEnvoyerLogEquivAvecRetry(equivalentId, semaine, serie, field, 
       if (log.commentaire != null) body.commentaire = log.commentaire;
       if (log.valide      != null) body.valide      = log.valide;
       if (log.salle_id    != null) body.salle_id    = log.salle_id;
+      if (log.unilateral  != null) body.unilateral  = log.unilateral;
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/client_programme_logs_equivalents?on_conflict=equivalent_id,semaine,numero_serie`,
         { method: 'POST', headers: supaHeaders({ Prefer: 'return=representation,resolution=merge-duplicates' }), body: JSON.stringify(body) }
@@ -1413,7 +1433,7 @@ function renderPcSuiviPage() {
   // semaines des blocs précédents).
   const blocMaxSem = blocs.map(b => b.nombre_semaines || _pcSemainesForBloc(b.id));
   const blocOffset = blocs.map((_, bi) => { let off = 0; for (let i = 0; i < bi; i++) off += blocMaxSem[i]; return off; });
-  const progByEx = {}, progByExReps = {}, progByExRir = {}, progByExSalle = {};
+  const progByEx = {}, progByExReps = {}, progByExRir = {}, progByExSalle = {}, progByExUni = {};
   // Tractions et dips délestés : on garde le plus petit délestage de la semaine, et une baisse est un progrès
   const delestes = new Set(blocs.flatMap(b => (b.client_programme_seances||[]).flatMap(s => (s.client_programme_exercices||[]).filter(ex => nvDeleste(ex.nom)).map(ex => ex.id))));
   Object.entries(_pcLogs).forEach(([key, l]) => {
@@ -1434,6 +1454,7 @@ function renderPcSuiviPage() {
       if (!progByExRir[exId]) progByExRir[exId] = {};
       progByExRir[exId][globalSem] = l.rir != null ? l.rir : null;
       (progByExSalle[exId] = progByExSalle[exId] || {})[globalSem] = _pcAutorise('_salDe') ? _salDe(l.salle_id) : null;
+      (progByExUni[exId] = progByExUni[exId] || {})[globalSem] = _pcUniOk() && !!l.unilateral;
     }
   });
 
@@ -1468,6 +1489,10 @@ function renderPcSuiviPage() {
           semRenseignees = semRenseignees.filter(sLoc => parSalle[sLoc+offset] === der);
           if (semRenseignees.length < 2 && toutes > 1) semRenseignees = [];
         }
+        // Unilatéral et bilatéral : pas la même force, on ne compare que les semaines du même type que la dernière
+        const uniSem = progByExUni[ex.id] || {}, nbSem = semRenseignees.length;
+        if (nbSem) semRenseignees = semRenseignees.filter(sLoc => !!uniSem[sLoc+offset] === !!uniSem[semRenseignees[nbSem-1]+offset]);
+        if (semRenseignees.length < 2 && nbSem > 1) semRenseignees = [];
         const first = semRenseignees.length ? pts[semRenseignees[0]+offset] : null;
         const last = semRenseignees.length ? pts[semRenseignees[semRenseignees.length-1]+offset] : null;
         const delta = (first != null && last != null) ? last - first : null;
@@ -1483,11 +1508,12 @@ function renderPcSuiviPage() {
             <div class="sp-tab-n" style="font-size:12.5px;font-weight:700;">${c}kg</div>
             ${r != null ? `<div class="sp-tab-r" style="font-size:10px;color:#8892a4;">${esc(String(r))} reps${rir!=null?' · RIR '+esc(String(rir)):''}</div>` : ''}
             ${parSalle && parSalle[sLoc+offset] !== _salPrincipale() ? `<div class="sp-tab-r" style="font-size:10px;color:#8892a4;">${esc(_salNom(parSalle[sLoc+offset]))}</div>` : ''}
+            ${uniSem[sLoc+offset] ? '<div class="sp-tab-r" style="font-size:10px;color:#8892a4;">unilatéral</div>' : ''}
           </td>`;
         }).join('');
         return `<tr>
           <td style="position:sticky;left:0;background:#161923;border-left:3px solid ${color}88;white-space:nowrap;padding:6px 12px 6px 9px;">
-            <div class="sp-tab-e" style="font-size:12.5px;font-weight:600;">${esc(ex.nom)}</div>
+            <div class="sp-tab-e" style="font-size:12.5px;font-weight:600;">${esc(ex.nom)}</div>${_pcMuscleHtml(ex.exercice_id, ex.nom)}
           </td>
           ${cells}
           <td class="sp-tab-d${mieux > 0 ? ' up' : mieux < 0 ? ' down' : ''}" style="text-align:center;white-space:nowrap;font-weight:700;font-size:12.5px;color:${deltaColor};padding:6px 10px;">${deltaStr}</td>
@@ -1676,6 +1702,7 @@ function _pcJouerBeepFin() {
 }
 
 async function pcDemarrerChrono() {
+  const rp = _rpLire(); if (rp && !rp.sonne) { _rpAnnulerPush(rp.job); rp.job = null; rp.n++; rp.sonne = true; _rpEcrire(rp); } // une seule notification de repos à la fois
   if (_pcChronoInterval) clearInterval(_pcChronoInterval);
   _pcEndTime = Date.now() + _pcTemps * 1000;
   _pcChronoDone = false;
@@ -1739,6 +1766,91 @@ function pcStopChrono() {
 }
 
 
+// ── Chrono de repos en haut de la séance (comptes de test) : part de 0 à chaque série validée et MONTE, ce n'est pas un décompte.
+// Au temps réglé, une notification part (send-push + delay_ms) et le chrono continue. Commun à « Mon programme » et aux séances perso.
+// État dans localStorage : il reste juste après un rechargement ou l'app fermée.
+const RP_MAX = 60 * 60000; // au-delà d'une heure, ce n'est plus du repos
+let _rpT = null, _rpOuvert = false, _rpReplanif = null, _rpEtat = null;
+const _rpCle = n => 'at_repos_' + n + '_' + getClient();
+function _rpTemps() { const v = parseInt(localStorage.getItem(_rpCle('temps'))); return v >= 15 && v <= 600 ? v : 120; }
+function _rpLire() {
+  if (!_rpEtat || _rpEtat.client !== getClient()) { try { _rpEtat = JSON.parse(localStorage.getItem(_rpCle('etat'))); } catch (e) { _rpEtat = null; } }
+  const e = _rpEtat; return e && e.t && Date.now() - e.t < RP_MAX ? e : null;
+}
+function _rpEcrire(e) { _rpEtat = e; try { if (e) localStorage.setItem(_rpCle('etat'), JSON.stringify(e)); else localStorage.removeItem(_rpCle('etat')); } catch (x) {} }
+function _rpTexte(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+function _rpAnnulerPush(job) {
+  if (job == null) return;
+  fetch(`${SUPABASE_URL}/rest/v1/timer_jobs?id=eq.${job}`, { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ cancelled: true }), keepalive: true }).catch(() => {});
+}
+// Programme la notification au temps réglé, compté depuis le départ du chrono. Jamais en vue client : elle sonnerait chez le client.
+function _rpPlanifier(e) {
+  _rpAnnulerPush(e.job); e.job = null; e.cible = _rpTemps(); const n = e.n = (e.n || 0) + 1;
+  const reste = e.t + e.cible * 1000 - Date.now(); e.sonne = reste <= 0; _rpEcrire(e);
+  if (reste <= 0 || _viewAsClientOverride || !S.client) return;
+  const libre = S.page === 'seance-libre';
+  fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+    body: JSON.stringify({ client_id: S.client, title: _rpTexte(e.cible) + ' de repos', body: 'Le chrono continue de tourner.', urgent: true, delay_ms: reste, page: libre ? 'seance-libre' : 'training', semaine: libre ? null : _pcSemaine, seance_id: libre ? null : _pcSeanceId })
+  }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || j.job_id == null) return;
+    // Série suivante validée ou chrono arrêté avant la réponse : cette notification ne doit plus partir
+    if (_rpEtat !== e || e.n !== n) _rpAnnulerPush(j.job_id); else { e.job = j.job_id; _rpEcrire(e); }
+  }).catch(() => {});
+}
+function rpDemarrer(ref) {
+  if (!_pcAnimExos()) return;
+  if (_pcChronoInterval || _pcChronoDone) pcStopChrono(); // un seul chrono à la fois
+  const avant = _rpLire(); if (avant) _rpAnnulerPush(avant.job);
+  _rpPlanifier({ client: getClient(), t: Date.now(), ref: ref, job: null });
+  _rpMaj(true);
+}
+// ref : n'arrête que si le chrono vient de cette série (série décochée)
+function rpArreter(ref) {
+  const e = _rpLire(); if (!e || (ref != null && e.ref !== ref)) return;
+  clearTimeout(_rpReplanif); if (!e.sonne) _rpAnnulerPush(e.job);
+  _rpEcrire(null); _rpOuvert = false; _rpMaj();
+}
+function _rpTic() {
+  const el = document.getElementById('rpTps'); if (!document.getElementById('rpBtn')) { clearInterval(_rpT); _rpT = null; return; }
+  const e = _rpLire(); if (!e) { if (el) _rpMaj(); return; }
+  const sec = Math.max(0, Math.floor((Date.now() - e.t) / 1000)); if (el) el.textContent = _rpTexte(sec);
+  if (!e.sonne && sec >= e.cible) {
+    e.sonne = true; _rpEcrire(e);
+    if (sec - e.cible < 5 && navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 300]);
+    _rpMaj();
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _rpTic(); });
+function _rpBoutonHtml(neuf) {
+  if (!_pcAnimExos()) return '';
+  if (!_rpT) _rpT = setInterval(_rpTic, 500);
+  const e = _rpLire();
+  return `<button id="rpBtn" class="sp-chrs-b repos${e ? '' : ' vide'}${e && e.sonne ? ' passe' : ''}${neuf ? ' neuf' : ''}" onclick="rpOuvrir()" aria-expanded="${_rpOuvert}" aria-label="Chrono de repos, toucher pour régler la notification">${_icoTrait('chrono')}${e ? `<span id="rpTps">${_rpTexte(Math.max(0, Math.floor((Date.now() - e.t) / 1000)))}</span>` : ''}</button>`;
+}
+function _rpPanneauHtml() {
+  if (!_rpOuvert || !_pcAnimExos()) return '<div id="rpPan" hidden></div>';
+  const v = _rpTemps(), e = _rpLire();
+  const coupe = !('Notification' in window) || Notification.permission !== 'granted';
+  return `<div id="rpPan" class="sp-rp"><div class="sp-rp-t">Me prévenir à</div>
+    <div class="sp-rp-r"><button onclick="rpRegler(${v - 15})" aria-label="15 secondes de moins"${v <= 15 ? ' disabled' : ''}>−</button><b>${_rpTexte(v)}</b><button onclick="rpRegler(${v + 15})" aria-label="15 secondes de plus"${v >= 600 ? ' disabled' : ''}>+</button></div>
+    <div class="sp-rp-p">${[60, 90, 120, 180].map(x => `<button class="${x === v ? 'on' : ''}" onclick="rpRegler(${x})">${_rpTexte(x)}</button>`).join('')}</div>
+    <div class="sp-rp-a">Le chrono part de 0 à chaque série validée et continue après la notification.</div>
+    ${coupe ? '<button class="sp-rp-n" onclick="rpNotifs()">Activer les notifications</button>' : ''}
+    <div class="sp-rp-p">${e ? '<button onclick="rpArreter()">Arrêter</button>' : ''}<button onclick="rpOuvrir()">Fermer</button></div></div>`;
+}
+function _rpMaj(neuf) {
+  const b = document.getElementById('rpBtn'), p = document.getElementById('rpPan');
+  if (b) b.outerHTML = _rpBoutonHtml(neuf); if (p) p.outerHTML = _rpPanneauHtml();
+}
+function rpOuvrir() { _rpOuvert = !_rpOuvert; _rpMaj(); }
+async function rpNotifs() { await activerNotifications(); _rpMaj(); }
+function rpRegler(v) {
+  localStorage.setItem(_rpCle('temps'), Math.min(600, Math.max(15, v))); _rpMaj();
+  // Chrono déjà lancé : la notification suit le nouveau réglage, une fois les appuis terminés
+  clearTimeout(_rpReplanif); _rpReplanif = setTimeout(() => { const e = _rpLire(); if (e && e.cible !== _rpTemps()) { _rpPlanifier(e); _rpMaj(); } }, 800);
+}
+
 // ── Salle de sport (comptes « plusieurs salles », helpers _sal* de seance-libre.js) ──
 // Toute la séance suit sa salle : chaque série porte salle_id (sql/2026-12-27_salle_programme.sql), vide = salle principale.
 let _pcSalleCol = false; // la colonne existe-t-elle ? (vérifié au chargement du programme)
@@ -1777,14 +1889,86 @@ function _pcSalleExo(id, sem, equiv) {
   const se = _pcAllSeances().find(x => (x.client_programme_exercices || []).some(e => e.id === exId));
   return se ? _pcSalleSeance(se.id, sem) : null;
 }
-// Nouvelle série : elle prend la salle de la séance. Série déjà en base : on n'y touche pas.
-function _pcAvecSalle(log, salle) { return _pcSalleCol && !log.id && log.salle_id == null && salle != null ? Object.assign(log, { salle_id: salle }) : log; }
+// Nouvelle série : elle prend la salle de la séance et le choix « unilatéral ». Série déjà en base : on n'y touche pas.
+function _pcAvecSalle(log, salle, uni) {
+  if (!log.id && !('unilateral' in log) && _pcUniOk()) log.unilateral = uni ? true : null;
+  return _pcSalleCol && !log.id && log.salle_id == null && salle != null ? Object.assign(log, { salle_id: salle }) : log;
+}
+// ── Unilatéral (helpers _uni* de seance-libre.js, sql/2026-12-28_unilateral.sql) : choix par exercice et par semaine ──
+const _pcUniOk = () => typeof _uniActif === 'function' && _uniActif();
+const _pcUniVu = {}; // ce que le bouton affiche : une nouvelle série suit toujours ce qui est à l'écran
+const _pcCleUni = (id, sem, equiv) => 'at_pc_uni_' + getClient() + '_' + (equiv ? 'e' : 'g') + id + '_' + sem;
+function _pcUniLogs(id, sem, equiv) { return Object.values(equiv ? _pcEquivLogs : _pcLogs).filter(l => (equiv ? l.equivalent_id : l.client_programme_exercice_id) === id && l.semaine === sem); }
+function _pcUniNom(id, equiv) {
+  if (equiv) return (Object.values(_pcEquivalents).find(e => e && e.id === id) || {}).nom || '';
+  for (const s of _pcAllSeances()) { const e = (s.client_programme_exercices || []).find(x => x.id === id); if (e) return e.nom || ''; }
+  return '';
+}
+// Séries déjà notées cette semaine, sinon le choix fait au bouton, sinon comme la dernière fois. vu : pour enregistrer, ce que le bouton affiche.
+function _pcUniExo(id, sem, equiv, vu) {
+  const nom = _pcUniOk() ? _pcUniNom(id, equiv) : ''; if (!nom || !_uniPossible(nom)) return false;
+  const rempli = l => l.reps != null || l.charge != null, cle = _pcCleUni(id, sem, equiv);
+  const ici = _pcUniLogs(id, sem, equiv).filter(rempli); if (ici.length) return ici.some(l => l.unilateral);
+  let c = null; try { c = localStorage.getItem(cle); } catch (e) {}
+  if (c != null) return c === '1';
+  if (vu && cle in _pcUniVu) return _pcUniVu[cle];
+  for (let s = sem - 1; s >= 1; s--) { const av = _pcUniLogs(id, s, equiv).filter(rempli); if (av.length) return av.some(l => l.unilateral); }
+  const last = _hxDerniere(nom, { exclure: (equiv ? 'e' : 'g') + id + '|' + sem, toutesMachines: true });
+  return !!(last && last.uni);
+}
+function _pcUniHtml(id, equiv, infos) {
+  const nom = _pcUniOk() ? _pcUniNom(id, equiv) : ''; if (!nom || !_uniPossible(nom)) return infos;
+  const on = _pcUniVu[_pcCleUni(id, _pcSemaine, equiv)] = _pcUniExo(id, _pcSemaine, equiv);
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="flex:1;min-width:0;">${infos}</div>${_uniBtn(on, `pcUni(${id},${!!equiv})`)}</div>`;
+}
+function pcUni(id, equiv) {
+  const sem = _pcSemaine, v = !_pcUniExo(id, sem, equiv), deja = _pcUniLogs(id, sem, equiv), nb = deja.filter(l => l.reps != null).length;
+  try { localStorage.setItem(_pcCleUni(id, sem, equiv), v ? '1' : '0'); } catch (e) {}
+  // Séries déjà notées cette semaine : elles suivent le choix (charges, reps et dates inchangées)
+  deja.forEach(l => (equiv ? pcSauverLogEquivalent : pcSauverLog)(id, l.numero_serie, 'unilateral', v ? true : null, sem));
+  if (deja.length) {
+    _pcOfflineUpsert({ kind: 'hist_uni', id, semaine: sem, serie: 0, field: equiv ? 'e' : 'g', value: v });
+    _pcHistUni(id, sem, equiv).then(() => { if (typeof _hxInvalider === 'function') _hxInvalider(); if (S.page === 'programme-client' && _pcSubPage === 'seance' && !document.querySelector('.set-input:focus')) _pcUniRendre(); });
+    if (_pcNvData) { if (!equiv) (_pcNvData.logsParExo[id] || []).forEach(l => { if (l.semaine === sem) l.unilateral = v ? true : null; }); }
+    else _pcNvPromise = null;
+    if (typeof _nvCache !== 'undefined') _nvCache = null;
+    if (nb) showToast((nb > 1 ? 'Tes ' + nb + ' séries déjà notées passent' : 'Ta série déjà notée passe') + (v ? ' en unilatéral.' : ' en bilatéral.'), '#378ADD');
+  }
+  _pcUniRendre();
+}
+// Re-rendu sans faire revenir les exercices équivalents ouverts sur l'exercice prévu
+function _pcUniRendre() {
+  const pos = [...document.querySelectorAll('[id^="pcEquivSlider_"]')].filter(e => e.scrollLeft > 0).map(e => [e.id, e.scrollLeft]);
+  setPage('programme-client');
+  const remettre = () => pos.forEach(([id, x]) => { const e = document.getElementById(id); if (e) e.scrollLeft = x; });
+  remettre(); if (pos.length) requestAnimationFrame(remettre);
+}
+// Même changement dans l'historique des charges, rejoué au retour du réseau comme les séries.
+async function _pcHistUni(id, sem, equiv, essai) {
+  try {
+    if (typeof _hcQueues !== 'undefined') await Promise.all(Object.values(_hcQueues));
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/historique_charges?client_id=eq.${encodeURIComponent(getClient())}&source_ref=eq.${encodeURIComponent((equiv ? 'e' : 'g') + id + '|' + sem)}`,
+      { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ unilateral: _pcUniExo(id, sem, equiv) ? true : null }) });
+    if (!r.ok) throw new Error('save_failed_' + r.status);
+    _pcOfflineRemove('hist_uni', id, sem, 0, equiv ? 'e' : 'g');
+  } catch (e) {
+    essai = essai || 0; if (essai >= 6) return;
+    await new Promise(r => setTimeout(r, Math.min(30000, 1000 * Math.pow(2, essai))));
+    return _pcHistUni(id, sem, equiv, essai + 1);
+  }
+}
 // Repère au-dessus des cases : semaine d'avant si elle a été faite dans cette salle, sinon la dernière fois ici, sinon rien.
-// Seulement pour les machines et poulies, à partir de 2 salles.
-function _pcPrecSalle(nom, libId, cur, salle, nb, getPrev) {
-  if (salle == null || !_pcAutorise('_salDe') || !_salActif() || !_salMachine(nom, libId)) return getPrev;
-  for (let s = 1; s <= nb; s++) { const l = getPrev(s); if (l && l.reps != null && _pcCompte(l) && _salDe(l.salle_id) === salle) return getPrev; }
-  const last = typeof _hxDerniere === 'function' && _hxDerniere(nom, { exclure: cur, salle, toutesMachines: true });
+// Salle : seulement pour les machines et poulies, à partir de 2 salles. Unilatéral : jamais comparé au bilatéral.
+function _pcPrecSalle(nom, libId, cur, salle, nb, getPrev, uni) {
+  const parSalle = salle != null && _pcAutorise('_salDe') && _salActif() && _salMachine(nom, libId), parUni = _pcUniOk();
+  if (!parSalle && !parUni) return getPrev;
+  let faite = false;
+  for (let s = 1; s <= nb; s++) {
+    const l = getPrev(s); if (!l || l.reps == null || !_pcCompte(l)) continue;
+    faite = true; if ((!parSalle || _salDe(l.salle_id) === salle) && (!parUni || !!l.unilateral === !!uni)) return getPrev;
+  }
+  if (!parSalle && !uni && !faite) return getPrev;
+  const last = typeof _hxDerniere === 'function' && _hxDerniere(nom, Object.assign({ exclure: cur, toutesMachines: true }, parSalle ? { salle } : {}, parUni ? { uni: !!uni } : {}));
   if (!last) return () => null;
   const quand = last.date.split('-').reverse().slice(0, 2).join('/');
   return s => last.sets[s - 1] ? Object.assign({}, last.sets[s - 1], { _quand: quand }) : null;
@@ -1912,7 +2096,7 @@ function _pcNvCharger() {
 // Remplace (ou ajoute) la série dans les données en mémoire, ou la retire si log == null.
 function _pcNvPoser(exId, sem, serie, log) {
   const l = (_pcNvData.logsParExo[exId] = (_pcNvData.logsParExo[exId] || []).filter(x => !(x.semaine === sem && x.numero_serie === serie)));
-  if (log) l.push({ client_programme_exercice_id: exId, semaine: sem, numero_serie: serie, charge: log.charge, reps: log.reps, rir: log.rir, salle_id: log.salle_id });
+  if (log) l.push({ client_programme_exercice_id: exId, semaine: sem, numero_serie: serie, charge: log.charge, reps: log.reps, rir: log.rir, salle_id: log.salle_id, unilateral: log.unilateral });
 }
 function _pcToastNv(html, long) {
   let box = document.getElementById('pcNvToasts');
@@ -1940,7 +2124,7 @@ async function pcValiderSerie(exId, s) {
   const sauver = (field, v) => equiv ? pcSauverLogEquivalent(id, s, field, v, sem) : pcSauverLog(id, s, field, v, sem);
   const local = on => { if (on) set[key] = 1; else delete set[key]; try { localStorage.setItem(_PC_VALID_KEY(), JSON.stringify(set)); } catch (e) {} if (row) row.classList.toggle('valide', on); };
   if (_pcSerieValidee(exId, sem, s)) {
-    local(false);
+    local(false); rpArreter(key);
     if (_pcValideActif()) { sauver('valide', false); if (!equiv && _pcNvData) _pcNvPoser(id, sem, s, null); }
     return;
   }
@@ -1960,7 +2144,7 @@ async function pcValiderSerie(exId, s) {
     }
     _pcSansKg = null;
   } else if (!(parseFloat(log.charge) > 0 || (parseFloat(log.charge) === 0 && _pcDeleste(exId))) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
-  local(true);
+  local(true); rpDemarrer(key);
   if (_pcValideActif()) sauver('valide', true);
   const info = _pcAnimExos() ? _pcInfoSerie(exId, sem) : null;
   if (info) nvAnimCoche(row && row.querySelector('.set-ok'), info.faites >= info.nb);

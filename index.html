@@ -243,6 +243,9 @@ html[data-theme="light"] #app:has(> .sp), html[data-theme="light"] #app:has(> .s
 .sp .set-row.valide .set-ok { background:var(--v) !important; color:#fff; }
 .sp .sp-prec { font-size:13px !important; font-weight:600; color:var(--m) !important; padding-left:37px !important; margin:8px 0 5px !important; }
 .sp .sp-hx { font-size:13.5px !important; line-height:1.45; color:var(--m) !important; background:var(--l) !important; border:0 !important; border-radius:14px !important; padding:10px 12px !important; }
+.sp-uni { flex:none; position:relative; font-family:inherit; font-size:11.5px; font-weight:700; line-height:1; padding:8px 11px; border-radius:99px; border:1px solid rgba(136,146,164,.45); background:transparent; color:#8892a4; cursor:pointer; }
+.sp-uni::after { content:''; position:absolute; inset:-7px -4px; }
+.sp-uni.on { background:#2f6fde; border-color:#2f6fde; color:#fff; }
 .sp .sp-hx span { color:var(--t) !important; font-weight:800 !important; }
 .sp :is(.bilan-input,.sp-txt) { background:var(--l) !important; border:0 !important; border-radius:14px !important; padding:12px !important; color:var(--t) !important; }
 .sp :is(.bilan-input,.sp-txt)::placeholder { color:var(--m); opacity:1; }
@@ -519,7 +522,20 @@ html:not([data-theme="light"]) .sp .sp-mf input, html:not([data-theme="light"]) 
 .sp .sp-chrs-b { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 20px; border:0; border-radius:22px; background:#4f6ef7; color:#fff; font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; box-shadow:0 4px 14px rgba(0,0,0,.35); cursor:pointer; }
 .sp .sp-chrs-l { display:flex; align-items:center; justify-content:center; gap:8px; }
 .sp .sp-chrs-b.repos { gap:6px; padding:0 14px; background:#1f8a40; font-size:17px; }
-.sp .sp-chrs-b.repos small { font-size:12px; font-weight:700; }
+.sp .sp-chrs-b small { font-size:12px; font-weight:700; }
+.sp .sp-chrs-b.repos.vide { width:44px; padding:0; justify-content:center; background:var(--l); color:var(--t); }
+.sp .sp-chrs-b.repos.passe { background:#b45309; }
+.sp-rp { width:min(300px,100%); box-sizing:border-box; padding:14px; border-radius:20px; background:var(--f); color:var(--t); text-align:center; box-shadow:0 6px 24px rgba(0,0,0,.45); }
+.sp-rp-t { font-size:14px; font-weight:700; }
+.sp-rp-r { display:flex; align-items:center; justify-content:center; gap:16px; margin:8px 0 10px; }
+.sp-rp-r b { min-width:92px; font-size:34px; font-weight:800; font-variant-numeric:tabular-nums; }
+.sp-rp-p { display:flex; gap:6px; }
+.sp .sp-rp button { flex:1; min-height:44px; padding:0 6px; border:0; border-radius:14px; background:var(--l); color:var(--t); font-size:15px; font-weight:700; cursor:pointer; }
+.sp .sp-rp .sp-rp-r button { flex:0 0 48px; font-size:22px; }
+.sp .sp-rp button:disabled { opacity:.35; }
+.sp .sp-rp button.on { background:#1f8a40; color:#fff; }
+.sp .sp-rp button.sp-rp-n { width:100%; margin-bottom:8px; background:#4f6ef7; color:#fff; }
+.sp-rp-a { margin:10px 0; font-size:13px; font-weight:600; line-height:1.35; color:var(--m); }
 .sp .sp-chrs-b.repos.neuf { animation:spRepos .35s ease-out; }
 @keyframes spRepos { from { transform:scale(.6); opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .sp .sp-chrs-b.repos.neuf { animation:none; } }
@@ -648,7 +664,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="api.js?v=32"></script>
 <script src="auth-jwt.js?v=2"></script>
-<script src="niveaux.js?v=34"></script>
+<script src="niveaux.js?v=35"></script>
 <script src="anim-niveaux.js?v=8"></script>
 <script src="bilan.js?v=42"></script>
 <script src="diete.js?v=41"></script>
@@ -658,8 +674,8 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=62"></script>
-<script src="seance-libre.js?v=33"></script>
+<script src="programme-client.js?v=66"></script>
+<script src="seance-libre.js?v=36"></script>
 <script src="calibrage.js?v=2"></script>
 <script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>
@@ -2809,13 +2825,16 @@ function _guideNouveau() {
   return `
     ${_accordionItem('seance', '', 'Ma séance', 'Valider ses séries et terminer', etapes([
       ['Ouvre « Mon programme », puis ta séance', 'Tes charges de la semaine passée sont rappelées sous chaque exercice'],
+      ['Regarde le muscle sous le nom de l\'exercice', 'Une même machine peut viser les dorsaux ou les trapèzes selon la prise'],
       ['Note tes kg et tes reps, puis appuie sur ✓', 'La série passe en vert. Seules les séries validées comptent. Pas de kg à noter ? Appuie une deuxième fois sur ✓'],
+      ...(typeof _pcAnimExos === 'function' && _pcAnimExos() ? [['Règle ton repos avec le petit chrono en haut', 'Il part de 0 à chaque série validée. Au temps choisi, tu reçois une notification et il continue de tourner']] : []),
+      ...(typeof _uniActif === 'function' && _uniActif() ? [['Un bras ou une jambe à la fois ? Appuie sur « Unilatéral »', 'On est souvent plus fort comme ça : tes charges et tes records sont gardés à part, et le rappel de la dernière fois le précise']] : []),
       ['Appuie sur « Terminer la séance »', 'S\'il reste des séries non validées, l\'app te prévient : tu peux terminer quand même ou revenir en arrière']])
       + _calloutBox('#1D9E75', '+10 XP', 'Pour la première séance terminée de la journée. Une deuxième le même jour est bien enregistrée, mais sans XP en plus.')
       + '<div style="height:8px;"></div>' + _calloutBox('#f0a500', 'Tractions et dips délestés', 'Note le poids réglé sur la machine, donc l\'aide qu\'elle te donne. Moins il y a d\'aide, plus c\'est dur : passer de 21 à 14 kg, c\'est un progrès. Mets 0 si tu le fais sans aide.'))}
     ${perso ? _accordionItem('perso', '', 'Mes séances perso', 'Créer, enregistrer et refaire ses séances', etapes([
       ['Mon programme → « Mes séances perso »', 'Lance une séance et ajoute tes exercices au fur et à mesure'],
-      ['Valide tes séries avec ✓', 'Un chrono de repos démarre en haut à droite, à côté de la durée de la séance. Touche-le pour l\'enlever'],
+      ['Valide tes séries avec ✓', 'Le chrono de repos démarre en haut, à côté de la durée de la séance'],
       ['« Enregistrer la séance » pour la garder', 'Tu la retrouves dans « Mes séances enregistrées » : « Refaire » la relance, glisse-la sur le côté pour la supprimer']])
       + (salles ? _calloutBox('#4f8ef7', 'Tempo', '« + Tempo » sous un exercice : les secondes de descente, de pause en étirement, de montée et de pause en contraction. X sur la montée veut dire explosif.') : '')) : ''}
     ${_accordionItem('rangs', '', 'Rangs et niveaux', 'Ta force par muscle, ta régularité par exercice', etapes([
