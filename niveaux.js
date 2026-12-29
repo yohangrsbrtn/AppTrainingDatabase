@@ -5,7 +5,7 @@
 //    corps → rang absolu (Bois…Olympien) via des barèmes en multiples du poids de corps (coefficient réduit pour les femmes).
 //  • Un muscle sans étalon à lui prend celui d'un muscle qui travaille avec (NV_RELAIS). Les abdos ont le leur : le crunch au sol.
 //  • Machines et isolations : pas de barème, deux machines ne se valent pas. Seule leur progression depuis le dernier test de l'étalon
-//    compte, au même taux : +10 % sur la machine à pecs = +10 % sur le couché. Un rang au plus au-dessus du test : ensuite il faut refaire l'étalon.
+//    compte, à moitié : +10 % sur la machine à pecs = +5 % sur le couché. Deux paliers au plus au-dessus du test : ensuite il faut refaire l'étalon.
 //  • Aucun étalon : muscle « à calibrer » (ou, hors étalons, progression seule, plafonnée à « Or »).
 //  • Fautes de frappe : valeurs impossibles ignorées (NV_MAX), record énorme d'un étalon compté pour le rang seulement une fois refait.
 // Rien n'est stocké : tout est recalculé à partir des logs (client_programme_logs), du poids de corps (mensurations) et du sexe.
@@ -55,9 +55,11 @@ const NV_SALLES_COMPTES = ['yohanp', 'perrineayot']; // plusieurs salles : test 
 const NV_SERIES_VALIDEES_COMPTES = ['yohanp', 'perrineayot']; // programme : seules les séries validées comptent (test, pas de passe-droit coach)
 const NV_ZONES_VERROU = [...new Set(Object.values(NV_ETALONS).flatMap(e => e.zones))]; // zones qui exigent un étalon calibré
 const NV_RELAIS = { epaules: 'pecs', triceps: 'pecs', traps: 'lats' }; // muscle sans étalon à lui → rang de départ donné par celui-ci
-const NV_GAIN_MAX = 1;       // en rangs : une isolation peut doubler en un an sans que la force double, au-delà seul un nouveau test fait monter
-// Au-delà, c'est une faute de frappe : refusé à la saisie (nvBloque), ignoré dans le calcul. Gainage, chaise… : les reps sont des secondes.
+const NV_GAIN_PART = 0.5;    // on progresse plus vite sur une machine ou une isolation que sur l'étalon : son progrès compte à moitié
+const NV_GAIN_MAX = 0.67;    // en rangs (2 paliers) : une isolation peut doubler en un an sans que la force double, au-delà seul un nouveau test fait monter
+// Au-delà, c'est une faute de frappe : refusé à la saisie (_pcRefuse, slChamp), ignoré dans le calcul. Gainage, chaise… : les reps sont des secondes.
 const NV_MAX = { charge: 600, reps: 100, rir: 10, secondes: 600 };
+const NV_REPS_RANG = 15;     // étalon à la barre ou aux haltères : au-delà de 15 reps, l'estimation du max n'est plus fiable. Limite pour le rang seulement
 const NV_ISOLE = 1.15;       // étalon : record plus de 15 % au-dessus de toutes les autres séances = à confirmer par une 2e séance
 const _nvMaxDe = (champ, nom) => champ === 'reps' && /gainage|planche|chaise|isom[ée]tr/i.test(nom || '') ? NV_MAX.secondes : NV_MAX[champ];
 // Valeur saisie possible ? Vide = oui. Accepte la virgule.
@@ -194,7 +196,7 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     e.prog = e.base > 0 ? (e.best / e.base - 1) * 100 : 0;
     e.nbSets = e.sets.length;
     const et = e.cle === e.nom ? NV_ETALONS[e.nom] : null;
-    e.setsRang = e.sets;
+    e.setsRang = et && !et.pdc ? e.sets.map(x => ({ ...x, e1rm: Math.min(x.e1rm, x.charge * (1 + NV_REPS_RANG / 30)) })) : e.sets;
     // Étalon : record isolé, plus de 15 % au-dessus de toutes les autres séances = pas compté pour le rang tant qu'il n'est pas refait.
     // Une calibration est un test voulu : jamais écartée.
     if (et && !et.moins) for (;;) {
@@ -241,7 +243,7 @@ function nvCalculer(donnees, cutoff, poids, sexe) {
     if (e.niv == null || e.etalon) return;
     const med = e.sets.map(x => x.e1rm).sort((a, b) => a - b)[Math.floor(e.sets.length / 2)], sets = e.sets.filter(x => x.e1rm <= med * 3 && x.e1rm >= med / 3);
     (NV_ZONES_GROUPE[e.groupe] || []).forEach(z => {
-      if (depart[z]) depart[z].forEach(a => { const g = gain(sets, a); if (g > 0) prio(zones[z], Math.min(a.niv(g), a.niv(0) + NV_GAIN_MAX), e, true); });
+      if (depart[z]) depart[z].forEach(a => { const g = gain(sets, a); if (g > 0) prio(zones[z], Math.min(a.niv(g * NV_GAIN_PART), a.niv(0) + NV_GAIN_MAX), e, true); });
       else if (!NV_ZONES_VERROU.includes(z)) prio(zones[z] || (zones[z] = { niv: 0, src: null, etalon: false }), e.niv, e, false);
     });
   });
