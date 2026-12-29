@@ -675,19 +675,19 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="api.js?v=32"></script>
 <script src="auth-jwt.js?v=2"></script>
-<script src="niveaux.js?v=35"></script>
+<script src="niveaux.js?v=36"></script>
 <script src="anim-niveaux.js?v=8"></script>
 <script src="bilan.js?v=43"></script>
 <script src="diete.js?v=41"></script>
 <script src="mensurations.js?v=19"></script>
 <script src="recettes.js?v=5"></script>
-<script src="progression.js?v=23"></script>
+<script src="progression.js?v=24"></script>
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=69"></script>
-<script src="seance-libre.js?v=37"></script>
-<script src="calibrage.js?v=2"></script>
+<script src="programme-client.js?v=70"></script>
+<script src="seance-libre.js?v=38"></script>
+<script src="calibrage.js?v=3"></script>
 <script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>
 <script>
@@ -2907,12 +2907,14 @@ function _guideNouveau() {
     ${_accordionItem('rangs', '', 'Rangs et niveaux', 'Ta force par muscle, ta régularité par exercice', etapes([
       ['Le rang d\'un muscle = ta force', 'De Bois à Olympien, avec trois paliers par rang (I, II, III). Il vient de tes meilleures séries, comparées à ton poids de corps'],
       ['Le niveau d\'un exercice = ta régularité', '1 point par série validée (5 maximum par exercice et par séance), et 3 points de plus quand tu bats ton record'],
-      ['Le récap de fin de séance', 'Il montre les exercices et les muscles qui ont monté. Rien n\'a monté ? Tu vois directement le récap, c\'est normal']])
+      ['Le récap de fin de séance', 'Il montre les exercices et les muscles qui ont monté. Rien n\'a monté ? Tu vois directement le récap, c\'est normal'],
+      ['Tractions, dips et crunch au sol : note le lest', 'Seulement ce que tu ajoutes, et 0 si tu n\'ajoutes rien. Ton poids de corps est déjà compté'],
+      ['Une faute de frappe ne fausse rien', 'Une valeur impossible est refusée. Un record énorme sur un exercice de base compte pour le rang du muscle quand tu le refais à une autre séance']])
       + _calloutBox('#f0a500', 'À charge égale', 'Le niveau de l\'exercice continue de monter, parce que tu t\'entraînes. Le rang du muscle, lui, ne monte que si tu deviens plus fort.'))}
     ${calib ? _accordionItem('calibrage', '', 'Calibrage', 'Donner un point de départ à tes rangs', etapes([
       ['Accueil → carte « Calibrage »', 'Elle reste affichée tant qu\'il te reste des exercices à calibrer'],
       ['Renseigne une bonne série sur ' + CAL_EXOS.length + ' exercices', CAL_EXOS.map(x => x.nom).join(', ')],
-      ['Tes muscles prennent leur rang de départ', 'Pas besoin de charger lourd, une série de 15 reps suffit. Les abdos prennent la moyenne de tes autres muscles'],
+      ['Tes muscles prennent leur rang de départ', 'Pas besoin de charger lourd, une série de 15 reps suffit. Les abdos se calibrent avec le crunch au sol, avec ou sans disque'],
       ['Tous tes exercices font ensuite monter le rang', '10 % de plus sur la machine à pecs compte comme 10 % de plus au développé couché. Un muscle peut gagner un rang comme ça, ensuite il faut refaire l\'exercice de base']])
       + _calloutBox('#e0567a', 'Ton poids', 'Il faut l\'avoir noté dans Mensurations : les rangs se calculent par rapport à lui.')) : ''}
     ${salles ? _accordionItem('salles', '', 'Mes salles', 'Des charges séparées pour chaque salle', etapes([

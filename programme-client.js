@@ -958,6 +958,7 @@ function _pcDerniereFois(nom, exclure, libId, salle, uni) {
 const _pcCote = nom => typeof _coteLigne === 'function' ? _coteLigne(nom, _nvAutorise()) : ''; // « kg par côté » (seance-libre.js)
 function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchangeBuilder, validExId, indice) {
   let html = '';
+  const bloc = f => _nvAutorise() && validExId ? `if(_pcRefuse('${f}',this,'${validExId}'))return;` : ''; // valeur impossible : refusée
   for (let s = 1; s <= nbSeries; s++) {
     const log = getLog(s) || {};
     const h = indice ? indice(s) : null; // dernière charge connue (toutes sources) → pré-inscrite en grisé
@@ -974,9 +975,9 @@ function _pcSetsHtml(nbSeries, semaine, getLog, getPrevLog, isReadonly, onchange
     const valOn = validExId && _pcSerieValidee(validExId, semaine, s);
     html += refPrec + `<div class="set-row${valOn ? ' valide' : ''}" id="pcrow-${validExId}-${semaine}-${s}">
       <span class="set-num">S${s}</span>
-      <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'reps', 'Rep') : 'Rep'}"    value="${log.reps   != null ? log.reps   : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'reps')}"`}   ${roAttr}>
-      <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'charge', 'Kg') : 'Kg'}"     value="${log.charge != null ? log.charge : ''}" ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'charge')}"`} ${roAttr}>
-      <input class="set-input" type="text" inputmode="decimal" placeholder="RIR"    value="${esc(log.rir || '')}"                   ${isReadonly ? 'disabled' : `onchange="${onchangeBuilder(s,'rir')}"`}    ${roAttr}>
+      <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'reps', 'Rep') : 'Rep'}"    value="${log.reps   != null ? log.reps   : ''}" ${isReadonly ? 'disabled' : `onchange="${bloc('reps')}${onchangeBuilder(s,'reps')}"`}   ${roAttr}>
+      <input class="set-input" type="text" inputmode="decimal" placeholder="${h ? _hxPh(h, 'charge', 'Kg') : 'Kg'}"     value="${log.charge != null ? log.charge : ''}" ${isReadonly ? 'disabled' : `onchange="${bloc('charge')}${onchangeBuilder(s,'charge')}"`} ${roAttr}>
+      <input class="set-input" type="text" inputmode="decimal" placeholder="RIR"    value="${esc(log.rir || '')}"                   ${isReadonly ? 'disabled' : `onchange="${bloc('rir')}${onchangeBuilder(s,'rir')}"`}    ${roAttr}>
       ${validExId && _nvAutorise() ? `<button class="set-ok" onclick="pcValiderSerie('${validExId}',${s})" aria-label="Valider la série">✓</button>` : ''}
     </div>`;
   }
@@ -2133,14 +2134,23 @@ function _pcToastNv(html, long) {
   t.innerHTML = html; box.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 450); }, long ? 4500 : 2500);
 }
-// L'exercice de cette ligne (prévu ou équivalent) se note-t-il en délestage ?
-function _pcDeleste(exId) {
+// Exercice de cette ligne (prévu ou équivalent)
+function _pcNomExo(exId) {
   exId = String(exId);
   const ex = exId[0] === 'e' ? Object.values(_pcEquivalents).find(q => q && String(q.id) === exId.slice(1)) : _pcAllSeances().flatMap(s => s.client_programme_exercices || []).find(x => String(x.id) === exId);
-  return !!ex && nvDeleste(ex.nom);
+  return ex ? ex.nom || '' : '';
 }
-// Kg tapés : 0 = vide, sauf pour un exercice délesté où 0 veut dire « sans aide »
-function _pcKg(exId, v) { const n = parseFloat((v + '').replace(',', '.')); return n || (n === 0 && _pcDeleste(exId) ? 0 : null); }
+const _pcDeleste = exId => nvDeleste(_pcNomExo(exId));                       // se note en délestage
+const _pcLeste = exId => _nvAutorise() && nvLeste(_pcNomExo(exId));          // se note en lest ajouté, 0 si rien
+// Valeur impossible (faute de frappe) : message, et la case reprend sa valeur d'avant. Vrai = ne pas enregistrer.
+function _pcRefuse(champ, el, exId) {
+  const nom = _pcNomExo(exId);
+  if (nvPossible(champ, el.value, nom)) { el.dataset.avant = el.value; return false; }
+  el.value = el.dataset.avant != null ? el.dataset.avant : el.defaultValue;
+  _pcToastNv(nvRefus(champ, nom), true); return true;
+}
+// Kg tapés : 0 = vide, sauf pour un exercice délesté (0 = sans aide) ou lesté (0 = sans lest)
+function _pcKg(exId, v) { const n = parseFloat((v + '').replace(',', '.')); return n || (n === 0 && (_pcDeleste(exId) || _pcLeste(exId)) ? 0 : null); }
 async function pcValiderSerie(exId, s) {
   if (typeof nvHaptic === 'function') nvHaptic('tick'); // dans le geste du doigt : seul moment où iOS accepte le retour haptique à coup sûr
   exId = String(exId);
@@ -2166,10 +2176,10 @@ async function pcValiderSerie(exId, s) {
     if (!(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne au moins les reps avant de valider.'); return; }
     // Pas de kg : demandé une seconde fois, pour les exos au poids du corps
     if (!(parseFloat(log.charge) > 0) && !(inputs[1] && inputs[1].value.trim() === '0') && _pcSansKg !== key) {
-      _pcSansKg = key; _pcToastNv(_pcDeleste(exId) ? 'Note le délestage de la machine, ou 0 sans aide. Tu ne sais pas ? Appuie encore sur ✓.' : 'Pas de kg sur cette série. Au poids du corps ? Appuie encore sur ✓.', true); return;
+      _pcSansKg = key; _pcToastNv(_pcDeleste(exId) ? 'Note le délestage de la machine, ou 0 sans aide. Tu ne sais pas ? Appuie encore sur ✓.' : _pcLeste(exId) ? 'Pas de lest ? Mets 0, ou appuie encore sur ✓.' : 'Pas de kg sur cette série. Au poids du corps ? Appuie encore sur ✓.', true); return;
     }
     _pcSansKg = null;
-  } else if (!(parseFloat(log.charge) > 0 || (parseFloat(log.charge) === 0 && _pcDeleste(exId))) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
+  } else if (!(parseFloat(log.charge) > 0 || (parseFloat(log.charge) === 0 && (_pcDeleste(exId) || _pcLeste(exId)))) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
   local(true); rpDemarrer(key); _pcDureeSerie();
   if (_pcValideActif()) sauver('valide', true);
   const info = _pcAnimExos() ? _pcInfoSerie(exId, sem) : null;
@@ -2314,7 +2324,7 @@ function _nvRecords(avant, apres) {
   (apres.exos || []).forEach(e => {
     const a = (avant.exos || []).find(x => (x.cle || x.nom) === (e.cle || e.nom)); if (!a || !(a.best > 0) || !(e.best > a.best * 1.005)) return;
     const s = e.sets.reduce((m, x) => x.e1rm > m.e1rm ? x : m, e.sets[0]), sa = a.sets.reduce((m, x) => x.e1rm > m.e1rm ? x : m, a.sets[0]);
-    const moins = nvDeleste(e.nom), kg = x => Math.round((moins ? x.kg : x.charge) * 10) / 10;
+    const moins = nvDeleste(e.nom), kg = x => Math.round((x.kg != null ? x.kg : x.charge) * 10) / 10;
     r.push({ exo: e.nom, moins, charge: kg(s), reps: s.reps, detail: `Ancien : ${kg(sa)} kg${moins ? ' de délestage' : ''} × ${sa.reps}` });
   });
   return r;

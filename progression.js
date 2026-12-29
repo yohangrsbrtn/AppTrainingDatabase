@@ -197,6 +197,7 @@ async function nvCalibEnregistrer(i) {
   const nom = Object.keys(NV_ETALONS)[i], pdc = NV_ETALONS[nom].pdc;
   const c = parseFloat(document.getElementById('nvCalC' + i).value), r = parseInt(document.getElementById('nvCalR' + i).value), ri = parseFloat(document.getElementById('nvCalI' + i).value);
   if (!(r > 0) || (!pdc && !(c > 0)) || (pdc && !(c >= 0))) { alert(pdc ? 'Indique le lest (0 si poids de corps) et les reps.' : 'Indique la charge et les reps.'); return; }
+  const faux = ['charge', 'reps', 'rir'].find((f, k) => !nvPossible(f, [c, r, ri][k])); if (faux) { alert(nvRefus(faux)); return; }
   const d = new Date(), jour = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   try {
     const rep = await fetch(`${SUPABASE_URL}/rest/v1/client_calibrations`, { method: 'POST', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ client_id: S.client, exercice_nom: nom, charge: pdc ? (c || 0) : c, reps: r, rir: isNaN(ri) ? null : ri, date: jour }) });
@@ -232,7 +233,7 @@ async function _chargerNiveauxProgression() {
     const calib = etalons.map((nom, i) => {
       if (nvDeleste(nom)) return ''; // le rang vient des séries faites, pas d'une calibration
       const e = res.exos.find(x => x.nom === nom);
-      const etat = e && e.etalon ? `<b style="color:${nvCouleur(e.niv)};">${nvRangComplet(e.niv)}</b> <span style="color:#6b7390;">· ${Math.round(NV_ETALONS[nom].calibOnly ? e.calE1rm : e.best)} kg estimés${e.calibre ? ' · calibré' : ''}</span>` : '<span style="color:#e8a33d;">non calibré</span>';
+      const etat = e && e.etalon ? `<b style="color:${nvCouleur(e.niv)};">${nvRangComplet(e.niv)}</b> <span style="color:#6b7390;">· ${Math.round(NV_ETALONS[nom].calibOnly ? e.calE1rm : e.bestRang)} kg estimés${e.calibre ? ' · calibré' : ''}</span>` : '<span style="color:#e8a33d;">non calibré</span>';
       const pdc = NV_ETALONS[nom].pdc;
       return `<div style="padding:9px 0;border-top:1px solid #1e2235;"><div style="display:flex;align-items:center;gap:8px;font-size:12.5px;"><div style="flex:1;"><div>${_nvEsc(NV_ETALONS[nom].label || nom)}</div>${NV_ETALONS[nom].calibOnly ? '<div style="font-size:10.5px;color:#e8a33d;">⚠️ Uniquement à la barre libre, pas à la machine</div>' : ''}<div style="font-size:11.5px;margin-top:2px;">${etat}</div></div><button onclick="nvCalibOuvrir(${i})" style="background:#1e2a4a;color:#8ec5ff;border:1px solid #2c3a58;border-radius:8px;padding:6px 11px;font-size:12px;">Calibrer</button></div>
         <div id="nvCal${i}" style="display:none;margin-top:8px;"><div style="display:flex;gap:6px;"><input id="nvCalC${i}" type="number" inputmode="decimal" placeholder="${pdc ? 'Lest kg (0 = PdC)' : 'Charge kg'}" style="flex:1;min-width:0;font-size:16px;padding:8px;background:#0e1220;color:#fff;border:1px solid #2c3a58;border-radius:8px;"><input id="nvCalR${i}" type="number" inputmode="numeric" placeholder="Reps" style="width:70px;font-size:16px;padding:8px;background:#0e1220;color:#fff;border:1px solid #2c3a58;border-radius:8px;"><input id="nvCalI${i}" type="number" inputmode="numeric" placeholder="RIR" style="width:62px;font-size:16px;padding:8px;background:#0e1220;color:#fff;border:1px solid #2c3a58;border-radius:8px;"></div>

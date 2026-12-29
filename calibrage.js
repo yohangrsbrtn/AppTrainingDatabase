@@ -2,11 +2,13 @@
 // (niveaux.js : NV_ETALONS). Encart sur l'accueil tant qu'il en reste. Enregistre dans client_calibrations.
 const CAL_COMPTES = ['yohanp', 'perrineayot'];
 // Exercices proposés, dans l'ordre. Le nom doit exister dans NV_ETALONS. pdc : on ne demande que le nombre de reps.
+// lest : au poids du corps ou avec un disque, kilos facultatifs (vide = 0).
 const CAL_EXOS = [
   { nom: 'Développé couché barre', aide: 'Donne le rang des pecs, épaules et triceps' },
   { nom: 'Squat', aide: 'Donne le rang des quadriceps et fessiers' },
   { nom: 'Soulevé de terre', aide: 'Donne le rang des ischios et fessiers' },
   { nom: 'Tractions', aide: 'Au poids du corps, sans lest. Donne le rang du dos, des trapèzes et des biceps. Mets 0 si tu n\'en fais pas encore.', pdc: true },
+  { nom: 'Crunch au sol', aide: 'Avec un disque sur la poitrine si tu peux, sinon laisse les kilos vides. Donne le rang des abdos', lest: true },
 ];
 
 let _calD = null, _calListe = [], _calSaisie = {};
@@ -89,7 +91,7 @@ function _calLigneHtml(x, i) {
   return `<div class="card" id="cal${i}" style="margin-bottom:10px;">
       <div style="display:flex;align-items:center;gap:10px;"><div class="sp-n" style="flex:1;min-width:0;text-transform:none;">${esc(x.nom)}</div>${_calNiveau(x)}</div>
       <div class="sp-d" style="margin-top:3px;">${esc(_calLest(x) + (x.connu ? 'Rang calculé avec tes séances. ' : '') + x.aide)}</div>
-      <div class="set-cote" style="gap:8px;padding:0 5px;margin:10px 0 2px;">${x.pdc ? '' : '<b>Kg</b>'}<b>Reps</b><span style="width:44px;flex-shrink:0;"></span></div>
+      <div class="set-cote" style="gap:8px;padding:0 5px;margin:10px 0 2px;">${x.pdc ? '' : x.lest ? '<b>Kg (facultatif)</b>' : '<b>Kg</b>'}<b>Reps</b><span style="width:44px;flex-shrink:0;"></span></div>
       <div class="set-row${x.cal && !_calSaisie[i] ? ' valide' : ''}" style="margin-bottom:0;">${x.pdc ? '' : champ('c', 'decimal', 'Kilos')}${champ('r', 'numeric', 'Reps')}<button class="set-ok" aria-label="Enregistrer" onclick="calEnregistrer(${i})">✓</button></div>
     </div>`;
 }
@@ -105,8 +107,9 @@ async function calEnregistrer(i) {
   if (!v || _calEnCours[i]) return; // rien de changé, ou envoi déjà parti
   if (typeof nvHaptic === 'function') nvHaptic('tick');
   const nb = t => { const s = String(t == null ? '' : t).trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
-  const c = x.pdc ? 0 : nb(v.c), r = nb(v.r);
-  if (!x.pdc && !(c > 0 && c <= 1000)) return _pcToastNv('Indique les kilos.');
+  const c = x.pdc || (x.lest && String(v.c == null ? '' : v.c).trim() === '') ? 0 : nb(v.c), r = nb(v.r);
+  if (!x.pdc && !(c > 0 || (x.lest && c === 0))) return _pcToastNv(x.lest ? 'Indique les kilos du disque, ou laisse vide.' : 'Indique les kilos.');
+  if (!nvPossible('charge', c)) return _pcToastNv(nvRefus('charge'), true);
   if (!(Number.isInteger(r) && r >= (x.pdc ? 0 : 1) && r <= 100)) return _pcToastNv(x.pdc ? 'Indique le nombre de tractions.' : 'Indique le nombre de reps (1 à 100).');
   const client = getClient(), D = _calD, n = new Date();
   const jour = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
@@ -123,7 +126,7 @@ async function calEnregistrer(i) {
   if (_calD !== D) return;
   const d = D.d, calc = () => nvCalculer(d, 0, d.poids, d.sexe || 'H').zones, avant = calc();
   d.calibrations = (d.calibrations || []).concat([ligne]); x.cal = ligne; x.connu = false;
-  if (nb(v.r) === r && (x.pdc || nb(v.c) === c)) delete _calSaisie[i]; // retouché pendant l'envoi : reste à revalider
+  if (nb(v.r) === r && (x.pdc || x.lest || nb(v.c) === c)) delete _calSaisie[i]; // retouché pendant l'envoi : reste à revalider
   try { localStorage.setItem(_calCle(), _calReste()); } catch (e) {}
   if (S.page !== 'calibrage') return;
   const el = document.getElementById('cal' + i); if (el) el.outerHTML = _calLigneHtml(x, i); // la carte reste à sa place, en vert

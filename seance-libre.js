@@ -245,6 +245,7 @@ function slChamp(i, j, f, v, el) {
   const d = _slDraft(); if (!d) return;
   const n = parseFloat(String(v).replace(',', '.'));
   const s = d.exos[i].series[j];
+  if (!nvPossible(f, v, d.exos[i].nom)) { if (el) el.value = s[f] == null ? '' : s[f]; showToast(nvRefus(f, d.exos[i].nom), '#f0a500'); return; }
   s[f] = isNaN(n) ? null : n; _slSave(d);
   // Valeur tapée : elle passe en blanc (sans re-render, pour garder le focus)
   if (s.pre && s.pre[f]) { delete s.pre[f]; _slSave(d); if (el) el.classList.remove('pre'); }
@@ -265,7 +266,7 @@ function slDeplacerExo(i, sens) {
 function slSupprimerExo(i) { if (!confirm('Retirer cet exercice ?')) return; const d = _slDraft(); d.exos.splice(i, 1); _slSave(d); setPage('seance-libre'); }
 function slValiderSerie(i, j) {
   const d = _slDraft(), s = d.exos[i].series[j];
-  if (!s.ok && (!(s.charge > 0 || (nvDeleste(d.exos[i].nom) && parseFloat(s.charge) === 0)) || !(s.reps > 0))) { showToast('Renseigne les reps et les kg avant de valider.', '#f0a500'); return; }
+  if (!s.ok && (!(parseFloat(s.charge) >= 0) || !(s.reps > 0))) { showToast(nvLeste(d.exos[i].nom) ? 'Renseigne les reps et le lest (0 si tu n\'en as pas).' : 'Renseigne les reps et les kg avant de valider (0 au poids du corps).', '#f0a500'); return; }
   if (s.ok && !_slEditId) rpArreter('l' + s.t);
   s.ok = !s.ok; if (s.ok) d.fin = s.t = Date.now(); // heure de la dernière série validée = vraie fin si « Terminer » est oublié
   _slSave(d); if (s.ok && !_slEditId) rpDemarrer('l' + s.t);
@@ -972,9 +973,9 @@ const COTE_COMPTES = ['yohanp'];
 const COTE_EXOS = ['Développé couché machine', 'Développé incliné machine', 'Développé décliné machine', 'Développé machine assis',
   'Développé militaire machine', 'Lateral row', 'Lateral low row'];
 function _coteLigne(nom, avecOk) {
-  const moins = nvDeleste(nom);
-  if (!moins && (!COTE_COMPTES.includes(getClient()) || !COTE_EXOS.some(n => _slNorm(n) === _slNorm(nom)))) return '';
-  return `<div class="set-cote"><span class="set-num"></span><i></i><b>${moins ? 'kg délestés' : 'kg par côté'}</b><i></i>${avecOk ? '<span class="set-cote-ok"></span>' : ''}</div>`;
+  const moins = nvDeleste(nom), leste = nvLeste(nom) && _slAccesAutorise();
+  if (!moins && !leste && (!COTE_COMPTES.includes(getClient()) || !COTE_EXOS.some(n => _slNorm(n) === _slNorm(nom)))) return '';
+  return `<div class="set-cote"><span class="set-num"></span><i></i><b>${moins ? 'kg délestés' : leste ? 'lest, 0 si rien' : 'kg par côté'}</b><i></i>${avecOk ? '<span class="set-cote-ok"></span>' : ''}</div>`;
 }
 // Filtre « Dernière fois » : par salle seulement pour une machine, et seulement à partir de 2 salles
 function _salOpts(opts, ex, salle) {
