@@ -94,20 +94,33 @@ async function nvChargerClient(clientId) {
     get(`client_calibrations?client_id=eq.${encodeURIComponent(clientId)}&order=date.asc,id.asc&select=*`),
     salles ? get(`client_salles?client_id=eq.${encodeURIComponent(clientId)}&order=ordre.asc,id.asc&select=id,principale`) : [],
   ]);
-  const idsParExo = [];
-  progs.forEach(p => (p.client_programme_blocs || []).forEach(b => (b.client_programme_seances || []).forEach(s => (s.client_programme_exercices || []).forEach(e => idsParExo.push(e.id)))));
+  const idsParExo = [], seanceDe = {};
+  progs.forEach(p => (p.client_programme_blocs || []).forEach(b => (b.client_programme_seances || []).forEach(s => (s.client_programme_exercices || []).forEach(e => { idsParExo.push(e.id); seanceDe[e.id] = s; }))));
   const logsParExo = {};
-  for (let i = 0; i < idsParExo.length; i += 150) {
-    const ids = idsParExo.slice(i, i + 150).join(',');
-    for (let off = 0; ; off += 1000) {
-      const req = plus => `client_programme_logs?client_programme_exercice_id=in.(${ids})&reps=not.is.null&select=client_programme_exercice_id,semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
-      const rows = salles ? await getOu(req(',valide,salle_id,unilateral'), null) || await getOu(req(',valide,salle_id'), null) || await getOu(req(',valide'), req(''))
-        : NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
-      // valide === false : série remplie mais pas validée par le client → ne compte pas
-      rows.forEach(l => { if (l.valide === false) return; (logsParExo[l.client_programme_exercice_id] = logsParExo[l.client_programme_exercice_id] || []).push(l); });
-      if (rows.length < 1000) break;
+  // Séries des exercices prévus et des exercices alternatifs (cle : colonne qui les rattache, rang : où les ranger)
+  const lireSeries = async (table, cle, ids, rang) => {
+    for (let i = 0; i < ids.length; i += 150) {
+      const lot = ids.slice(i, i + 150).join(',');
+      for (let off = 0; ; off += 1000) {
+        const req = plus => `${table}?${cle}=in.(${lot})&reps=not.is.null&select=${cle},semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
+        const rows = salles ? await getOu(req(',valide,salle_id,unilateral'), null) || await getOu(req(',valide,salle_id'), null) || await getOu(req(',valide'), req(''))
+          : NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
+        // valide === false : série remplie mais pas validée par le client → ne compte pas
+        rows.forEach(l => { if (l.valide === false) return; const k = rang(l[cle]); (logsParExo[k] = logsParExo[k] || []).push(l); });
+        if (rows.length < 1000) break;
+      }
     }
+  };
+  await lireSeries('client_programme_logs', 'client_programme_exercice_id', idsParExo, id => id);
+  // Exercices alternatifs : ajoutés à leur séance comme des exercices à part ('q' + id), ils comptent sous leur propre nom
+  const alternatifs = [];
+  for (let i = 0; i < idsParExo.length; i += 150) {
+    (await get(`client_programme_exercices_equivalents?programme_exercice_id=in.(${idsParExo.slice(i, i + 150).join(',')})&select=id,programme_exercice_id,exercice_id,nom`)).forEach(q => {
+      alternatifs.push(q.id);
+      seanceDe[q.programme_exercice_id].client_programme_exercices.push({ id: 'q' + q.id, exercice_id: q.exercice_id, nom: q.nom });
+    });
   }
+  await lireSeries('client_programme_logs_equivalents', 'equivalent_id', alternatifs, id => 'q' + id);
   const princ = (sallesCli || []).find(x => x.principale) || (sallesCli || [])[0];
   return { exercices, progs, logsParExo, libres, calibrations, poids: mens[0] ? mens[0].poids : null, sexe: (profil[0] && profil[0].sexe) || null,
     sallePrincipale: princ ? princ.id : null, nbSalles: (sallesCli || []).length };

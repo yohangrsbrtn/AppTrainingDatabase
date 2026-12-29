@@ -489,6 +489,7 @@ async function pcCreerEquivalent(exerciceLibId, nomLib) {
     document.getElementById('pcEquivOverlay')?.remove();
     setPage('programme-client');
     await _pcPropagerEquivalentAutresBlocs(cibleId, nom, exerciceLibId || null);
+    _pcNvOublier();
   } catch(e) { showToast('Erreur : ' + e.message, '#c0392b'); }
 }
 
@@ -536,6 +537,7 @@ async function pcSupprimerEquivalent(programmeExerciceId, equivalentId) {
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/client_programme_exercices_equivalents?id=eq.${equivalentId}`, { method: 'DELETE', headers: supaHeaders({ Prefer: 'return=minimal' }) });
     delete _pcEquivalents[programmeExerciceId];
+    _pcNvOublier();
     Object.keys(_pcEquivLogs).forEach(k => { if (k.startsWith(equivalentId + '|')) delete _pcEquivLogs[k]; });
     setPage('programme-client');
   } catch(e) { showToast('Erreur : ' + e.message, '#c0392b'); }
@@ -1956,7 +1958,7 @@ function pcUni(id, equiv) {
   if (deja.length) {
     _pcOfflineUpsert({ kind: 'hist_uni', id, semaine: sem, serie: 0, field: equiv ? 'e' : 'g', value: v });
     _pcHistUni(id, sem, equiv).then(() => { if (typeof _hxInvalider === 'function') _hxInvalider(); if (S.page === 'programme-client' && _pcSubPage === 'seance' && !document.querySelector('.set-input:focus')) _pcUniRendre(); });
-    if (_pcNvData) { if (!equiv) (_pcNvData.logsParExo[id] || []).forEach(l => { if (l.semaine === sem) l.unilateral = v ? true : null; }); }
+    if (_pcNvData) { (_pcNvData.logsParExo[equiv ? 'q' + id : id] || []).forEach(l => { if (l.semaine === sem) l.unilateral = v ? true : null; }); }
     else _pcNvPromise = null;
     if (typeof _nvCache !== 'undefined') _nvCache = null;
     if (nb) showToast((nb > 1 ? 'Tes ' + nb + ' séries déjà notées passent' : 'Ta série déjà notée passe') + (v ? ' en unilatéral.' : ' en bilatéral.'), '#378ADD');
@@ -2018,7 +2020,7 @@ async function pcChangerSalle() {
   if (deja.length) {
     _pcOfflineUpsert({ kind: 'hist_salle', id: seanceId, semaine: sem, serie: 0, field: 'salle_id', value: id });
     _pcHistSalle(seanceId, sem).then(() => { if (typeof _hxInvalider === 'function') _hxInvalider(); if (S.page === 'programme-client' && _pcSubPage === 'seance' && !document.querySelector('.set-input:focus')) setPage('programme-client'); });
-    if (_pcNvData) deja.forEach(x => { if (!x.equiv) (_pcNvData.logsParExo[x.id] || []).forEach(l => { if (l.semaine === sem) l.salle_id = id; }); });
+    if (_pcNvData) deja.forEach(x => (_pcNvData.logsParExo[x.equiv ? 'q' + x.id : x.id] || []).forEach(l => { if (l.semaine === sem) l.salle_id = id; }));
     else _pcNvPromise = null;
     if (typeof _nvCache !== 'undefined') _nvCache = null;
   }
@@ -2120,6 +2122,7 @@ function _pcNvCharger() {
   if (!_pcNvPromise && typeof nvChargerClient === 'function') _pcNvPromise = nvChargerClient(S.client).then(d => (_pcNvData = d)).catch(() => { _pcNvPromise = null; return null; });
   return _pcNvPromise;
 }
+function _pcNvOublier() { _pcNvData = null; _pcNvPromise = null; if (typeof _nvCache !== 'undefined') _nvCache = null; }
 // Remplace (ou ajoute) la série dans les données en mémoire, ou la retire si log == null.
 function _pcNvPoser(exId, sem, serie, log) {
   const l = (_pcNvData.logsParExo[exId] = (_pcNvData.logsParExo[exId] || []).filter(x => !(x.semaine === sem && x.numero_serie === serie)));
@@ -2155,13 +2158,13 @@ async function pcValiderSerie(exId, s) {
   if (typeof nvHaptic === 'function') nvHaptic('tick'); // dans le geste du doigt : seul moment où iOS accepte le retour haptique à coup sûr
   exId = String(exId);
   const equiv = exId[0] === 'e', id = parseInt(equiv ? exId.slice(1) : exId);
-  const sem = _pcSemaine, key = exId + '|' + sem + '|' + s;
+  const sem = _pcSemaine, key = exId + '|' + sem + '|' + s, nvId = equiv ? 'q' + id : id; // nvId : la série dans les données des niveaux
   const set = _pcValidSet(), row = document.getElementById(`pcrow-${exId}-${sem}-${s}`);
   const sauver = (field, v) => equiv ? pcSauverLogEquivalent(id, s, field, v, sem) : pcSauverLog(id, s, field, v, sem);
   const local = on => { if (on) set[key] = 1; else delete set[key]; try { localStorage.setItem(_PC_VALID_KEY(), JSON.stringify(set)); } catch (e) {} if (row) row.classList.toggle('valide', on); };
   if (_pcSerieValidee(exId, sem, s)) {
     local(false); rpArreter(key);
-    if (_pcValideActif()) { sauver('valide', false); if (!equiv && _pcNvData) _pcNvPoser(id, sem, s, null); }
+    if (_pcValideActif()) { sauver('valide', false); if (_pcNvData) _pcNvPoser(nvId, sem, s, null); }
     return;
   }
   let log = _pcLogDe(exId, sem, s) || {};
@@ -2184,11 +2187,11 @@ async function pcValiderSerie(exId, s) {
   if (_pcValideActif()) sauver('valide', true);
   const info = _pcAnimExos() ? _pcInfoSerie(exId, sem) : null;
   if (info) nvAnimCoche(row && row.querySelector('.set-ok'), info.faites >= info.nb);
-  if (info ? equiv : equiv || !(parseFloat(log.charge) > 0)) { if (info) return; _pcToastNv('✓ Série validée'); return; } // les équivalents n'alimentent pas les niveaux
+  if (!info && !(parseFloat(log.charge) > 0)) { _pcToastNv('✓ Série validée'); return; }
   const d = await _pcNvCharger(); if (!d) return;
   const calc = () => nvCalculer(d, null, d.poids, d.sexe);
-  _pcNvPoser(id, sem, s, null); const avant = calc();
-  _pcNvPoser(id, sem, s, log); const apres = calc();
+  _pcNvPoser(nvId, sem, s, null); const avant = calc();
+  _pcNvPoser(nvId, sem, s, log); const apres = calc();
   _pcNvAnnoncer(avant, apres, info && Object.assign(info, { sets: [log] }));
 }
 let _pcSansKg = null;
@@ -2224,8 +2227,8 @@ async function _pcConfirmerFin() {
   // aux anciennes séries (valide null) : elles datent d'avant la validation.
   if (_pcValideActif() && b.faites) b.restantes.filter(r => r.log.valide == null).forEach(r => {
     const equiv = r.id[0] === 'e', id = parseInt(equiv ? r.id.slice(1) : r.id);
-    if (equiv) pcSauverLogEquivalent(id, r.s, 'valide', false, b.sem);
-    else { pcSauverLog(id, r.s, 'valide', false, b.sem); if (_pcNvData) _pcNvPoser(id, b.sem, r.s, null); }
+    (equiv ? pcSauverLogEquivalent : pcSauverLog)(id, r.s, 'valide', false, b.sem);
+    if (_pcNvData) _pcNvPoser(equiv ? 'q' + id : id, b.sem, r.s, null);
   });
   return true;
 }
@@ -2286,7 +2289,7 @@ function _pcInfoSerie(exId, sem) {
   if (!ex) return null;
   const eq = _pcEquivalents[ex.id], nb = parseInt(ex.series) || 3; let faites = 0;
   for (let s = 1; s <= nb; s++) if (_pcSerieValidee(ex.id, sem, s) || (eq && _pcSerieValidee('e' + eq.id, sem, s))) faites++;
-  return { nom: equiv ? eq.nom : ex.nom, exId: ex.exercice_id, faites, nb, sansNiveau: equiv };
+  return { nom: equiv ? eq.nom : ex.nom, exId: equiv ? eq.exercice_id : ex.exercice_id, faites, nb };
 }
 // Bilan de la séance ouverte : niveaux de chaque exercice sans, puis avec les séries de cette semaine. null si rien à montrer.
 async function _pcRecapSeance() {
@@ -2296,11 +2299,11 @@ async function _pcRecapSeance() {
   (seance.client_programme_exercices || []).forEach(ex => {
     const nb = parseInt(ex.series) || 3, eq = _pcEquivalents[ex.id], prevu = [], autre = [];
     for (let s = 1; s <= nb; s++) { const a = _pcLogs[ex.id + '|' + sem + '|' + s], b = eq && _pcEquivLogs[eq.id + '|' + sem + '|' + s]; if (compte(a)) prevu.push(a); if (compte(b)) autre.push(b); }
-    logs[ex.id] = prevu;
-    [[prevu, ex.nom, false], [autre, eq && eq.nom, true]].forEach(([sets, nom, sansNiveau]) => {
+    logs[ex.id] = prevu; if (eq) logs['q' + eq.id] = autre;
+    [[prevu, ex.nom, ex.exercice_id], [autre, eq && eq.nom, eq && eq.exercice_id]].forEach(([sets, nom, exId]) => {
       if (!sets.length) return;
       series += sets.length; volume += sets.reduce((n, l) => n + nvKgSouleves(nom, l.charge) * parseFloat(l.reps), 0);
-      liste.push({ nom, exId: ex.exercice_id, faites: sets.length, nb: prevu.length && autre.length ? 0 : nb, sets, sansNiveau });
+      liste.push({ nom, exId, faites: sets.length, nb: prevu.length && autre.length ? 0 : nb, sets });
     });
   });
   if (!liste.length) return null;
