@@ -70,6 +70,32 @@ async function _supaResyncSemaineLabel(row, jourBilanNom) {
   } catch(e) {}
 }
 
+// Bilan de la liste dont la semaine contient refDate (null si aucun).
+function _supaBilanDeSemaine(rows, jourBilanNom, refDate) {
+  const debut = _bilanWeekBounds(jourBilanNom, refDate).debut.getTime();
+  return rows.find(b => _bilanWeekBounds(jourBilanNom, new Date(b.created_at)).debut.getTime() === debut) || null;
+}
+
+// Bilan où noter la journée d'AUJOURD'HUI (carte « Journée en cours », séances, poids du jour).
+// Différent du bilan à remplir/envoyer le jour du bilan : ce jour-là ouvre déjà la semaine
+// suivante, alors que l'ancien bilan reste ouvert jusqu'au soir. Écrire dans l'ancien affichait
+// et écrasait le même jour de la semaine d'avant (bug vécu, 2026-12-27).
+async function _supaBilanDuJour(clientId) {
+  const courant = await _supaGetOrCreateBilanCourant(clientId);
+  const { row, jourBilanNom } = courant;
+  const ref = new Date(Date.now() - 2 * 3600 * 1000); // même décalage que _jourIdxAujourdhui
+  if (_supaBilanDeSemaine([row], jourBilanNom, ref)) return courant;
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(clientId)}&archive=eq.false&order=created_at.desc&limit=5`,
+    { headers: supaHeaders() }
+  );
+  if (!res.ok) throw new Error('Lecture des bilans impossible'); // surtout ne pas créer un doublon
+  const duJour = _supaBilanDeSemaine(await res.json(), jourBilanNom, ref);
+  if (duJour) return { row: duJour, jourBilanNom };
+  if (new Date(row.created_at) > ref) return courant;
+  return { row: await _supaCreerNouveauBilan(clientId, jourBilanNom, ref), jourBilanNom };
+}
+
 async function _supaGetOrCreateBilanCourant(clientId) {
   const profilRes = await fetch(
     `${SUPABASE_URL}/rest/v1/client_profils?client_id=eq.${encodeURIComponent(clientId)}&select=jour_bilan`,
@@ -81,10 +107,23 @@ async function _supaGetOrCreateBilanCourant(clientId) {
   // Dernier bilan non archivé (envoyé ou pas). archive=eq.false : un doublon supprimé par le
   // coach ne doit jamais être repris comme "bilan en cours" (bug distinct, déjà corrigé).
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(clientId)}&archive=eq.false&order=created_at.desc&limit=1`,
+    `${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${encodeURIComponent(clientId)}&archive=eq.false&order=created_at.desc&limit=3`,
     { headers: supaHeaders() }
   );
   const arr = res.ok ? await res.json() : [];
+  // Le jour du bilan, la nouvelle semaine peut déjà avoir son bilan (créé par la saisie du jour,
+  // cf. _supaBilanDuJour) : tant que celui de la semaine écoulée n'est pas envoyé, c'est encore
+  // lui qu'on remplit et qu'on envoie. Dès l'envoi (ou le lendemain), on passe au nouveau.
+  const semaineAuj = _bilanWeekBounds(jourBilanNom, new Date());
+  if (arr.length > 1 && semaineAuj.debut.toDateString() === new Date().toDateString()) {
+    const veille = new Date(semaineAuj.debut); veille.setHours(-12);
+    const ecoule = _supaBilanDeSemaine(arr, jourBilanNom, veille);
+    if (ecoule && !ecoule.envoye_coach) {
+      await _supaResyncSemaineLabel(ecoule, jourBilanNom);
+      await _supaReconcilierNbRepas(ecoule, clientId);
+      return { row: ecoule, jourBilanNom };
+    }
+  }
   if (arr.length > 0) {
     // Le dernier bilan couvre-t-il RÉELLEMENT la semaine qui contient aujourd'hui (comparaison
     // des bornes de semaine — pas juste la deadline d'envoi) ? jour_bilan démarre sa PROPRE
@@ -150,9 +189,9 @@ async function _supaGetOrCreateBilanCourant(clientId) {
 }
 
 // Malgré son nom (conservé pour ne pas casser les appelants), peut désormais renvoyer un
-// bilan déjà ENVOYÉ si sa semaine n'est pas terminée — voir _supaGetOrCreateBilanCourant.
+// bilan déjà ENVOYÉ si sa semaine n'est pas terminée — voir _supaBilanDuJour.
 async function _supaBilanNonEnvoye(clientId) {
-  const { row } = await _supaGetOrCreateBilanCourant(clientId);
+  const { row } = await _supaBilanDuJour(clientId);
   return { id: row.id, jours: row.jours || [] };
 }
 
@@ -181,7 +220,7 @@ async function _supaLoadBilan() {
     // Compté ici pour afficher un bandeau d'alerte impossible à manquer sur la page courante.
     try {
       const attenteRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${clientId}&envoye_coach=eq.false&archive=eq.false&id=neq.${row.id}&select=id`,
+        `${SUPABASE_URL}/rest/v1/bilans?client_id=eq.${clientId}&envoye_coach=eq.false&archive=eq.false&id=neq.${row.id}&created_at=lt.${encodeURIComponent(row.created_at)}&select=id`,
         { headers: supaHeaders() }
       );
       const attenteArr = attenteRes.ok ? await attenteRes.json() : [];
@@ -210,6 +249,11 @@ async function _supaLoadBilanPrecedent() {
   } catch(e) { setPage('bilan'); }
 }
 
+// Bilan pas encore envoyé d'une semaine en cours : ni de l'historique, ni « en attente ».
+function _supaSemaineOuverte(row) {
+  return !row.envoye_coach && _bilanWeekBounds(_bilanJourBilanNom, new Date(row.created_at)).fin >= new Date();
+}
+
 async function _supaLoadHistorique() {
   setPage('bilan-loading');
   try {
@@ -227,7 +271,7 @@ async function _supaLoadHistorique() {
       { headers: supaHeaders() }
     );
     const rows = res.ok ? await res.json() : [];
-    S.data.historiqueBilans = rows.filter(row => row.id !== _bilanId).map(row => ({
+    S.data.historiqueBilans = rows.filter(row => row.id !== _bilanId && !_supaSemaineOuverte(row)).map(row => ({
       id:           row.id,
       semaine:      row.semaine_label,
       date:         row.date_validation || row.created_at,
@@ -464,10 +508,12 @@ async function sauverJourBilanSupa(jourIdx, field, value) {
 async function reporterMesureDansBilan(clientId, dateISO, field, value) {
   if (!dateISO || value === null || value === undefined || value === '' || isNaN(value)) return;
   try {
-    const { row, jourBilanNom } = await _supaGetOrCreateBilanCourant(clientId);
-    const { debut, fin } = _bilanWeekBounds(jourBilanNom, new Date(row.created_at));
+    let { row, jourBilanNom } = await _supaGetOrCreateBilanCourant(clientId);
     const d = new Date(dateISO + 'T12:00:00'); // midi : évite tout souci de bord de journée sur les bornes debut/fin
-    if (d < debut || d > fin) return;
+    if (!_supaBilanDeSemaine([row], jourBilanNom, d)) {
+      ({ row } = await _supaBilanDuJour(clientId)); // jour du bilan : la mesure du jour va dans la nouvelle semaine
+      if (!_supaBilanDeSemaine([row], jourBilanNom, d)) return;
+    }
     const jourIdx = (d.getDay() + 6) % 7; // Lundi=0...Dimanche=6, même convention que _bilanWeekBounds
     const res = await fetch(`${SUPABASE_URL}/rest/v1/bilans?id=eq.${row.id}&select=jours`, { headers: supaHeaders() });
     const arr = res.ok ? await res.json() : [];
@@ -614,7 +660,7 @@ async function chargerBilansEnAttente() {
       { headers: supaHeaders() }
     );
     const arr = res.ok ? await res.json() : [];
-    S.data.bilansEnAttente = arr.filter(b => b.id !== _bilanId).map(row => ({ id: row.id, semaine: row.semaine_label, date: row.created_at }));
+    S.data.bilansEnAttente = arr.filter(b => b.id !== _bilanId && !_supaSemaineOuverte(b)).map(row => ({ id: row.id, semaine: row.semaine_label, date: row.created_at }));
     _bilanMode = 'attente-list';
     setPage('bilan');
   } catch(e) { setPage('bilan'); }
