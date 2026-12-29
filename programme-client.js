@@ -1314,12 +1314,14 @@ async function _pcEnvoyerLogAvecRetry(exerciceId, semaine, serie, field, key, at
       // Enregistrement existant : PATCH sur un seul champ, aucun risque d'écraser les autres
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/client_programme_logs?id=eq.${log.id}`,
-        { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ [field]: log[field] }) }
+        // suggere: false = touchée par le client, ce n'est plus une charge écrite par « Calculer les charges »
+        { method: 'PATCH', headers: supaHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify(['charge', 'reps', 'rir', 'valide'].includes(field) ? { [field]: log[field], suggere: false } : { [field]: log[field] }) }
       );
       if (!res.ok) throw new Error('save_failed_' + res.status);
     } else {
       // Nouveau : POST avec tous les champs non-null accumulés jusqu'ici
       const body = { client_programme_exercice_id: exerciceId, semaine, numero_serie: serie };
+      if (log.charge != null || log.reps != null || log.rir != null) body.suggere = false;
       if (log.charge      != null) body.charge      = log.charge;
       if (log.reps        != null) body.reps        = log.reps;
       if (log.rir         != null) body.rir         = log.rir;

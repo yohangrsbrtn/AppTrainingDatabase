@@ -102,11 +102,11 @@ async function nvChargerClient(clientId) {
     for (let i = 0; i < ids.length; i += 150) {
       const lot = ids.slice(i, i + 150).join(',');
       for (let off = 0; ; off += 1000) {
-        const req = plus => `${table}?${cle}=in.(${lot})&reps=not.is.null&select=${cle},semaine,numero_serie,charge,reps,rir,updated_at${plus}&order=id.asc&limit=1000&offset=${off}`;
+        const req = plus => `${table}?${cle}=in.(${lot})&reps=not.is.null&select=${cle},semaine,numero_serie,charge,reps,rir,updated_at${table === 'client_programme_logs' ? ',suggere' : ''}${plus}&order=id.asc&limit=1000&offset=${off}`;
         const rows = salles ? await getOu(req(',valide,salle_id,unilateral'), null) || await getOu(req(',valide,salle_id'), null) || await getOu(req(',valide'), req(''))
           : NV_SERIES_VALIDEES_COMPTES.includes(clientId) ? await getOu(req(',valide'), req('')) : await get(req(''));
-        // valide === false : série remplie mais pas validée par le client → ne compte pas
-        rows.forEach(l => { if (l.valide === false) return; const k = rang(l[cle]); (logsParExo[k] = logsParExo[k] || []).push(l); });
+        // valide === false : série remplie mais pas validée par le client ; suggere : charge calculée par le coach, pas faite → ne comptent pas
+        rows.forEach(l => { if (l.valide === false || l.suggere) return; const k = rang(l[cle]); (logsParExo[k] = logsParExo[k] || []).push(l); });
         if (rows.length < 1000) break;
       }
     }

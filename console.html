@@ -517,7 +517,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="api.js?v=26"></script>
 <script src="auth-jwt.js?v=2"></script>
-<script src="niveaux.js?v=38"></script>
+<script src="niveaux.js?v=39"></script>
 <script src="collection.js?v=2"></script>
 <script src="console-historique.js?v=2"></script>
 <script>
@@ -10923,7 +10923,7 @@ async function cpCalculerCharges(bi){
     if (failureOld >= 37 || failureNew >= 37) { ignores++; return; } // formule invalide au-delà
     const oneRM = log.charge * 36 / (37 - failureOld);
     const chargeSuggeree = Math.round(oneRM * (37 - failureNew) / 36 * 2) / 2; // arrondi 0.5
-    payload.push({ client_programme_exercice_id: ex.id, semaine: 1, numero_serie: 1, charge: chargeSuggeree, reps: targetReps, rir: Math.round(targetRir) });
+    payload.push({ client_programme_exercice_id: ex.id, semaine: 1, numero_serie: 1, charge: chargeSuggeree, reps: targetReps, rir: Math.round(targetRir), suggere: true }); // suggere : pas encore faite, ne compte pas dans les rangs
   }));
 
   if (!payload.length) {
