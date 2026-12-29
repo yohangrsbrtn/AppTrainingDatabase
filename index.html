@@ -592,7 +592,7 @@ html[data-theme="light"] body:has(.sp-home) { background:#fafaff; }
 .sp-home .sp-br-n span { font-size:14px !important; color:var(--m) !important; }
 .sp-home .sp-br svg polyline { stroke-width:2.5; }
 .sp-home .sp-br-b { font-size:17px !important; font-weight:800 !important; color:var(--t) !important; }
-.nv-pastille { position:absolute; left:50%; bottom:-7px; transform:translateX(-50%); min-width:26px; padding:1px 7px; box-sizing:border-box; border-radius:99px; border:1.5px solid; text-align:center; font-weight:800; line-height:1.3; color:#fff; }
+.nv-pastille { position:absolute; left:50%; bottom:-.5em; transform:translateX(-50%); min-width:1.9em; padding:0 .4em; box-sizing:border-box; border-radius:99px; border:1px solid; text-align:center; font-weight:800; line-height:1.25; color:#fff; }
 .nv-p-debutant { background:#59617a; border-color:#c9d0e0; } .nv-p-bronze { background:#7c3f12; border-color:#ffc48a; } .nv-p-argent { background:#5c6880; border-color:#fff; } .nv-p-or { background:#8f5a00; border-color:#fff0a0; }
 .nv-p-platine { background:#3a3a96; border-color:#c4c4ff; } .nv-p-diamant { background:#006a88; border-color:#8cecff; } .nv-p-legendaire { background:#5f12a8; border-color:#ffc4f4; }
 .sp-home .sp-br-x { font-size:13.5px !important; font-weight:600; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
@@ -618,9 +618,21 @@ html[data-theme="light"] .sp-home .sp-br[onclick*="calibrage"] { --c:#08636b; }
 .sp-home .sp-bar { height:12px !important; border-radius:6px !important; background:var(--l) !important; }
 .sp-home .sp-bar > div { height:12px !important; border-radius:6px !important; }
 /* Cartes de niveau : on garde le fond et la bordure aux couleurs du palier */
-.sp-home #carteHeaderHome { border-radius:20px !important; padding:16px !important; }
-.sp-home #carteHeaderHome .sp-bar { background:rgba(0,0,0,.4) !important; }
-.sp-home #carteHeaderHome button { background:rgba(255,255,255,.13) !important; border:0 !important; border-radius:12px !important; }
+/* Bandeau collé en haut (.bd) : même fond que la barre du bas, couleur du rang sur la photo et la barre */
+.bd { position:sticky; top:0; z-index:60; display:flex; align-items:center; gap:9px; margin:calc(-16px - env(safe-area-inset-top)) -16px 14px; padding:calc(env(safe-area-inset-top) + 6px) 8px 6px 14px; color:var(--t); background:var(--k); border-bottom:1px solid var(--l); }
+.bd-ph { position:relative; flex-shrink:0; border-radius:50%; padding:2.5px; background:var(--c1); }
+.bd-m { flex:1; min-width:0; }
+.bd-n { font-size:14px; line-height:1.2; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bd-b { height:9px; margin-top:4px; border-radius:5px; background:var(--l); overflow:hidden; }
+.bd-b > div { height:9px; border-radius:5px; }
+.bd-badge { width:30px; height:30px; flex-shrink:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; color:#fff; }
+.bd-r { display:flex; flex-shrink:0; }
+.bd-r button { position:relative; width:40px; height:44px; padding:0; margin:0; border:0; background:none; display:flex; align-items:center; justify-content:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.bd-r button:active { opacity:.6; }
+.bd-i { width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:17px; color:#fff; }
+.bd-nb { position:absolute; top:1px; right:-1px; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:#d64545; color:#fff; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--k); }
+.sp-home .sp-br[onclick*="loadProgression"] { --c:#a5b4ff; --ct:#4f6ef7; --ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.7l6.2-.9z'/%3E%3C/svg%3E"); }
+html[data-theme="light"] .sp-home .sp-br[onclick*="loadProgression"] { --c:#3348c4; }
 .sp-home .sp-hd-n { font-size:22px !important; font-weight:800 !important; color:#fff !important; }
 .sp-home .sp-hd-x { font-size:14px !important; font-weight:700 !important; color:#d5d9e6 !important; }
 .sp-home .sp-jr-l { font-size:13.5px !important; font-weight:600 !important; letter-spacing:0 !important; text-transform:none !important; color:var(--m) !important; }
@@ -635,7 +647,6 @@ html[data-theme="light"] .sp-home .sp-br[onclick*="calibrage"] { --c:#08636b; }
 .sp-home .sp-top-n > span:not([style*="gradient"]) { color:var(--m) !important; font-size:12px !important; }
 .sp-home .sp-top .sp-br-x { color:var(--m) !important; }
 .sp-home #top5Home .sp-top[data-th-sombre] { --m:#c6cbda; }
-.sp-home #carteHeaderHome button svg { filter:brightness(1.7); }
 /* Barre du bas */
 #app:has(> .sp) .navbar, .sp-home .navbar { background:#1f2330; border-top:0; font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif; }
 #app:has(> .sp) .nav-label, .sp-home .nav-label { font-size:10px; font-weight:700; }
@@ -674,7 +685,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=68"></script>
+<script src="programme-client.js?v=69"></script>
 <script src="seance-libre.js?v=37"></script>
 <script src="calibrage.js?v=2"></script>
 <script src="roadmap.js?v=7"></script>
@@ -1318,6 +1329,8 @@ function renderHomeSupabaseV2() {
 
     ${_homeV2MensurationsHtml(d)}
 
+    ${_carteProgressionHtml()}
+
     <div id="top5Home"></div>
 
   ${renderNavBar('home')}
@@ -1744,6 +1757,9 @@ function renderCarteHeader() {
   const nomAffichePrenom = nomSecondaire ? nomPrincipal : nomPrincipal.split(' ')[0];
   const initialesHm = ((profilData.prenom ? profilData.prenom[0] : '') + (profilData.nom ? profilData.nom[0] : '')).toUpperCase() || (S.client||'?')[0].toUpperCase();
 
+  if (typeof _pcAnimExos === 'function' && _pcAnimExos())
+    return _bandeauHtml({ simplifie, niveau, tier, tc, xpPct, titreDef, photo: profilData.photo_url, initiales: initialesHm, nom: nomAffichePrenom });
+
   return `<div id="carteHeaderHome" style="
       position:relative;
       background:linear-gradient(145deg,#131825 0%,${tc.c2}99 30%,${tc.c2}ee 50%,${tc.c2}99 70%,#131825 100%);
@@ -1780,9 +1796,54 @@ function renderCarteHeader() {
     </div>`;
 }
 
+// Bandeau d'accueil (comptes test) : reste collé en haut au défilement.
+// Niveau sur la photo ; au-dessus de la barre, le titre choisi dans la Collection (sinon le prénom).
+// Badge : celui du titre choisi, sinon la médaille du niveau.
+const _BD_ICO_TITRE = { pas: 'pas', bilan: 'calendrier', seance: 'haltere', niveau: 'etoile' };
+function _bandeauHtml(d) {
+  const { simplifie, niveau, tc, titreDef } = d;
+  const badge = titreDef
+    ? `<span class="bd-badge" data-theme-fixe role="img" aria-label="Badge ${esc(titreDef.nom)}" style="background:linear-gradient(135deg,${titreDef.c1},${titreDef.c2});">${_icoTrait(_BD_ICO_TITRE[titreDef.cat] || 'medaille', 'vertical-align:0;')}</span>`
+    : `<span class="bd-badge" data-theme-fixe role="img" aria-label="Médaille du niveau ${niveau}">${typeof getBadgeSVG === 'function' ? getBadgeSVG(d.tier, 30, 'bd') : ''}</span>`;
+  const bouton = (id, action, nom, ico, couleur, n) => `<button id="${id}" onclick="${action}" aria-label="${nom}"><span class="bd-i" data-theme-fixe style="background:${couleur};">${_icoTrait(ico, 'vertical-align:0;')}</span>${n > 0 ? `<span class="bd-nb">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
+  return `<div id="carteHeaderHome" class="bd" style="--c1:${tc.c1};">
+    <div class="bd-ph" data-theme-fixe${simplifie ? ' style="background:none;"' : ''}>${_avatarCircleHtml(d.photo, d.initiales, 40)}${simplifie ? '' : `<div class="nv-pastille nv-p-${d.tier}" style="font-size:10px;bottom:-3px;" role="img" aria-label="Niveau ${niveau}">${niveau}</div>`}</div>
+    <div class="bd-m">
+      <div class="bd-n">${esc(!simplifie && titreDef ? titreDef.nom : d.nom)}</div>
+      ${simplifie ? '' : `<div class="bd-b" data-theme-fixe><div style="width:${Math.max(0, Math.min(100, d.xpPct))}%;background:${tc.bar};"></div></div>`}
+    </div>
+    ${simplifie ? '' : badge}
+    <div class="bd-r">
+      ${bouton('btnChatHeader', "goTo('chat')", 'Messages', 'bulle', '#4f8ef7', typeof _chatNonLus !== 'undefined' ? _chatNonLus : 0)}
+      ${bouton('btnNotifsClient', 'ouvrirNotificationsClient()', 'Notifications', 'cloche', '#e0567a', _notifsClientCount)}
+      ${bouton('btnReglagesHeader', 'ouvrirSettings()', 'Paramètres', 'roue', '#6b7390', 0)}
+    </div>
+  </div>`;
+}
+
+// Carte « Ma progression » de l'accueil (comptes test), juste au-dessus du top 10.
+function _carteProgressionHtml() {
+  if (typeof _pcAnimExos !== 'function' || !_pcAnimExos()) return '';
+  if (modeSimplifieActif()) return '<div id="carteProgHome" style="display:none;"></div>';
+  const p = S.data.prog || {}, niveau = p.niveau || 1;
+  const tc = getTierColors(niveauToTier(niveau));
+  const manque = p.xpManquant != null ? p.xpManquant : 10;
+  return `<div id="carteProgHome" onclick="loadProgression()" class="sp-br" style="margin-top:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;">
+    <div class="sp-br-t" style="margin-bottom:10px;">Ma progression</div>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">
+      <div class="sp-br-b">Niveau ${niveau}</div>
+      <div class="sp-br-x">${(p.xpTotal || 0).toLocaleString('fr')} XP</div>
+    </div>
+    <div class="sp-bar" data-theme-fixe style="overflow:hidden;margin:8px 0;"><div style="width:${Math.max(0, Math.min(100, p.pct || 0))}%;background:${tc.bar};"></div></div>
+    <div class="sp-br-x">${p.niveauMaxAtteint ? 'Niveau max atteint' : `Encore ${manque.toLocaleString('fr')} XP pour le niveau ${niveau + 1}`}</div>
+  </div>`;
+}
+
 function _majCarteHeader() {
   const carte = document.getElementById('carteHeaderHome');
   if (carte) carte.outerHTML = renderCarteHeader();
+  const prog = document.getElementById('carteProgHome');
+  if (prog) prog.outerHTML = _carteProgressionHtml();
 }
 
 // ── Notifications reçues du coach (historique, indépendant du push) ────
@@ -2571,7 +2632,7 @@ function _avatarAvecBadge(photoUrl, initiales, tier, size, badgeSize, idPrefix, 
   return `<div style="position:relative;flex-shrink:0;width:${size}px;height:${size}px;">
     ${_avatarCircleHtml(photoUrl, initiales, size)}
     ${niveau != null && _nvPastille()
-      ? `<div style="position:absolute;top:-6px;right:-8px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));">${badgeSvg}</div><div class="nv-pastille nv-p-${tier}" style="font-size:${size >= 60 ? 14 : 12}px;">${niveau}</div>`
+      ? `<div style="position:absolute;top:-6px;right:-8px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));">${badgeSvg}</div><div class="nv-pastille nv-p-${tier}" style="font-size:${Math.max(10, Math.round(size * 0.2))}px;">${niveau}</div>`
       : `<div style="position:absolute;bottom:-3px;right:-3px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));">${badgeSvg}</div>`}
   </div>`;
 }
@@ -2807,7 +2868,7 @@ function _accordionItem(id, icon, title, sub, bodyHtml) {
   const open = _settingsAccordion === id;
   return `<div style="background:#0f1117;border-radius:12px;overflow:hidden;margin-bottom:6px;">
     <div onclick="toggleSettingsAccordion('${id}')" style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;user-select:none;-webkit-user-select:none;">
-      <div style="display:flex;align-items:center;gap:10px;">${_tuile(`<span style="font-size:20px;">${icon}</span>`, ...({ journee: ['calendrier', '#4f8ef7'], bilan: ['carnet', '#1D9E75'], mensurations: ['regle', '#a78bfa'], titres: ['medaille', '#f0a500'], notifications: ['cloche', '#e0567a'], seance: ['haltere', '#f0803c'], perso: ['crayon', '#4f8ef7'], rangs: ['trophee', '#f0a500'], calibrage: ['cible', '#e0567a'], salles: ['lieu', '#1D9E75'], theme: ['etoile', '#a78bfa'] }[id] || ['carnet', '#4f8ef7']), 34)}<div><div style="font-size:14px;font-weight:600;color:#e8eaf0;">${title}</div><div style="font-size:11px;color:#8892a4;margin-top:1px;">${sub}</div></div></div>
+      <div style="display:flex;align-items:center;gap:10px;">${_tuile(`<span style="font-size:20px;">${icon}</span>`, ...({ bandeau: ['roue', '#4f6ef7'], journee: ['calendrier', '#4f8ef7'], bilan: ['carnet', '#1D9E75'], mensurations: ['regle', '#a78bfa'], titres: ['medaille', '#f0a500'], notifications: ['cloche', '#e0567a'], seance: ['haltere', '#f0803c'], perso: ['crayon', '#4f8ef7'], rangs: ['trophee', '#f0a500'], calibrage: ['cible', '#e0567a'], salles: ['lieu', '#1D9E75'], theme: ['etoile', '#a78bfa'] }[id] || ['carnet', '#4f8ef7']), 34)}<div><div style="font-size:14px;font-weight:600;color:#e8eaf0;">${title}</div><div style="font-size:11px;color:#8892a4;margin-top:1px;">${sub}</div></div></div>
       <span style="color:#555e7a;font-size:11px;transition:transform 0.2s;transform:rotate(${open?'180':'0'}deg);display:inline-block;">▼</span>
     </div>
     ${open ? `<div style="padding:0 16px 16px;">${bodyHtml}</div>` : ''}
@@ -2838,6 +2899,10 @@ function _guideNouveau() {
       ['Valide tes séries avec ✓', 'Le chrono de repos démarre en haut, à côté de la durée de la séance'],
       ['« Enregistrer la séance » pour la garder', 'Tu la retrouves dans « Mes séances enregistrées » : « Refaire » la relance, glisse-la sur le côté pour la supprimer']])
       + (salles ? _calloutBox('#4f8ef7', 'Tempo', '« + Tempo » sous un exercice : les secondes de descente, de pause en étirement, de montée et de pause en contraction. X sur la montée veut dire explosif.') : '')) : ''}
+    ${_accordionItem('bandeau', '', 'Le bandeau de l\'accueil', 'Niveau, titre et raccourcis', etapes([
+      ['Il reste en haut quand tu descends', 'Ta photo avec ton niveau, ton titre choisi au-dessus de ta barre, ton badge et les raccourcis'],
+      ['Ta progression a sa carte', 'Juste au-dessus du top 10 : touche-la pour voir le détail'],
+      ['Choisis ton badge', 'Ma progression → Collection, puis active un titre débloqué. Sans choix de ta part, c\'est la médaille de ton niveau qui s\'affiche']]))}
     ${_accordionItem('rangs', '', 'Rangs et niveaux', 'Ta force par muscle, ta régularité par exercice', etapes([
       ['Le rang d\'un muscle = ta force', 'De Bois à Olympien, avec trois paliers par rang (I, II, III). Il vient de tes meilleures séries, comparées à ton poids de corps'],
       ['Le niveau d\'un exercice = ta régularité', '1 point par série validée (5 maximum par exercice et par séance), et 3 points de plus quand tu bats ton record'],
