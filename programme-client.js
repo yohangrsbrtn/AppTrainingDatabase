@@ -1153,7 +1153,7 @@ function renderPcSeancePage() {
   return `<div id="app">
     ${renderHeader(esc(seance.titre), 'Semaine ' + _pcSemaine, false)}
     <div class="page${_pcAnimExos() ? ' sp' : ''}">
-      ${_pcAnimExos() && !isReadonly ? `<div class="sp-chrs"><div class="sp-chrs-l">${_rpBoutonHtml()}</div>${_rpPanneauHtml()}</div>` : ''}
+      ${_pcAnimExos() && !isReadonly ? _slChrHtml() : ''}
       <div style="display:flex;gap:8px;margin-bottom:12px;">
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSeanceNav(this.value)">${optsSeances}</select>
         <select class="t-select" style="flex:1;font-size:16px;" onchange="pcChangerSemaineNav(this.value)">${optsSemaines}</select>
@@ -1187,6 +1187,8 @@ async function pcOuvrirSeance() {
   if (!_pcSeanceId) return;
   if (typeof _hxInvalider === 'function') _hxInvalider();
   _pcSubPage = 'seance';
+  // « Commencer » lance la durée, sauf si des séries sont déjà validées (séance passée qu'on relit) : elle partira à la prochaine série validée
+  if (_pcAnimExos() && !_pcBilanSeries().faites) _pcDureeLancer();
   setPage('programme-client');
 }
 
@@ -1214,7 +1216,7 @@ const XP_SEANCE_VALIDEE = 10;
 async function pcValiderSeance() {
   if (_pcSuitValidation() && !(await _pcConfirmerFin())) return;
   const btn = document.getElementById('pcValiderSeanceBtn');
-  rpArreter();
+  rpArreter(); let finie = true;
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
     const clientId = getClient();
@@ -1242,8 +1244,10 @@ async function pcValiderSeance() {
     if (recap) nvAnimSeance(Object.assign(recap, { xp: xpGagne })); else _pcFlashSeanceValidee(xpGagne);
     if (typeof rafraichirProgressionEtDeblocages === 'function') rafraichirProgressionEtDeblocages();
   } catch(e) {
+    finie = false; // réseau absent : la durée continue, on pourra réessayer
     showToast('Erreur : ' + e.message, '#c0392b');
   } finally {
+    if (finie) _pcDureeFinir();
     if (btn) { btn.disabled = false; btn.textContent = _pcLibelleFin(); }
   }
 }
@@ -1851,6 +1855,28 @@ function rpRegler(v) {
   clearTimeout(_rpReplanif); _rpReplanif = setTimeout(() => { const e = _rpLire(); if (e && e.cible !== _rpTemps()) { _rpPlanifier(e); _rpMaj(); } }, 800);
 }
 
+// ── Durée de la séance du programme, en haut avec le chrono de repos (affichage : _slChr* de seance-libre.js) ──
+// Une durée par séance et par semaine, gardée 5 h sur le téléphone : juste après un rechargement ou l'app fermée. fini = « Terminer » appuyé.
+const _pcDureeCle = () => 'at_pc_duree_' + getClient(), _pcDureeId = () => _pcSeanceId + '|' + _pcSemaine;
+function _pcDureeTout() {
+  let t = null; try { t = JSON.parse(localStorage.getItem(_pcDureeCle())); } catch (e) {}
+  t = t || {}; Object.keys(t).forEach(k => { if (!(Date.now() - t[k].debut < 5 * 3600000)) delete t[k]; }); return t;
+}
+function _pcDureeLire() { const d = _pcDureeTout()[_pcDureeId()]; return d && !d.fini ? d : null; }
+function _pcDureeEcrire(d) { const t = _pcDureeTout(); t[_pcDureeId()] = d; try { localStorage.setItem(_pcDureeCle(), JSON.stringify(t)); } catch (e) {} }
+function _pcDureeLancer() { if (!_pcDureeTout()[_pcDureeId()]) { _slChrOuvert = false; _pcDureeEcrire({ debut: Date.now() }); } }
+// Série validée : retient l'heure (le début ne peut pas être corrigé après), et lance la durée si la séance a été ouverte sans « Commencer »
+function _pcDureeSerie() {
+  if (!_pcAnimExos()) return;
+  _pcDureeLancer(); const d = _pcDureeLire(); if (!d) return;
+  if (!d.fin) { d.fin = Date.now(); _pcDureeEcrire(d); }
+  if (!document.getElementById('slChrono')) _slChrMaj();
+}
+function _pcDureeFinir() {
+  const d = _pcDureeLire(); if (!d) return;
+  d.fini = true; _pcDureeEcrire(d); _slChrOuvert = false; _slChrMaj();
+}
+
 // ── Salle de sport (comptes « plusieurs salles », helpers _sal* de seance-libre.js) ──
 // Toute la séance suit sa salle : chaque série porte salle_id (sql/2026-12-27_salle_programme.sql), vide = salle principale.
 let _pcSalleCol = false; // la colonne existe-t-elle ? (vérifié au chargement du programme)
@@ -2144,7 +2170,7 @@ async function pcValiderSerie(exId, s) {
     }
     _pcSansKg = null;
   } else if (!(parseFloat(log.charge) > 0 || (parseFloat(log.charge) === 0 && _pcDeleste(exId))) || !(parseFloat(log.reps) > 0)) { _pcToastNv('Renseigne les reps et les kg avant de valider.'); return; }
-  local(true); rpDemarrer(key);
+  local(true); rpDemarrer(key); _pcDureeSerie();
   if (_pcValideActif()) sauver('valide', true);
   const info = _pcAnimExos() ? _pcInfoSerie(exId, sem) : null;
   if (info) nvAnimCoche(row && row.querySelector('.set-ok'), info.faites >= info.nb);

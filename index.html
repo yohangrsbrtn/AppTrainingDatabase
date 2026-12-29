@@ -674,8 +674,8 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="collection.js?v=4"></script>
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
-<script src="programme-client.js?v=66"></script>
-<script src="seance-libre.js?v=36"></script>
+<script src="programme-client.js?v=68"></script>
+<script src="seance-libre.js?v=37"></script>
 <script src="calibrage.js?v=2"></script>
 <script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>
@@ -2825,6 +2825,7 @@ function _guideNouveau() {
   return `
     ${_accordionItem('seance', '', 'Ma séance', 'Valider ses séries et terminer', etapes([
       ['Ouvre « Mon programme », puis ta séance', 'Tes charges de la semaine passée sont rappelées sous chaque exercice'],
+      ...(typeof _pcAnimExos === 'function' && _pcAnimExos() ? [['Appuie sur « Commencer »', 'La durée de la séance démarre en haut et continue même app fermée. Touche-la pour corriger l\'heure de début']] : []),
       ['Regarde le muscle sous le nom de l\'exercice', 'Une même machine peut viser les dorsaux ou les trapèzes selon la prise'],
       ['Note tes kg et tes reps, puis appuie sur ✓', 'La série passe en vert. Seules les séries validées comptent. Pas de kg à noter ? Appuie une deuxième fois sur ✓'],
       ...(typeof _pcAnimExos === 'function' && _pcAnimExos() ? [['Règle ton repos avec le petit chrono en haut', 'Il part de 0 à chaque série validée. Au temps choisi, tu reçois une notification et il continue de tourner']] : []),

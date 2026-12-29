@@ -102,13 +102,16 @@ async function slGarderHisto(id) {
 }
 // ── Chrono de séance (comptes autorisés) : temps écoulé depuis d.debut, noté à l'ouverture de la séance dans le brouillon.
 // Rien n'est compté en mémoire : il reste juste après un rechargement ou l'app fermée. Toucher = corriger l'heure de début.
+// Commun aux séances perso (brouillon) et à « Mon programme » (_pcDuree* de programme-client.js).
 let _slChrT = null, _slChrOuvert = false;
+const _slChrProg = () => S.page === 'programme-client';
+const _slChrLire = () => _slChrProg() ? _pcDureeLire() : _slEditId ? null : _slDraft();
 function _slChrTexte(d) {
   const s = Math.max(0, Math.floor((Date.now() - d.debut) / 1000)), h = Math.floor(s / 3600), p = n => String(n).padStart(2, '0');
   return !(d.debut > 0) || s > 5 * 3600 ? '--:--' : (h ? h + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60);
 }
 function _slChrTic() {
-  const el = document.getElementById('slChrono'), d = el && !_slEditId ? _slDraft() : null;
+  const el = document.getElementById('slChrono'), d = el ? _slChrLire() : null;
   if (!d) { clearInterval(_slChrT); _slChrT = null; return; }
   el.textContent = _slChrTexte(d);
 }
@@ -125,21 +128,24 @@ if (window.visualViewport) {
   window.addEventListener('scroll', _slChrClavier, { passive: true });
   ['focusin', 'focusout'].forEach(e => document.addEventListener(e, () => setTimeout(_slChrClavier, 0)));
 }
-function _slChrHtml(d) {
-  if (_slEditId || !_slDraft() || !(typeof _pcAnimExos === 'function' && _pcAnimExos())) return '';
-  if (!_slChrT) _slChrT = setInterval(_slChrTic, 1000);
-  const x = new Date(d.debut || Date.now()), hm = String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0');
-  return `<div class="sp-chrs"><div class="sp-chrs-l"><button class="sp-chrs-b" onclick="slChrOuvrir()" aria-expanded="${_slChrOuvert}" aria-label="Durée de la séance, toucher pour corriger l'heure de début"><small>Séance</small><span id="slChrono">${_slChrTexte(d)}</span></button>${_rpBoutonHtml()}</div>${_rpPanneauHtml()}
-    ${_slChrOuvert ? `<label class="sp-chrs-r">Commencée à <input type="time" value="${hm}" onchange="slChrDebut(this.value)"></label>` : ''}</div>`;
+function _slChrHtml() {
+  if (!(typeof _pcAnimExos === 'function' && _pcAnimExos())) return '';
+  const d = _slChrLire(); if (!d && !_slChrProg()) return '';
+  if (d && !_slChrT) _slChrT = setInterval(_slChrTic, 1000);
+  const x = new Date(d && d.debut || Date.now()), hm = String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0');
+  return `<div class="sp-chrs"><div class="sp-chrs-l">${d ? `<button class="sp-chrs-b" onclick="slChrOuvrir()" aria-expanded="${_slChrOuvert}" aria-label="Durée de la séance, toucher pour corriger l'heure de début"><small>Séance</small><span id="slChrono">${_slChrTexte(d)}</span></button>` : ''}${_rpBoutonHtml()}</div>${_rpPanneauHtml()}
+    ${d && _slChrOuvert ? `<label class="sp-chrs-r">Commencée à <input type="time" value="${hm}" onchange="slChrDebut(this.value)"></label>` : ''}</div>`;
 }
-function slChrOuvrir() { _slChrOuvert = !_slChrOuvert; setPage('seance-libre'); }
+// Redessine seulement la barre : le reste de la séance (saisie en cours, défilement) ne bouge pas
+function _slChrMaj() { const z = document.querySelector('.sp-chrs'); if (z) z.outerHTML = _slChrHtml(); }
+function slChrOuvrir() { _slChrOuvert = !_slChrOuvert; _slChrMaj(); }
 function slChrDebut(v) {
-  const m = /^(\d{2}):(\d{2})/.exec(v || ''), d = _slDraft(); if (!m || !d) return;
+  const m = /^(\d{2}):(\d{2})/.exec(v || ''), d = _slChrLire(); if (!m || !d) return;
   const x = new Date(); x.setHours(+m[1], +m[2], 0, 0);
   if (x > Date.now()) x.setDate(x.getDate() - 1); // séance à cheval sur minuit
   if (Date.now() - x > 5 * 3600000) { showToast('Cette heure est trop loin (5 h maximum).', '#f0a500'); return; }
   if (d.fin && +x > d.fin) { showToast('Tu as déjà validé une série avant cette heure.', '#f0a500'); return; }
-  d.debut = +x; _slSave(d); _slChrOuvert = false; setPage('seance-libre');
+  d.debut = +x; _slChrProg() ? _pcDureeEcrire(d) : _slSave(d); _slChrOuvert = false; _slChrMaj();
 }
 function _slRenderSeance() {
   const d = _slDraft() || { nom: '', exos: [] };
@@ -176,7 +182,7 @@ function _slRenderSeance() {
       <div class="sp-h1" style="flex:1;font-size:17px;font-weight:700;">${_slEditId ? 'Modifier · ' + esc((d.date || '').split('-').reverse().join('/')) : 'Ma séance' + (d.date && d.date !== _slIso() ? ' du ' + _slJJMM(d.date) : '')}</div>
       <button class="btn-secondary" onclick="slGarder()" aria-pressed="${garde}" style="width:auto;padding:8px 12px;font-size:13px;flex-shrink:0;${garde ? 'color:#1D9E75;' : ''}">${garde ? _emo('★ ', 'coche') + 'Enregistrée' : _emo('☆ ') + 'Enregistrer la séance'}</button>
     </div>
-    ${_slChrHtml(d)}${_salBandeau(d)}
+    ${_slChrHtml()}${_salBandeau(d)}
     <div class="card" style="padding:10px;margin-bottom:8px;">
       ${garde ? `<input class="sp-txt" type="text" placeholder="Nom de la séance (ex : Push, Bras…)" value="${esc(_slNomFinal(d))}" onchange="slNom(this.value)" style="width:100%;margin-bottom:6px;box-sizing:border-box;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);">` : ''}
       <div class="sp-total" style="font-size:12px;color:var(--muted);">${nbOk} série${nbOk > 1 ? 's' : ''} validée${nbOk > 1 ? 's' : ''} · ${Math.round(tonnage)} kg soulevés</div>
