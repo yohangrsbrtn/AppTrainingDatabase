@@ -1437,7 +1437,8 @@ function _homeV2BilanHtml(d) {
   // bilan.
   const label = bilan ? bilan.semaineLabel : _supaGetSemaineLabel(jourBilan, now);
   const deadline = bilan ? new Date(bilan.deadline) : _bilanDeadline(jourBilan, now);
-  const joursRestants = Math.ceil((deadline - now) / 86400000);
+  // Écart en jours de calendrier, pas en heures : le matin du bilan (limite à midi) affichait « Demain ».
+  const joursRestants = Math.round((new Date(deadline).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
   let statutTxt, statutColor;
   if (bilan && bilan.envoye) { statutTxt = 'Envoyé' + _emo(' ✅'); statutColor = '#1D9E75'; }
   else if (joursRestants > 1) { statutTxt = `Dans ${joursRestants} j`; statutColor = '#8892a4'; }
