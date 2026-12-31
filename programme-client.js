@@ -2357,3 +2357,10 @@ function _pcNvAnnoncer(avant, apres, serie) {
   if (lignes.length) _pcToastNv(_emo('💪 ') + lignes.slice(0, 3).join('<br>'));
   else if (!Object.keys(apres.zones).length) _pcToastNv('✓ Série validée');
 }
+
+// iPhone : clavier refermé, iOS peut laisser l'écran décalé et la barre du bas « remontée ». Un micro-défilement la recolle.
+document.addEventListener('focusout', () => setTimeout(() => {
+  const a = document.activeElement;
+  if (!_pcAnimExos() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // on passe d'un champ à l'autre
+  window.scrollBy(0, 1); window.scrollBy(0, -1);
+}, 300));
