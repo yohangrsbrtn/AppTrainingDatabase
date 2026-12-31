@@ -120,7 +120,7 @@ function _slChrTic() {
 // On ajoute ce décalage à sa position. Seulement pendant la saisie : iOS peut garder un vieux décalage une fois le clavier fermé.
 function _slChrClavier() {
   const v = window.visualViewport, a = document.activeElement; if (!v) return;
-  const y = document.getElementById('slChrono') && a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && Math.abs(v.scale - 1) < 0.01 ? Math.max(0, Math.round(v.offsetTop)) + 'px' : '0px';
+  const y = document.querySelector('.sp-chrs') && a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && Math.abs(v.scale - 1) < 0.01 ? Math.max(0, Math.round(v.offsetTop)) + 'px' : '0px';
   const st = document.documentElement.style; if (st.getPropertyValue('--clav') !== y) st.setProperty('--clav', y);
 }
 if (window.visualViewport) {

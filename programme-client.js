@@ -2359,8 +2359,15 @@ function _pcNvAnnoncer(avant, apres, serie) {
 }
 
 // iPhone : clavier refermé, iOS peut laisser l'écran décalé et la barre du bas « remontée ». Un micro-défilement la recolle.
-document.addEventListener('focusout', () => setTimeout(() => {
-  const a = document.activeElement;
-  if (!_pcAnimExos() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // on passe d'un champ à l'autre
-  window.scrollBy(0, 1); window.scrollBy(0, -1);
-}, 300));
+// Deux déclencheurs : sortie du champ, et écran visible qui reprend sa taille (champ effacé sans « focusout »).
+let _pcRecolleT = null;
+function _pcRecolleBarre() {
+  clearTimeout(_pcRecolleT);
+  _pcRecolleT = setTimeout(() => {
+    const a = document.activeElement;
+    if (!_pcAnimExos() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // saisie en cours
+    window.scrollBy(0, 1); window.scrollBy(0, -1);
+  }, 300);
+}
+document.addEventListener('focusout', _pcRecolleBarre);
+if (window.visualViewport) visualViewport.addEventListener('resize', _pcRecolleBarre);
