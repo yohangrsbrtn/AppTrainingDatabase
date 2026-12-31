@@ -688,7 +688,7 @@ body:has(:is(.sp-fen,.sp-chr,.sp-chr-on):not([style*="display: none"])) #chatFab
 <script src="coach.js?v=5"></script>
 <script src="protocole.js?v=6"></script>
 <script src="programme-client.js?v=73"></script>
-<script src="seance-libre.js?v=39"></script>
+<script src="seance-libre.js?v=40"></script>
 <script src="calibrage.js?v=3"></script>
 <script src="roadmap.js?v=7"></script>
 <script src="chat.js?v=23"></script>
@@ -2900,7 +2900,7 @@ function _guideNouveau() {
     ${perso ? _accordionItem('perso', '', 'Mes séances perso', 'Créer, enregistrer et refaire ses séances', etapes([
       ['Mon programme → « Mes séances perso »', 'Lance une séance et ajoute tes exercices au fur et à mesure'],
       ['Valide tes séries avec ✓', 'Le chrono de repos démarre en haut, à côté de la durée de la séance'],
-      ['« Enregistrer la séance » pour la garder', 'Tu la retrouves dans « Mes séances enregistrées » : « Refaire » la relance, glisse-la sur le côté pour la supprimer']])
+      ['« Enregistrer la séance » pour la garder', 'Tu la retrouves dans « Mes séances enregistrées » : « Refaire » la relance, glisse-la sur le côté pour la supprimer']].concat(typeof _pcAnimExos === 'function' && _pcAnimExos() ? [['Machine prise ? « Créer un équivalent »', 'Sous l\'exercice. Tes séries comptent sous le nom de l\'exercice fait, et l\'exercice prévu revient la fois suivante']] : []))
       + (salles ? _calloutBox('#4f8ef7', 'Tempo', '« + Tempo » sous un exercice : les secondes de descente, de pause en étirement, de montée et de pause en contraction. X sur la montée veut dire explosif.') : '')) : ''}
     ${_accordionItem('bandeau', '', 'Le bandeau de l\'accueil', 'Niveau, titre et raccourcis', etapes([
       ['Il reste en haut quand tu descends', 'Ta photo avec ton niveau, ton titre choisi au-dessus de ta barre, ton badge et les raccourcis'],

@@ -168,9 +168,10 @@ function _slRenderSeance() {
       <div style="display:flex;align-items:center;gap:8px;"><div class="sp-nom" style="flex:1;font-size:14px;font-weight:600;">${i + 1}. ${esc(ex.nom)}${typeof _pcMuscleHtml === 'function' ? _pcMuscleHtml(ex.exId, ex.nom) : ''}</div>
         ${[[-1, '▲', 'Monter', i === 0], [1, '▼', 'Descendre', i === d.exos.length - 1]].map(([sens, ic, lib, off]) => `<button class="sp-ed" onclick="slDeplacerExo(${i},${sens})" aria-label="${lib} l'exercice" ${off ? 'disabled' : ''} style="background:#0f1117;border:1px solid var(--border);border-radius:8px;width:36px;height:32px;color:var(--text);font-size:12px;cursor:pointer;opacity:${off ? '.25' : '1'};">${ic}</button>`).join('')}
         <button class="sp-ed" onclick="slSupprimerExo(${i})" style="background:none;border:none;color:#8892a4;font-size:16px;cursor:pointer;">${_emo('🗑','corbeille')}</button></div>
-      ${_uniLiens(ex, i, d)}${_hxHtml(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle))}
+      ${_slEqNom(ex)}${_uniLiens(ex, i, d)}${_hxHtml(ex.nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle))}
       ${_slTmpHtml(ex, i)}<div style="margin-top:6px;">${_coteLigne(ex.nom, true)}${sets}</div>
       <textarea class="sp-txt" rows="1" placeholder="Commentaire…" onchange="slComExo(${i},this.value)" style="width:100%;margin-top:4px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0f1117;color:var(--text);box-sizing:border-box;">${esc(ex.com || '')}</textarea>
+      ${_slEqBoutons(ex, i)}
       <div style="display:flex;gap:8px;margin-top:4px;">
         <button class="btn-secondary" style="flex:1;" onclick="slAjouterSerie(${i})">+ Série</button>
         ${ex.series.length > 1 ? `<button class="btn-secondary" style="flex:0 0 44px;" onclick="slRetirerSerie(${i})">−</button>` : ''}
@@ -285,14 +286,16 @@ async function _slNiveaux(d, i, j) {
   nv.libresLive = sets(false); const apres = nvCalculer(nv, null, nv.poids, nv.sexe);
   nv.libresLive = []; const ex = d.exos[i]; _pcNvAnnoncer(avant, apres, { nom: ex.nom, exId: ex.exId, faites: ex.series.filter(x => x.ok).length, nb: ex.series.length, sets: [ex.series[j]] });
 }
-async function slAjouterExo() {
+async function slAjouterExo(eqCible) {
+  _slEqCible = eqCible == null ? null : eqCible;
   if (typeof _pcChargerExercicesLib === 'function') await _pcChargerExercicesLib();
   if (_salAutorise()) await _hxCharger(); // pour proposer la dernière machine utilisée
   const ov = document.createElement('div');
   ov.id = 'slPicker'; ov.className = typeof _spFen === 'function' ? _spFen() : '';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;display:flex;align-items:flex-end;';
   ov.innerHTML = `<div style="background:#151a28;border-radius:20px 20px 0 0;width:100%;height:60vh;max-height:80vh;display:flex;flex-direction:column;margin:0 auto;max-width:520px;">
-    <div style="padding:16px 20px 8px;font-size:16px;font-weight:700;color:#fff;">+ Ajouter un exercice</div>
+    <div style="padding:16px 20px 8px;font-size:16px;font-weight:700;color:#fff;">${_slEqCible == null ? '+ Ajouter un exercice' : _emo('🔁 ') + 'Exercice équivalent'}</div>
+    ${_slEqCible == null ? '' : '<div style="padding:0 20px 10px;font-size:12px;color:#8892a4;">Même nombre de séries, seul l\'exercice change. Ceux du même muscle sont en premier.</div>'}
     <div style="padding:0 20px 10px;"><input id="slSearch" type="text" placeholder="Chercher un exercice…" oninput="_slFiltrer()" style="width:100%;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid #2d3142;background:#0f1117;color:#fff;"></div>
     <div id="slList" style="flex:1;overflow-y:auto;padding:0 20px 12px;"></div>
     <div style="padding:12px 20px calc(12px + env(safe-area-inset-bottom));"><button onclick="document.getElementById('slPicker').remove()" style="width:100%;padding:12px;background:#2d3142;border:none;border-radius:10px;color:#fff;font-size:14px;cursor:pointer;">Annuler</button></div></div>`;
@@ -303,7 +306,14 @@ async function slAjouterExo() {
 function _slFiltrer() {
   const q = (document.getElementById('slSearch')?.value || '').trim().toLowerCase(), list = document.getElementById('slList');
   if (!list) return;
-  const items = (q ? (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)) : (_pcExercicesLib || [])).slice(0, 40);
+  let items = q ? (_pcExercicesLib || []).filter(e => rechercheCorrespond(e.nom, q)) : (_pcExercicesLib || []);
+  const cible = _slEqCible == null ? null : ((_slDraft() || {}).exos || [])[_slEqCible];
+  if (cible) { // le prévu (et celui en cours) ne se proposent pas, le même muscle passe devant
+    const base = cible.prevu || cible, pris = [_slNorm(base.nom), _slNorm(cible.nom)];
+    const g = ((_pcExercicesLib || []).find(e => e.id === base.exId || _slNorm(e.nom) === pris[0]) || {}).groupe_musculaire;
+    items = items.filter(e => !pris.includes(_slNorm(e.nom))).sort((a, b) => (b.groupe_musculaire === g) - (a.groupe_musculaire === g));
+  }
+  items = items.slice(0, 40);
   list.innerHTML = items.map(e => `<div class="sp-li" onclick="slChoisirExo(${e.id})" style="padding:11px 12px;border-bottom:1px solid #1e2235;cursor:pointer;font-size:14px;color:#e8eaf0;">${esc(e.nom)}${e.groupe_musculaire ? `<span style="font-size:11px;color:#8892a4;margin-left:6px;">${esc(e.groupe_musculaire)}</span>` : ''}</div>`).join('')
     + (q && !(_pcExercicesLib || []).some(e => normRecherche(e.nom) === normRecherche(q)) ? `<div class="sp-li sp-lib" onclick="slChoisirExo(null)" style="padding:12px;font-size:13px;color:#378ADD;cursor:pointer;">+ Utiliser « ${esc(q)} »</div>` : '');
 }
@@ -312,17 +322,62 @@ function slChoisirExo(id) {
   const nom = lib ? lib.nom : (document.getElementById('slSearch')?.value || '').trim();
   if (!nom) return;
   document.getElementById('slPicker')?.remove();
+  if (_slEqCible != null) return _slEqPoser(_slEqCible, nom, lib ? lib.id : null);
   const d = _slDraft();
-  // Pré-rempli avec la dernière fois (toutes sources) : on sait tout de suite où se situer — rien n'est validé tant qu'on ne coche pas ✓
-  const ex = { nom, exId: lib ? lib.id : null }, tempo = _slTmpDernier(nom); if (tempo) ex.tempo = tempo;
+  d.exos.push(_slNouvelExo(d, nom, lib ? lib.id : null));
+  _slSave(d); setPage('seance-libre');
+}
+// Pré-rempli avec la dernière fois (toutes sources) : on sait tout de suite où se situer — rien n'est validé tant qu'on ne coche pas ✓
+function _slNouvelExo(d, nom, exId) {
+  const ex = { nom, exId }, tempo = _slTmpDernier(nom); if (tempo) ex.tempo = tempo;
   _macPoser(ex, _macDerniere(d, ex)); // plusieurs machines pour cet exercice : la dernière utilisée dans cette salle
   const dern = _hxDerniere(nom, Object.assign(_salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle), { uni: null }));
   _uniPoser(ex, dern && dern.uni); // comme la dernière fois : en unilatéral ou non
   const last = _hxDerniere(nom, _salOpts({ avant: d.date, exclure: _slEditId ? 'l' + _slEditId : null }, ex, d.salle));
-  const series = last ? last.sets.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } })) : [{ charge: null, reps: null, rir: null, ok: false }];
-  d.exos.push(Object.assign(ex, { series }));
+  ex.series = last ? last.sets.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } })) : [{ charge: null, reps: null, rir: null, ok: false }];
+  return ex;
+}
+
+// ── Exercice équivalent, comme dans « Mon programme » (yohanp et perrineayot). Séries comptées sous le nom de l'exercice fait ;
+// l'exercice prévu reste dans le plan de la séance avec son équivalent (`eq`), et revient à la prochaine « Refaire ».
+let _slEqCible = null;
+const _slEqActif = () => !_slEditId && typeof _pcAnimExos === 'function' && _pcAnimExos();
+function _slEqBloque(ex) {
+  if (!ex.series.some(x => x.ok)) return false;
+  showToast('Tu as déjà validé des séries sur « ' + ex.nom + ' ». Dévalide-les, ou ajoute l\'autre avec « + Ajouter un exercice ».', '#f0a500'); return true;
+}
+function slEqChoisir(i) { const ex = (_slDraft() || { exos: [] }).exos[i]; if (ex && !_slEqBloque(ex)) slAjouterExo(i); }
+function slEqFaire(i) { const ex = (_slDraft() || { exos: [] }).exos[i]; if (ex && ex.eq) _slEqPoser(i, ex.eq.nom, ex.eq.exId); }
+function _slEqPoser(i, nom, exId) {
+  const d = _slDraft(), ex = d && d.exos[i]; if (!ex || _slEqBloque(ex)) return;
+  const base = ex.prevu || ex, neuf = _slNouvelExo(d, nom, exId);
+  const dern = neuf.series;
+  neuf.series = base.series.map((b, j) => { // nombre de séries du prévu ; reps et kg de l'équivalent, sinon les reps prévues
+    const h = dern[j] || dern[dern.length - 1], reps = h.reps != null ? h.reps : b.reps;
+    return { charge: h.charge, reps, rir: null, ok: false, pre: { reps: true, charge: true } };
+  });
+  if (base.tempo) neuf.tempo = base.tempo;
+  neuf.prevu = Object.assign({}, base); delete neuf.prevu.eq;
+  _salPreremplir(d, neuf, false);
+  d.exos[i] = neuf; _slSave(d); setPage('seance-libre');
+}
+function slEqRevenir(i) {
+  const d = _slDraft(), ex = d && d.exos[i]; if (!ex || !ex.prevu || _slEqBloque(ex)) return;
+  d.exos[i] = Object.assign({}, ex.prevu, { eq: { nom: ex.nom, exId: ex.exId } });
   _slSave(d); setPage('seance-libre');
 }
+function _slEqNom(ex) {
+  return _slEqActif() && ex.prevu ? `<div class="sp-eq" style="font-size:11px;color:#a78bfa;font-weight:600;margin-top:4px;">≡ Équivalent de ${esc(ex.prevu.nom)}</div>` : '';
+}
+function _slEqBoutons(ex, i) {
+  if (!_slEqActif()) return '';
+  const b = (classe, coul, action, texte) => `<button class="sp-plat ${classe}" onclick="${action}" style="margin-top:8px;width:100%;background:transparent;border:1px dashed ${coul}66;border-radius:8px;padding:8px;color:${coul};font-size:12px;font-weight:600;cursor:pointer;">${texte}</button>`;
+  const autre = b('sp-bleu', '#378ADD', `slEqChoisir(${i})`, 'Autre équivalent');
+  if (ex.prevu) return b('sp-bleu', '#378ADD', `slEqRevenir(${i})`, '↩ Revenir à ' + esc(ex.prevu.nom)) + autre;
+  if (ex.eq) return b('sp-bleu', '#378ADD', `slEqFaire(${i})`, _emo('🔁 ', 'echange') + 'Faire l\'équivalent : ' + esc(ex.eq.nom)) + autre;
+  return b('sp-bleu', '#378ADD', `slEqChoisir(${i})`, _emo('🔁 ', 'echange') + 'Exercice indisponible ? Créer un équivalent');
+}
+
 function slAbandonner() {
   if (_slEditId) { if (!confirm('Annuler les modifications ?')) return; _slSave(null); _slEditId = null; slOuvrirHisto(); return; }
   const nb = _slNbOk(_slDraft());
@@ -410,14 +465,17 @@ async function _slCompterJour(clientId, date) {
 }
 // Séance prévue (tous les exercices, validés ou non) : « Refaire » repart d'elle, pas des seules séries validées.
 // Même ordre que ordre_exo : la place d'un exercice dans le plan = son ordre_exo en base.
-const _slPlan = exos => exos.map(ex => Object.assign({ nom: ex.nom, exId: ex.exId == null ? null : ex.exId, series: ex.series.map(s => ({ charge: s.charge == null ? null : s.charge, reps: s.reps == null ? null : s.reps })) }, ex.machine != null ? { machine: ex.machine } : {}, ex.uni ? { uni: true } : {}, ex.tempo ? { tempo: ex.tempo } : {}));
+const _slPlanExo = ex => Object.assign({ nom: ex.nom, exId: ex.exId == null ? null : ex.exId, series: ex.series.map(s => ({ charge: s.charge == null ? null : s.charge, reps: s.reps == null ? null : s.reps })) }, ex.machine != null ? { machine: ex.machine } : {}, ex.uni ? { uni: true } : {}, ex.tempo ? { tempo: ex.tempo } : {}, ex.eq ? { eq: ex.eq } : {});
+const _slPlan = exos => exos.map(ex => ex.prevu ? Object.assign(_slPlanExo(ex.prevu), { eq: { nom: ex.nom, exId: ex.exId == null ? null : ex.exId } }) : _slPlanExo(ex));
 const _slAPlan = src => _salAutorise() && Array.isArray(src.plan) && src.plan.length > 0;
 // Séance passée modifiée : les exercices prévus mais jamais faits restent dans le plan, à leur place. Renvoie { plan, ordre } (ordre[i] = place de d.exos[i]).
 function _slPlanModifie(src, exos) {
   const faits = {}; (src.client_seances_libres_series || []).forEach(x => { faits[x.ordre_exo] = (faits[x.ordre_exo] || 0) + 1; });
   const items = exos.map((ex, i) => {
-    const e = _slPlan([ex])[0], av = ex.pi != null && src.plan[ex.pi];
-    if (av && ex.series.length === faits[ex.pi]) e.series = e.series.concat(av.series.slice(e.series.length)); // séries prévues non faites
+    let e = _slPlan([ex])[0]; const av = ex.pi != null && src.plan[ex.pi];
+    if (av && av.eq && av.eq.nom === e.nom) e = Object.assign({}, av); // fait avec l'équivalent : le plan garde l'exercice prévu
+    else if (av && av.eq && av.nom === e.nom) e.eq = av.eq;
+    if (av && e.nom === ex.nom && ex.series.length === faits[ex.pi]) e.series = e.series.concat(av.series.slice(e.series.length)); // séries prévues non faites
     return { i, pi: ex.pi, e };
   });
   src.plan.forEach((e, k) => { if (faits[k]) return; const o = items.findIndex(x => x.pi != null && x.pi > k); items.splice(o < 0 ? items.length : o, 0, { pi: k, e }); });
@@ -632,7 +690,7 @@ async function slRefaire(id) {
   if (salle != null && _salActif()) await _hxCharger();
   _slEditId = null;
   const parExo = {};
-  if (_slAPlan(src)) src.plan.forEach((p, i) => { const e = parExo[i] = { nom: p.nom, exId: p.exId, series: p.series.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } })) }; if (p.tempo) e.tempo = p.tempo; _macPoser(e, p.machine); _uniPoser(e, p.uni); });
+  if (_slAPlan(src)) src.plan.forEach((p, i) => { const e = parExo[i] = { nom: p.nom, exId: p.exId, series: p.series.map(x => ({ charge: x.charge, reps: x.reps, rir: null, ok: false, pre: { reps: true, charge: true } })) }; if (p.tempo) e.tempo = p.tempo; if (p.eq) e.eq = p.eq; _macPoser(e, p.machine); _uniPoser(e, p.uni); });
   else (src.client_seances_libres_series || []).slice().sort((a, b) => a.ordre_exo - b.ordre_exo || a.numero_serie - b.numero_serie).forEach(x => {
     const e = (parExo[x.ordre_exo] = parExo[x.ordre_exo] || { nom: x.exercice_nom, exId: x.exercice_id, series: [] });
     _macPoser(e, x.machine_id); _uniPoser(e, x.unilateral); if (x.tempo && !e.tempo) e.tempo = x.tempo;
